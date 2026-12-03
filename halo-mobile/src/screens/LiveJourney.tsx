@@ -1,0 +1,163 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Line } from 'react-native-svg';
+
+import type { Journey } from '../api';
+import { JourneyMap } from '../components/RouteArt';
+import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
+import { formatTime } from '../session';
+
+const ink = '#21193D';
+const amber = '#8B4D09';
+
+export function LiveJourney({
+  trip, names, sharedWith, progress, clock, simulated, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
+}: {
+  trip: Journey; names: string[]; sharedWith: string; progress: number; clock: number; simulated: boolean; goingHome: boolean; busy: boolean;
+  onBack: () => void; onSos: () => void; onLate: () => void; onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
+}) {
+  const { height } = useWindowDimensions();
+  const compact = height < 720;
+  const mapHeight = Math.min(432, Math.max(225, Math.round(height * (compact ? 0.39 : 0.47))));
+  const due = Date.parse(trip.expected_arrival_at);
+  const left = Date.parse(trip.started_at);
+  const minutes = Math.max(0, Math.ceil((due - clock) / 60_000));
+  const status = minutes > 0 ? 'On time' : clock < Date.parse(trip.alert_at) ? 'Grace period' : 'Check-in due';
+  const elapsed = Math.min(1, Math.max(0, (clock - left) / Math.max(1, due - left)));
+  const origin = trip.saved_trip?.origin_label ?? 'Start';
+  const destination = trip.saved_trip?.destination_label ?? 'Destination';
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={color.violet} />}>
+        <View>
+          <JourneyMap origin={origin} destination={destination} progress={simulated ? progress : 0} height={mapHeight} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+            <Icon name="chevron-back" size={21} tint={ink} />
+          </Pressable>
+          {simulated ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel="Demo battery, 72 percent">
+            <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>72%</Strong>
+          </View> : null}
+        </View>
+
+        <View style={[styles.sheet, compact && styles.sheetCompact]}>
+          <View style={styles.badges}>
+            <View style={[styles.status, minutes === 0 && styles.grace]}>
+              <View style={[styles.statusDot, minutes === 0 && styles.graceDot]} />
+              <Strong style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
+            </View>
+            <Pressable accessibilityRole="button" onPress={onLate} style={({ pressed }) => [styles.late, pressed && styles.pressed]}>
+              <Icon name="time-outline" size={15} tint={amber} /><Strong style={styles.lateText}>Running late?</Strong>
+            </Pressable>
+          </View>
+          <View style={styles.eta}>
+            <Text accessibilityRole="header" style={[styles.etaValue, compact && styles.etaCompact]}>{minutes ? `${minutes} min` : 'Check in now'}</Text>
+            {minutes ? <Quiet style={styles.destination}>{goingHome ? 'to home' : `to ${destination}`}</Quiet> : null}
+          </View>
+
+          <JourneyTimeline started={trip.started_at} expected={trip.expected_arrival_at} alert={trip.alert_at} elapsed={elapsed} />
+
+          <View style={styles.sharing}>
+            <AvatarStack names={names} />
+            <View style={styles.sharingCopy}>
+              <Strong style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
+              <View style={styles.privacy}>
+                <Icon name="lock-closed-outline" size={13} tint={color.muted} />
+                <Quiet style={styles.privacyText}>{trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
+              </View>
+            </View>
+          </View>
+          {children}
+        </View>
+      </ScrollView>
+      <Dock>
+        {error}
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS" onPress={onSos}
+            style={({ pressed }) => [styles.sos, pressed && styles.pressed]}>
+            <Icon name="warning-outline" size={19} tint={color.red} /><Strong style={styles.sosText}>SOS</Strong>
+          </Pressable>
+          <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={onArrive} style={styles.arrive} />
+        </View>
+      </Dock>
+    </SafeAreaView>
+  );
+}
+
+function JourneyTimeline({ started, expected, alert, elapsed }: { started: string; expected: string; alert: string; elapsed: number }) {
+  const [width, setWidth] = useState(312);
+  const start = 8;
+  const due = width / 2;
+  const deadline = width - 8;
+  const position = start + elapsed * (due - start);
+  return (
+    <View style={styles.timeline}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={event => {
+        const measured = event.nativeEvent.layout.width;
+        if (measured > 16) setWidth(measured);
+      }}>
+        <Svg width="100%" height="18" viewBox={`0 0 ${width} 18`} preserveAspectRatio="xMidYMid meet" aria-hidden>
+          <Line x1={start} y1="9" x2={due} y2="9" stroke="#DCD3EF" strokeWidth="3" />
+          <Line x1={start} y1="9" x2={position} y2="9" stroke={color.violet} strokeWidth="3" />
+          <Line x1={due} y1="9" x2={deadline} y2="9" stroke="#B9610A" strokeWidth="2" strokeDasharray="4 3" />
+          <Circle cx={start} cy="9" r="6" fill={color.violet} />
+          <Circle cx={due} cy="9" r="6" fill={color.paper} stroke={color.violet} strokeWidth="2" />
+          <Circle cx={deadline} cy="9" r="6" fill={color.paper} stroke="#B9610A" strokeWidth="2" />
+          {position > start + 12 && position < due - 12 ? <>
+            <Circle cx={position} cy="9" r="6" fill={color.paper} stroke={color.violet} strokeWidth="2" />
+            <Circle cx={position} cy="9" r="3" fill={color.violet} />
+          </> : null}
+        </Svg>
+      </View>
+      <View style={styles.times}>
+        <View style={styles.time}><Quiet style={styles.timeLabel}>Left</Quiet><Strong style={styles.timeValue}>{formatTime(started)}</Strong></View>
+        <View style={[styles.time, styles.timeMiddle]}><Quiet style={styles.timeLabel}>Due</Quiet><Strong style={styles.timeValue}>{formatTime(expected)}</Strong></View>
+        <View style={[styles.time, styles.timeEnd]}><Quiet style={styles.timeLabel}>Halo alerts</Quiet><Strong style={styles.alertTime}>{formatTime(alert)}</Strong></View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scrollContent: { flexGrow: 1 },
+  back: { position: 'absolute', top: 14, left: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: color.white, alignItems: 'center', justifyContent: 'center' },
+  battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 10, borderRadius: 18, backgroundColor: color.white },
+  batteryCompact: { top: 9, minHeight: 28 },
+  batteryText: { color: ink, fontSize: 12 },
+  sheet: { flexGrow: 1, marginTop: -20, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 17, paddingBottom: 16, gap: 13 },
+  sheetCompact: { paddingHorizontal: 18, paddingTop: 11, paddingBottom: 9, gap: 9 },
+  badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  status: { minHeight: 32, paddingHorizontal: 11, borderRadius: 20, backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.violet },
+  onTime: { color: '#4320BD', fontSize: 13 },
+  grace: { backgroundColor: '#FFF0D7' },
+  graceDot: { backgroundColor: '#B9610A' },
+  late: { minHeight: 44, paddingHorizontal: 11, borderRadius: 22, backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lateText: { color: amber, fontSize: 13 },
+  pressed: { opacity: 0.7 },
+  eta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 9 },
+  etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 50, lineHeight: 56, letterSpacing: -1 },
+  etaCompact: { fontSize: 43, lineHeight: 49 },
+  destination: { fontSize: 15, flexShrink: 1 },
+  timeline: { gap: 5 },
+  times: { flexDirection: 'row', paddingHorizontal: 1 },
+  time: { flex: 1, gap: 1 },
+  timeMiddle: { alignItems: 'center' },
+  timeEnd: { alignItems: 'flex-end' },
+  timeLabel: { fontSize: 11, lineHeight: 16 },
+  timeValue: { color: ink, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
+  alertTime: { color: amber, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
+  sharing: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 17, minHeight: 63, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  sharingCopy: { flex: 1, minWidth: 0 },
+  sharingTitle: { color: ink, fontSize: 14 },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  privacyText: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  actions: { flexDirection: 'row', gap: 10 },
+  sos: { width: 66, minHeight: 54, borderWidth: 1, borderColor: '#B7373F', borderRadius: 15, backgroundColor: '#FCEDEA', alignItems: 'center', justifyContent: 'center', gap: 1 },
+  sosText: { color: color.red, fontSize: 11, lineHeight: 16 },
+  arrive: { flex: 1, minHeight: 54, borderRadius: 15 },
+});

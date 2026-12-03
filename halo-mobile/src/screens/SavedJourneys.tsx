@@ -1,0 +1,215 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+
+import type { Circle, SavedTrip } from '../api';
+import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
+import { SessionNotice } from '../components/SessionNotice';
+import { Button, color, Copy, Disclosure, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { modes, type TravelMode } from '../saved-journeys';
+import { useAction, useSession } from '../session';
+
+const back = () => router.canGoBack() ? router.back() : router.replace('/');
+
+export function openJourneyPlan(trip: SavedTrip) {
+  router.push({ pathname: '/plan-journey', params: { tripId: trip.id } });
+}
+
+export function SavedJourneys() {
+  const { data, refresh, refreshing } = useSession();
+  return (
+    <Page onBack={back} onRefresh={() => void refresh()} refreshing={refreshing} footer={<Dock>
+      <Button label="New saved journey" icon="add" onPress={() => router.push('/save-journey')} />
+    </Dock>}>
+      <View style={styles.heading}>
+        <Title compact>Saved journeys</Title>
+        <Copy>Choose a journey to plan, or edit its defaults.</Copy>
+      </View>
+      <SessionNotice />
+      {data?.trips.length ? <View style={styles.list}>
+        {data.trips.map(trip => <SavedJourneyRow key={trip.id} trip={trip} editable />)}
+      </View> : data ? <Quiet>Save a commute or regular outing to use it again.</Quiet> : null}
+    </Page>
+  );
+}
+
+export function SavedJourneyRow({ trip, editable = false }: { trip: SavedTrip; editable?: boolean }) {
+  return (
+    <View style={styles.listRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Plan ${trip.name}`} onPress={() => openJourneyPlan(trip)}
+        style={({ pressed }) => [styles.listPress, pressed && styles.pressed]}>
+        <View style={styles.routeIcon}><Icon name={trip.is_pinned ? 'pin-outline' : 'arrow-forward'} tint={color.violet} size={17} /></View>
+        <View style={styles.rowText}>
+          <Strong>{trip.name}</Strong>
+          <Quiet style={styles.small}>{trip.origin_label} → {trip.destination_label}</Quiet>
+          <Quiet style={styles.small}>{trip.estimated_minutes} min{trip.is_pinned ? ' · Pinned' : ''}</Quiet>
+        </View>
+        {!editable ? <Icon name="chevron-forward" tint={color.muted} size={16} /> : null}
+      </Pressable>
+      {editable ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${trip.name}`}
+        onPress={() => router.push({ pathname: '/save-journey', params: { tripId: trip.id } })}
+        style={({ pressed }) => [styles.editIcon, pressed && styles.pressed]}>
+        <Icon name="pencil-outline" tint={color.violet} size={18} />
+      </Pressable> : null}
+    </View>
+  );
+}
+
+export function SaveJourney() {
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const { data, account } = useSession();
+  const trip = data?.trips.find(item => item.id === tripId);
+  if (!data || (tripId && !trip)) return <Page onBack={back}>
+    <Title compact>{tripId ? 'Edit saved journey' : 'Save a journey'}</Title>
+    {data ? <Notice text="This saved journey is no longer available." /> : <SessionNotice />}
+  </Page>;
+  return <JourneyEditor key={`${account}/${tripId ?? 'new'}`} trip={trip} circles={data.circles} />;
+}
+
+function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] }) {
+  const { api, refresh } = useSession();
+  const action = useAction();
+  const [name, setName] = useState(trip?.name ?? '');
+  const [from, setFrom] = useState<JourneyStop | null>(() => trip ? {
+    label: trip.origin_label, place: trip.origin_place ?? null, current: trip.origin_current,
+  } : null);
+  const [to, setTo] = useState<JourneyStop | null>(() => trip ? {
+    label: trip.destination_label, place: trip.destination_place ?? null,
+  } : null);
+  const [mode, setMode] = useState<TravelMode>(trip?.default_mode ?? 'cab');
+  const [duration, setDuration] = useState(trip ? String(trip.estimated_minutes) : '');
+  const [grace, setGrace] = useState(String(trip?.default_grace_minutes ?? 10));
+  const [circleId, setCircleId] = useState<string | null>(trip?.default_circle_id ?? null);
+  const [pinned, setPinned] = useState(Boolean(trip?.is_pinned));
+  const [picker, setPicker] = useState<'from' | 'to' | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [circlePicker, setCirclePicker] = useState(false);
+  const circle = circles.find(item => item.id === circleId);
+  const suggestedName = from && to ? `${from.label} → ${to.label}`.slice(0, 80) : '';
+  const durationValid = validMinutes(duration, 1440);
+  const graceValid = validMinutes(grace, 60);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!picker && !deleting)) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!action.busy) { setPicker(null); setDeleting(false); }
+      return true;
+    });
+    return () => listener.remove();
+  }, [picker, deleting, action.busy]);
+
+  const save = () => {
+    if (!api || !from || !to || !durationValid || !graceValid) return;
+    void action.run(async () => {
+      const body = {
+        name: name.trim() || suggestedName,
+        origin_label: from.label, origin_place: from.place, origin_current: Boolean(from.current),
+        destination_label: to.label, destination_place: to.place,
+        estimated_minutes: Number(duration), default_mode: mode, default_grace_minutes: Number(grace),
+        default_circle_id: circle?.id ?? null, is_pinned: pinned,
+      };
+      if (trip) await api.updateTrip(trip.id, body);
+      else await api.createTrip(body);
+      await refresh();
+      back();
+    });
+  };
+
+  if (picker) return <PlacePicker origin={picker === 'from'} allowRecurring={picker === 'from'} onBack={() => setPicker(null)}
+    onChoose={stop => { if (picker === 'from') setFrom(stop); else setTo(stop); setPicker(null); action.clear(); }} />;
+
+  if (deleting && trip) return <Page onBack={() => { setDeleting(false); action.clear(); }} footer={<Dock>
+    <Notice text={action.error} />
+    <Button label="Delete saved journey" variant="danger" busy={action.busy} onPress={() => void action.run(async () => {
+      if (!api) return;
+      await api.deleteTrip(trip.id);
+      await refresh();
+      back();
+    })} />
+    <Button label="Keep journey" variant="link" disabled={action.busy} onPress={() => { setDeleting(false); action.clear(); }} />
+  </Dock>}>
+    <Title compact>Delete {trip.name}?</Title>
+    <Copy>This removes the saved journey from Daybook. Your past trips stay in Recent journeys.</Copy>
+  </Page>;
+
+  return (
+    <Page onBack={back} footer={<Dock>
+      <Notice text={action.error} />
+      <Button label={trip ? 'Save changes' : 'Save journey'} icon="checkmark" busy={action.busy}
+        disabled={!from || !to || !durationValid || !graceValid} onPress={save} />
+    </Dock>}>
+      <View style={styles.heading}>
+        <Title compact>{trip ? 'Edit saved journey' : 'Save a journey'}</Title>
+        <Copy>Keep the places and defaults you use often.</Copy>
+      </View>
+      <View style={styles.list}>
+        <Row title="From" detail={from ? from.place?.address && from.place.address !== from.label ? `${from.label} · ${from.place.address}` : from.label : 'Choose a starting point'}
+          leading={<Icon name="radio-button-on" tint={color.violet} size={18} />} onPress={() => setPicker('from')} />
+        <Row title="To" detail={to ? to.place?.address && to.place.address !== to.label ? `${to.label} · ${to.place.address}` : to.label : 'Choose a destination'}
+          leading={<Icon name="locate-outline" tint={color.violet} size={18} />} onPress={() => setPicker('to')} />
+      </View>
+      <Field label="Journey name" value={name} onChangeText={setName} maxLength={80} placeholder={suggestedName || 'e.g. Work to Home'} />
+      <View style={styles.defaults}>
+        <Strong style={styles.sectionTitle}>Trip defaults</Strong>
+        <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Usual travel mode">
+          {modes.map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: mode === item.id }}
+            onPress={() => setMode(item.id)} style={[styles.mode, mode === item.id && styles.modeSelected]}>
+            <Strong style={styles.modeLabel}>{item.name}</Strong>
+          </Pressable>)}
+        </View>
+        <View style={styles.times}>
+          <View style={styles.time}><Field label="Duration (min)" value={duration} onChangeText={setDuration}
+            keyboardType="number-pad" maxLength={4} placeholder="e.g. 25" /></View>
+          <View style={styles.time}><Field label="Grace time (min)" value={grace} onChangeText={setGrace}
+            keyboardType="number-pad" maxLength={2} /></View>
+        </View>
+        {duration && !durationValid ? <Quiet>Enter a duration from 1 to 1440 minutes.</Quiet> : null}
+        {!graceValid ? <Quiet>Enter a grace time from 1 to 60 minutes.</Quiet> : null}
+        <Row title="Default Circle" detail={circle?.name ?? 'Choose when planning'} expanded={circlePicker}
+          leading={<Icon name="people-outline" tint={color.violet} />} onPress={() => setCirclePicker(value => !value)} />
+        {circlePicker ? <View style={styles.list}>
+          <Row title="Choose when planning" selected={!circle} onPress={() => { setCircleId(null); setCirclePicker(false); }} />
+          {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
+            onPress={() => { setCircleId(item.id); setCirclePicker(false); }} />)}
+        </View> : null}
+        <Pressable accessibilityRole="switch" accessibilityLabel="Pin to Daybook" accessibilityState={{ checked: pinned }}
+          onPress={() => setPinned(value => !value)} style={({ pressed }) => [styles.pin, pressed && styles.pressed]}>
+          <View style={styles.rowText}><Strong>Pin to Daybook</Strong><Quiet>Show this journey first.</Quiet></View>
+          <View style={[styles.pinTrack, pinned && styles.pinTrackSelected]}>
+            <View style={styles.pinThumb} />
+          </View>
+        </Pressable>
+      </View>
+      {trip ? <Disclosure title="Manage this saved journey" icon="book-outline">
+        <Button label="Delete saved journey" variant="link" onPress={() => { setDeleting(true); action.clear(); }} />
+      </Disclosure> : null}
+    </Page>
+  );
+}
+
+function validMinutes(value: string, max: number) {
+  return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: 4 },
+  list: { borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', paddingHorizontal: 11, overflow: 'hidden' },
+  listRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  listPress: { flex: 1, minWidth: 0, minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8 },
+  routeIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, minWidth: 0, gap: 1 },
+  small: { fontSize: 12, lineHeight: 17 },
+  editIcon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  pressed: { opacity: 0.68 },
+  defaults: { padding: 12, borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', gap: 10 },
+  sectionTitle: { fontSize: 16 },
+  modes: { flexDirection: 'row', gap: 3, backgroundColor: '#F0E9EF', borderRadius: 11, padding: 3 },
+  mode: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, borderRadius: 9 },
+  modeSelected: { backgroundColor: color.lilac },
+  modeLabel: { fontSize: 12, textAlign: 'center' },
+  times: { flexDirection: 'row', gap: 9 },
+  time: { flex: 1, minWidth: 0 },
+  pin: { flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 7 },
+  pinTrack: { width: 38, height: 22, borderRadius: 11, padding: 3, backgroundColor: color.muted },
+  pinTrackSelected: { alignItems: 'flex-end', backgroundColor: color.violet },
+  pinThumb: { width: 16, height: 16, borderRadius: 8, backgroundColor: color.white },
+});

@@ -1,0 +1,407 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+
+import { ApiError, type Journey as TripJourney } from '../api';
+import { JourneyMap, Milestones } from '../components/RouteArt';
+import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
+import { errorMessage, formatTime, useAction, useSession } from '../session';
+import { HomeSafe } from './HomeSafe';
+import { LiveJourney } from './LiveJourney';
+
+type Mode = 'trip' | 'eta' | 'follow-up' | 'cancel' | 'circle-preview';
+const demoTripDuration = 90_000;
+const eventLabels: Record<string, string> = {
+  departed: 'Departure shared', eta_updated: 'ETA updated', arrived: 'Arrival recorded',
+  overdue: 'Overdue update shared', cancelled: 'Journey cancelled', contact_attempt: 'Contact attempt recorded',
+  follow_up_requested: 'Follow-up requested', follow_up_accepted: 'Follow-up accepted',
+};
+
+export default function JourneyScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { account } = useSession();
+  return <JourneyContent id={id} key={`${account ?? ''}/${id ?? ''}`} />;
+}
+
+function JourneyContent({ id }: { id?: string }) {
+  const { api, data, isDemo, profileName, refresh, error: sessionError } = useSession();
+  const action = useAction();
+  const [journey, setJourney] = useState<TripJourney | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>('trip');
+  const [extra, setExtra] = useState(15);
+  const [recipient, setRecipient] = useState<number | null>(null);
+  const [clock, setClock] = useState(Date.now);
+  const [advanced, setAdvanced] = useState(false);
+  const [arrivalDeferred, setArrivalDeferred] = useState(false);
+  const sequence = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!id || !api) return;
+    const current = ++sequence.current;
+    try {
+      const next = await api.journey(id);
+      if (current === sequence.current) {
+        setJourney(next);
+        setLastSyncedAt(new Date().toISOString());
+        setFailure(null);
+      }
+    } catch (error) {
+      if (current === sequence.current) {
+        setFailure(errorMessage(error));
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)) {
+          setJourney(null);
+          setLastSyncedAt(null);
+        }
+      }
+    }
+  }, [api, id]);
+
+  useEffect(() => {
+    const initial = setTimeout(() => void load(), 0);
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void load();
+    }, 10_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void load();
+    });
+    return () => { sequence.current += 1; clearTimeout(initial); clearInterval(interval); subscription.remove(); };
+  }, [load]);
+
+  useEffect(() => {
+    if (mode === 'trip' || Platform.OS !== 'android') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMode('trip');
+      return true;
+    });
+    return () => back.remove();
+  }, [mode]);
+
+  const plannedActive = Boolean((isDemo && journey?.travel_mode && !journey.uses_real_places) || journey?.route_labels)
+    && journey?.status === 'active';
+  const activeTrip = journey?.status === 'active';
+  useEffect(() => {
+    if (!activeTrip) return;
+    const timer = setInterval(() => setClock(Date.now()), plannedActive ? 500 : 5000);
+    return () => clearInterval(timer);
+  }, [activeTrip, plannedActive]);
+
+  const leave = () => router.canGoBack() ? router.back() : router.replace('/');
+  const changeMode = (next: Mode) => { setMode(next); action.clear(); };
+  if (!api || !id || !journey || !data) {
+    return (
+      <Page onBack={leave}>
+        <Title>Journey.</Title>
+        {!api || !id ? <Copy>Open a journey from your Daybook or Inbox.</Copy> :
+          failure || sessionError ? <Notice text={failure ?? sessionError} onRetry={() => { void load(); void refresh(); }} /> : <Loading />}
+      </Page>
+    );
+  }
+
+  const trip = journey;
+  const owner = trip.sender_id === data.me.id;
+  const sender = trip.sender_name || 'Your circle member';
+  const first = sender.split(' ')[0];
+  const open = trip.status === 'active' || trip.status === 'overdue';
+  const active = trip.status === 'active';
+  const overdue = trip.status === 'overdue';
+  const arrival = trip.status === 'arrived';
+  const follow = trip.follow_up;
+  const recipients = trip.recipients.map(member => member.name || 'Circle member');
+  const sharedWith = recipients.length > 1 ? `${recipients.slice(0, -1).join(', ')} and ${recipients.at(-1)}` : recipients[0] ?? trip.circle_name;
+  const expected = formatTime(trip.expected_arrival_at);
+  const quick = Boolean(trip.is_checkin);
+  const goingHome = !quick && (!trip.saved_trip || trip.saved_trip.destination_label.toLowerCase() === 'home');
+  if (owner && arrival && goingHome) {
+    return <HomeSafe trip={trip} onDone={() => router.dismissTo('/')} />;
+  }
+  const routeShared = trip.sharing_mode === 'demo_route';
+  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / demoTripDuration, 1));
+  const arrivalSuggested = owner && plannedActive && progress === 1 && !arrivalDeferred && mode === 'trip';
+  const eligible = trip.recipients.filter(member => member.id !== data.me.id);
+  const attempts = trip.events.filter(event => event.kind === 'contact_attempt')
+    .sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
+  const attempted = attempts.some(event => event.actor_id === data.me.id);
+  const visibleFollowUp = follow && follow.status !== 'resolved' ? follow : null;
+  const selected = eligible.find(member => member.id === recipient) ?? eligible[0];
+  const callNumber = trip.call_number;
+  const canDial = Boolean(callNumber) && Platform.OS !== 'web';
+  const recordingAttempt = mode === 'follow-up' && !visibleFollowUp && Boolean(selected);
+  const acceptingFollowUp = visibleFollowUp?.status === 'requested' && visibleFollowUp.assignee_id === data.me.id;
+  const lastJourneyUpdate = trip.events.filter(event => event.kind === 'departed' || event.kind === 'eta_updated')
+    .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at))[0];
+  const lastUpdated = formatTime(lastJourneyUpdate?.recorded_at ?? trip.started_at);
+  const activity = trip.events.filter(event => !arrival || event.kind !== 'arrived')
+    .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at)).slice(0, 6);
+  const activityRows = activity.map(event => (
+    <Row key={event.id} title={eventLabels[event.kind] ?? 'Journey updated'} trailing={<Quiet>{formatTime(event.recorded_at)}</Quiet>} />
+  ));
+  const handler = (task: () => Promise<unknown>, next: Mode = 'trip') => void action.run(async () => {
+    await task();
+    setMode(next);
+    await load();
+    void refresh();
+  });
+
+  const error = <Notice text={action.error} />;
+  const syncNotice = failure ? <Notice text={`Couldn’t refresh this journey. ${lastSyncedAt ? `Last synced at ${formatTime(lastSyncedAt)}.` : ''}`} onRetry={() => void load()} /> : null;
+  const pageProps = {
+    onBack: mode === 'trip' ? leave : () => changeMode('trip'),
+    onSos: owner ? () => router.push('/sos') : undefined,
+    profile: owner ? undefined : profileName,
+  };
+
+  if (arrivalSuggested) {
+    const stayOnTrip = () => { setArrivalDeferred(true); action.clear(); };
+    return (
+      <Page {...pageProps} onBack={stayOnTrip} footer={<Dock>
+        {error}
+        <Button label={goingHome ? 'Yes, I’m home' : 'Yes, I’ve arrived'} icon="checkmark"
+          onPress={() => handler(() => api.arrive(trip.id))} busy={action.busy} />
+        <Button label="Still on my way" variant="link" onPress={stayOnTrip} disabled={action.busy} />
+      </Dock>}>
+        <Title>{goingHome ? 'Are you home?' : 'Have you arrived?'}</Title>
+        <Copy>Confirm to end your journey and send {trip.circle_name} your arrival update.</Copy>
+        <Status label="Destination reached in this demo" detail={trip.saved_trip?.destination_label} icon="home-outline" />
+        {syncNotice}
+      </Page>
+    );
+  }
+
+  if (mode === 'circle-preview' && owner && active) {
+    return (
+      <Page {...pageProps} footer={<Dock><Button label="Back to my journey" onPress={() => changeMode('trip')} /></Dock>}>
+        <Quiet>Circle preview · {trip.circle_name}</Quiet>
+        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+      </Page>
+    );
+  }
+
+  if (mode === 'eta' && owner && active) {
+    const nextEta = new Date(Date.parse(trip.expected_arrival_at) + extra * 60_000).toISOString();
+    const nextAlert = new Date(Date.parse(trip.alert_at) + extra * 60_000).toISOString();
+    return (
+      <Page {...pageProps} footer={<Dock>{error}<Button label="Update ETA" onPress={() => handler(() => api.eta(trip.id, nextEta))} busy={action.busy} /></Dock>}>
+        <Title>{quick ? 'Need more time?' : 'Running late?'}</Title>
+        <Copy>{quick ? 'Update your check-in time.' : 'Update your arrival time.'}</Copy>
+        <View style={styles.etaCompare}>
+          <Quiet>{expected}</Quiet><Icon name="arrow-forward" tint={color.muted} /><Strong style={styles.newTime}>{formatTime(nextEta)}</Strong>
+        </View>
+        <View style={styles.options}>
+          {[5, 15, 30].map(minutes => (
+            <Pressable key={minutes} accessibilityRole="button" aria-selected={minutes === extra}
+              onPress={() => setExtra(minutes)} style={[styles.option, minutes === extra && styles.optionSelected]}>
+              <Strong style={{ color: minutes === extra ? color.white : color.ink }}>+{minutes} min</Strong>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.people}>
+          <AvatarStack names={recipients} />
+          <View style={styles.personCopy}><Strong>{trip.circle_name} will get your {quick ? 'new check-in time' : 'new ETA'} in Halo</Strong><Quiet>Missed check-in moves to {formatTime(nextAlert)}.</Quiet></View>
+        </View>
+        {syncNotice}
+        <Button label="Back to journey" variant="link" onPress={() => changeMode('trip')} />
+      </Page>
+    );
+  }
+
+  if (mode === 'cancel' && owner && open) {
+    return (
+      <Page {...pageProps}>
+        <Title>Cancel this journey?</Title>
+        <Copy>{trip.circle_name} will get a cancellation update in Halo. This ends the check-in deadline.</Copy>
+        {syncNotice}
+        {error}
+        <Button label="Cancel journey" variant="danger" busy={action.busy} onPress={() => handler(() => api.cancel(trip.id))} />
+        <Button label="Keep journey active" variant="secondary" onPress={() => changeMode('trip')} />
+      </Page>
+    );
+  }
+
+  const tripDetails = (
+    <Disclosure title="Trip details" icon="time-outline">
+      {active && trip.travel_mode ? <Row title="Travel mode" detail={trip.travel_mode[0].toUpperCase() + trip.travel_mode.slice(1)}
+        trailing={trip.vehicle_plate ? <Quiet>{trip.vehicle_plate}</Quiet> : null} /> : null}
+      {plannedActive ? <>
+        <Button label="Preview Circle update" variant="link" style={styles.quietAction} onPress={() => changeMode('circle-preview')} />
+        <Button label="Advance to destination" variant="link" style={styles.quietAction} onPress={() => {
+          setAdvanced(true); setArrivalDeferred(false); action.clear();
+        }} />
+      </> : null}
+      <Button label="Cancel journey" variant="link" style={styles.quietAction} onPress={() => changeMode('cancel')} />
+      {activityRows}
+    </Disclosure>
+  );
+
+  if (owner && active && trip.saved_trip) {
+    return (
+      <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} progress={progress} clock={clock} simulated={plannedActive}
+        goingHome={goingHome} busy={action.busy} onBack={leave} onSos={() => router.push('/sos')}
+        onLate={() => changeMode('eta')} onArrive={() => handler(() => api.arrive(trip.id))} onRefresh={() => void load()} error={error}>
+        {syncNotice}
+        {tripDetails}
+      </LiveJourney>
+    );
+  }
+
+  const senderAction = owner && open ? (
+    <>
+      <Button label="I’m safe" icon="checkmark" onPress={() => handler(() => api.arrive(trip.id))} busy={action.busy} />
+      {active ? <Button label={quick ? 'Add time' : 'Running late?'} variant="link" onPress={() => changeMode('eta')} /> : null}
+    </>
+  ) : null;
+  const hasRecipientAction = acceptingFollowUp || canDial || !attempted || (!visibleFollowUp && selected);
+  const recipientActions = !owner && overdue && hasRecipientAction ? (
+    <View style={styles.actions}>
+      {recordingAttempt && selected ? (
+        <Button label={`Ask ${selected.name || 'them'} to check`} busy={action.busy} onPress={() => handler(() => api.ask(trip.id, selected.id))} />
+      ) : (
+        <>
+          {acceptingFollowUp ? <Button label="I’ll check on them" icon="checkmark" busy={action.busy} onPress={() => handler(() => api.acceptFollowUp(visibleFollowUp.id))} /> : null}
+          {canDial && callNumber ? <Button label={`Call ${first}`} variant={visibleFollowUp ? 'secondary' : 'danger'} icon="call-outline" disabled={action.busy} onPress={() => void action.run(async () => {
+            try { await Linking.openURL(`tel:${callNumber}`); }
+            catch { throw new Error('Couldn’t open your phone app. You can call using the number above.'); }
+          })} /> : null}
+          {!attempted ? <Button label={`Couldn’t reach ${first}`} variant={canDial || acceptingFollowUp ? 'secondary' : 'primary'} busy={action.busy} onPress={() => handler(() => api.contactAttempt(trip.id), eligible.length && !visibleFollowUp ? 'follow-up' : 'trip')} />
+            : !visibleFollowUp && selected ? <Button label="Ask someone to check" variant={canDial ? 'secondary' : 'primary'} onPress={() => changeMode('follow-up')} /> : null}
+        </>
+      )}
+    </View>
+  ) : null;
+  const doneAction = !open ? <Button label="Done" icon={arrival ? 'checkmark' : undefined}
+    onPress={owner ? () => router.dismissTo('/') : leave} /> : null;
+  const footer = senderAction ?? recipientActions ?? doneAction;
+
+  return (
+    <Page {...pageProps} onRefresh={() => void load()} footer={footer ? <Dock>{error}{footer}</Dock> : null}>
+      {syncNotice}
+      {owner && open ? (
+        <>
+          {overdue ? <>
+            <Strong style={{ color: color.red }}>Check-in overdue</Strong>
+            <Title>Time to check in.</Title>
+            <Status label="Overdue update posted in Halo" detail="You can still check in and share your arrival." icon="warning-outline" urgent />
+          </> : <Title time={expected}>{quick ? 'Check in by ' : 'Arriving by '}</Title>}
+          {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
+          <View style={[styles.people, styles.sharingBand]}><AvatarStack names={recipients} /><View style={styles.personCopy}>
+            <Strong>Sharing with {trip.circle_name}</Strong>
+            <Quiet>{routeShared && active ? `${sharedWith} can view the demo route.`
+              : routeShared ? 'Demo route sharing ended when the trip went overdue.' : 'Trip updates only · Live location off'}</Quiet>
+          </View></View>
+          {active ? <Quiet>Halo alerts {trip.circle_name} if you miss the <Strong>{formatTime(trip.alert_at)}</Strong> check-in deadline.</Quiet> : null}
+          {tripDetails}
+        </>
+      ) : arrival ? (
+        <>
+          <Title>{quick ? (owner ? 'Checked in safe.' : `${first} checked in safe.`) : owner ? 'Arrived safely.' : `${first} arrived safely.`}</Title>
+          <Copy>{formatTime(trip.closed_at ?? trip.updated_at)}{owner ? ` · ${trip.circle_name} notified in Halo` : ''}</Copy>
+          <View style={styles.arrivalBand}>
+            <View style={styles.arrivalCheck}><Icon name="checkmark" tint={color.violet} size={24} /></View>
+            <View style={styles.personCopy}>
+              <Strong>{quick ? 'Check-in confirmed' : 'Arrival confirmed'}</Strong>
+              <Quiet>{routeShared ? 'Demo route sharing ended.' : 'Live location stayed off.'}</Quiet>
+            </View>
+          </View>
+          {owner && recipients.length ? <View style={styles.people}>
+            <AvatarStack names={recipients} /><View style={styles.personCopy}><Strong>{sharedWith}</Strong><Quiet>Arrival update posted in Halo.</Quiet></View>
+          </View> : null}
+        </>
+      ) : trip.status === 'cancelled' ? (
+        <>
+          <Title>Journey cancelled.</Title>
+          <Copy>The check-in deadline has ended.</Copy>
+        </>
+      ) : overdue ? (
+        <>
+          <Strong style={{ color: color.red }}>Check-in overdue</Strong>
+          <Title>{first} hasn’t checked in.</Title>
+          <Copy>{quick ? 'Check-in due' : 'Expected by'} {expected}</Copy>
+          {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
+          {attempts.length || visibleFollowUp ? (
+            <Section title="Circle response">
+              <View style={styles.timeline}>
+                {attempts.map(event => {
+                  const name = trip.recipients.find(member => member.id === event.actor_id)?.name;
+                  return <Row key={event.id} leading={<Avatar name={name} />} title={`${name || 'A circle member'} couldn’t reach ${first}`} detail={formatTime(event.recorded_at)} />;
+                })}
+                {visibleFollowUp ? <View style={styles.followCard}>
+                  <Avatar name={visibleFollowUp.assignee_name} />
+                  <View style={styles.personCopy}>
+                    <Strong>{visibleFollowUp.status === 'accepted' ? `${visibleFollowUp.assignee_name} is following up` : `Waiting for ${visibleFollowUp.assignee_name}`}</Strong>
+                    <Quiet>{visibleFollowUp.accepted_at ? `Accepted at ${formatTime(visibleFollowUp.accepted_at)}` : `Request posted in Halo at ${formatTime(visibleFollowUp.requested_at)}`}</Quiet>
+                  </View>
+                </View> : null}
+              </View>
+              <Quiet>Waiting for {first} to check in.</Quiet>
+            </Section>
+          ) : null}
+          {recordingAttempt ? (
+            <Section title="Who can check?">
+              {eligible.map(member => (
+                <Row key={member.id} title={member.name || 'Circle member'} detail={trip.circle_name} leading={<Avatar name={member.name} />}
+                  selected={selected?.id === member.id} trailing={<Icon name={selected?.id === member.id ? 'radio-button-on' : 'radio-button-off'} tint={color.violet} />}
+                  onPress={() => setRecipient(member.id)} />
+              ))}
+              <Button label="Back to alert" variant="link" onPress={() => changeMode('trip')} />
+            </Section>
+          ) : null}
+          <Row leading={<Avatar name={sender} />} title={`Last update · ${lastUpdated}`} detail={quick ? `${first} started a check-in.` : `${first} was on their way.`} />
+          <View style={styles.confirmation}><Icon name="lock-closed-outline" size={16} tint={color.muted} /><Quiet>{routeShared ? 'Demo route sharing has ended.' : 'Live location is off.'}</Quiet></View>
+          {callNumber ? <Quiet selectable>{canDial ? 'Shared number' : 'Call from your phone'} · {callNumber}</Quiet>
+            : <Quiet>{first} hasn’t shared a number in Halo. Call from your contacts if you have it.</Quiet>}
+          {!footer ? error : null}
+        </>
+      ) : (
+        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+      )}
+      {activity.length && !(owner && open) && !overdue ? (
+        <Disclosure title={arrival ? 'Earlier on this trip' : 'Activity'} icon="time-outline">
+          {activityRows}
+        </Disclosure>
+      ) : null}
+    </Page>
+  );
+}
+
+function CircleTripView({ trip, sender, expected, lastUpdated, progress }: {
+  trip: TripJourney; sender: string; expected: string; lastUpdated: string; progress: number;
+}) {
+  const first = sender.split(' ')[0];
+  const quick = Boolean(trip.is_checkin);
+  const route = trip.route_labels;
+  return <>
+    <Strong style={{ color: color.lilacText }}>{trip.circle_name} · Trip update</Strong>
+    <View style={styles.people}><Avatar name={sender} size={51} /><View style={styles.personCopy}>
+      <Title compact>{quick ? `${first} started a check-in.` : `${first} is on their way.`}</Title>
+    </View></View>
+    <Copy>{quick ? 'Checking in by ' : 'Expected by '}<Strong style={{ fontSize: 17 }}>{expected}</Strong></Copy>
+    {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
+    {route ? <>
+      <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={progress} />
+      <Quiet>Demo route · Shared by {first}</Quiet>
+    </> : <>
+      {!quick ? <Milestones left={formatTime(trip.started_at)} right={expected} /> : null}
+      <Status label="Trip updates only" detail={`Live location is off · Last update at ${lastUpdated}`} icon="lock-closed-outline" />
+    </>}
+    <Quiet>An update will appear in Halo if {first} hasn’t checked in by {formatTime(trip.alert_at)}.</Quiet>
+  </>;
+}
+
+const styles = StyleSheet.create({
+  people: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  personCopy: { flex: 1, gap: 3 },
+  confirmation: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  quietAction: { alignSelf: 'flex-start', minHeight: 44 },
+  sharingBand: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingVertical: 12 },
+  arrivalBand: { backgroundColor: '#F0ECFA', borderRadius: 15, marginTop: 9, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  arrivalCheck: { backgroundColor: '#DDD0FB', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: 8 },
+  timeline: { borderLeftWidth: 2, borderLeftColor: '#C8B2EF', paddingLeft: 10, gap: 7 },
+  followCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.lilac, borderRadius: 12, gap: 11, padding: 12 },
+  etaCompare: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingVertical: 12, columnGap: 12 },
+  newTime: { color: color.violet, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 38, lineHeight: 45, letterSpacing: -1.3 },
+  options: { flexDirection: 'row', gap: 7 },
+  option: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: '#BCA9CC', paddingHorizontal: 5 },
+  optionSelected: { backgroundColor: color.violet, borderColor: color.violet },
+});

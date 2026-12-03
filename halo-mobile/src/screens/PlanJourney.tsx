@@ -1,0 +1,223 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import type { Circle, SavedTrip } from '../api';
+import { AvatarStack, Button, color, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
+import { SessionNotice } from '../components/SessionNotice';
+import { modes, type TravelMode } from '../saved-journeys';
+import { formatTime, useAction, useSession } from '../session';
+
+type Editor = 'eta' | 'grace' | 'sharing';
+const alertOptions = [5, 10, 15, 20, 30, 45, 60];
+
+export default function PlanJourney() {
+  const { tripId, circleId, sharing } = useLocalSearchParams<{ tripId: string; circleId?: string; sharing?: string }>();
+  const { data, account } = useSession();
+  const trip = data?.trips.find(item => item.id === tripId);
+  const circles = data?.circles.filter(item => item.members.some(member => member.user_id !== data.me.id)) ?? [];
+  const back = () => router.canGoBack() ? router.back() : router.replace('/');
+
+  if (!trip || !data) {
+    return <Page onBack={back}>
+      <Title compact>Plan your journey</Title>
+      {data ? <Notice text="Choose a saved trip on Daybook to get started." /> : <SessionNotice />}
+    </Page>;
+  }
+
+  return <PlanForm key={`${account}/${trip.id}`} trip={trip} circles={circles} circleId={circleId}
+    ownerId={data.me.id} showSharing={sharing === 'open'} back={back} />;
+}
+
+function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
+  trip: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
+}) {
+  const { api, isDemo, refresh } = useSession();
+  const action = useAction();
+  const [mode, setMode] = useState<TravelMode>(trip.default_mode ?? 'cab');
+  const [plate, setPlate] = useState('');
+  const [selectedCircle, setSelectedCircle] = useState(circleId || trip.default_circle_id || '');
+  const [shareRoute, setShareRoute] = useState(false);
+  const [grace, setGrace] = useState(trip.default_grace_minutes ?? 10);
+  const [eta, setEta] = useState(() => Math.ceil((Date.now() + trip.estimated_minutes * 60_000) / 60_000) * 60_000);
+  const [etaDraft, setEtaDraft] = useState('');
+  const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);
+  const [from, setFrom] = useState<JourneyStop | null>(null);
+  const [chooseFrom, setChooseFrom] = useState(false);
+  const circle = selectedCircle ? circles.find(item => item.id === selectedCircle) : circles[0];
+  const people = circle?.members.filter(member => member.user_id !== ownerId)
+    .map(member => member.name || 'Circle member') ?? [];
+  const showPlate = mode === 'transit' || mode === 'cab';
+  const normalizedPlate = plate.trim().toUpperCase();
+  const validPlate = !showPlate || /^[A-Z0-9 -]*$/.test(normalizedPlate);
+  const alertAt = eta + grace * 60_000;
+  const etaChoice = parseClockTime(etaDraft);
+  const canDemoRoute = isDemo && !trip.origin_current && !trip.origin_place && !trip.destination_place;
+  const canChangeSharing = canDemoRoute || circles.length > 1 || (!circle && circles.length > 0);
+  const ready = !trip.origin_current || Boolean(from);
+  const availableGrace = alertOptions.includes(grace) ? alertOptions : [...alertOptions, grace].sort((a, b) => a - b);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !chooseFrom) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { setChooseFrom(false); return true; });
+    return () => listener.remove();
+  }, [chooseFrom]);
+
+  function toggleEditor(next: Editor) {
+    action.clear();
+    if (next === 'eta') setEtaDraft(clockInput(eta));
+    setEditor(current => current === next ? null : next);
+  }
+
+  function start() {
+    if (!api || !circle || !ready || !validPlate || editor === 'eta') return;
+    Keyboard.dismiss();
+    void action.run(async () => {
+      if (eta <= Date.now()) throw new Error('Set an arrival time in the future.');
+      const result = await api.start({
+        circle_id: circle.id,
+        saved_trip_id: trip.id,
+        ...(trip.origin_current && from ? { origin_label: from.label } : {}),
+        expected_arrival_at: new Date(eta).toISOString(),
+        is_checkin: false,
+        note: '',
+        grace_minutes: grace,
+        travel_mode: mode,
+        vehicle_plate: showPlate ? normalizedPlate : '',
+        sharing_mode: canDemoRoute && shareRoute ? 'demo_route' : 'updates_only',
+      });
+      void refresh();
+      router.replace({ pathname: '/journey/[id]', params: { id: result.id } });
+    });
+  }
+
+  if (chooseFrom) return <PlacePicker origin onBack={() => setChooseFrom(false)} onChoose={stop => { setFrom(stop); setChooseFrom(false); }} />;
+
+  return (
+    <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock>
+      <Notice text={action.error} />
+      <Button label="Start journey" icon="arrow-forward" onPress={start} busy={action.busy}
+        disabled={!circle || !ready || !validPlate || editor === 'eta'} />
+    </Dock>}>
+      <Title compact>Plan your journey</Title>
+      <View style={styles.route}>
+        {trip.origin_current ? <Row title="From" detail={from?.label ?? 'Confirm your starting point'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
+          onPress={() => setChooseFrom(true)} /> : <View style={styles.stop}>
+          <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
+        </View>}
+        <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
+      </View>
+
+      <View style={styles.group}>
+        <Strong>Travel mode</Strong>
+        <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Travel mode">
+          {modes.map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: mode === item.id }}
+            onPress={() => { setMode(item.id); action.clear(); }} style={[styles.mode, mode === item.id && styles.selected]}>
+            {mode === item.id ? <Strong style={styles.modeLabel}>{item.name}</Strong> : <Quiet style={styles.modeLabel}>{item.name}</Quiet>}
+          </Pressable>)}
+        </View>
+        {showPlate ? <View style={styles.plate}>
+          <Quiet>Plate number</Quiet>
+          <TextInput accessibilityLabel="Plate number" style={styles.plateText} value={plate} maxLength={20}
+            autoCapitalize="characters" autoCorrect={false} autoComplete="off" underlineColorAndroid="transparent"
+            placeholder="Optional" placeholderTextColor={color.muted} onChangeText={value => { setPlate(value); action.clear(); }} />
+        </View> : null}
+        {!validPlate ? <Notice text="Use letters, numbers, spaces, or hyphens for the plate." /> : null}
+      </View>
+
+      <View style={styles.group}>
+        <View style={styles.timing}>
+          <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
+          <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
+        </View>
+        {editor === 'eta' ? <View style={styles.editor}>
+          <Field label="Arrival time (24-hour)" value={etaDraft} placeholder="19:20" maxLength={5} onChangeText={setEtaDraft} />
+          <Button label="Set arrival time" variant="secondary" disabled={etaChoice === null} onPress={() => {
+            if (etaChoice !== null) { setEta(etaChoice); setEditor(null); Keyboard.dismiss(); }
+          }} />
+        </View> : editor === 'grace' ? <View style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
+          {availableGrace.map(minutes => <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: minutes === grace }}
+            onPress={() => { setGrace(minutes); setEditor(null); }} style={[styles.graceChoice, minutes === grace && styles.selected]}>
+            <Strong style={styles.modeLabel}>{minutes} min</Strong>
+          </Pressable>)}
+        </View> : null}
+        {circle ? <Quiet>Halo alerts {circle.name} if you miss the <Strong>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} check-in deadline.</Quiet> : null}
+      </View>
+
+      <View style={styles.sharing}>
+        <AvatarStack names={people} />
+        <View style={styles.sharingText}>
+          <Strong>{circle?.name ?? 'Choose a circle'}</Strong>
+          <Quiet>{circle ? shareRoute ? 'Trip updates and demo route' : 'Trip updates only · Location off'
+            : circles.length ? 'Choose who gets updates for this trip.' : 'Add someone in Circles before starting.'}</Quiet>
+        </View>
+        {canChangeSharing ? <Button label={editor === 'sharing' ? 'Done' : circle ? 'Change' : 'Choose'} variant="link" style={styles.change}
+          onPress={() => toggleEditor('sharing')} /> : !circle ? <Button label="Circles" variant="link" style={styles.change}
+          onPress={() => router.navigate('/circles')} /> : null}
+      </View>
+      {editor === 'sharing' && canChangeSharing ? (
+        <View style={styles.editor}>
+          {circles.length > 1 || !circle ? <>
+            <Strong>Who gets updates</Strong>
+            {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
+              onPress={() => { setSelectedCircle(item.id); setShareRoute(false); }} />)}
+          </> : null}
+          {canDemoRoute ? <>
+            <Strong>What they can see</Strong>
+            <Row title="Trip updates only" detail="Departure, ETA, and arrival" selected={!shareRoute} onPress={() => setShareRoute(false)}
+              trailing={<Icon name={shareRoute ? 'radio-button-off' : 'radio-button-on'} tint={color.violet} />} />
+            <Row title="Trip updates and demo route" detail="An illustrated route while your trip is active" selected={shareRoute} onPress={() => setShareRoute(true)}
+              trailing={<Icon name={shareRoute ? 'radio-button-on' : 'radio-button-off'} tint={color.violet} />} />
+          </> : null}
+        </View>
+      ) : null}
+    </Page>
+  );
+}
+
+function TimingField({ label, value, expanded, onPress }: { label: string; value: string; expanded: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`} accessibilityState={{ expanded }}
+    onPress={onPress} style={[styles.timeField, expanded && styles.selected]}>
+    <Quiet>{label}</Quiet>
+    <View style={styles.timeValue}><Strong style={styles.timeNumber}>{value}</Strong><Icon name="chevron-down" size={15} tint={color.muted} /></View>
+  </Pressable>;
+}
+
+function clockInput(timestamp: number) {
+  const date = new Date(timestamp);
+  return [date.getHours(), date.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
+}
+
+function parseClockTime(text: string) {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
+  if (!match) return null;
+  const date = new Date();
+  const now = date.getTime();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  if (date.getTime() <= now) date.setDate(date.getDate() + 1);
+  return date.getTime();
+}
+
+const styles = StyleSheet.create({
+  group: { gap: 6 },
+  route: { borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingHorizontal: 12, backgroundColor: '#FFFCFA' },
+  stop: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  divider: { borderTopWidth: 1, borderColor: color.line },
+  place: { flex: 1, textAlign: 'right', paddingVertical: 7 },
+  modes: { backgroundColor: '#F0E9EF', borderRadius: 11, flexDirection: 'row', gap: 4, padding: 4 },
+  mode: { flex: 1, minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  modeLabel: { fontSize: 13, textAlign: 'center' },
+  selected: { borderColor: '#C9B7F1', backgroundColor: color.lilac },
+  plate: { minHeight: 46, flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 11, borderWidth: 1, borderColor: color.line, borderRadius: 10, backgroundColor: '#FFFCFA' },
+  plateText: { fontFamily: 'DMSans_700Bold', fontSize: 14, color: color.ink, paddingHorizontal: 10, minHeight: 44, minWidth: 0, flex: 1, textAlign: 'right' },
+  timing: { flexDirection: 'row', gap: 8 },
+  timeField: { flex: 1, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: '#FFFCFA' },
+  timeValue: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  timeNumber: { fontSize: 17, flexShrink: 1 },
+  editor: { borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: 12, padding: 11, gap: 7 },
+  graceOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingVertical: 4 },
+  graceChoice: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1, borderColor: color.line, borderRadius: 22 },
+  sharing: { borderTopWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 9 },
+  sharingText: { flex: 1, gap: 1 },
+  change: { minHeight: 44, paddingHorizontal: 2 },
+});

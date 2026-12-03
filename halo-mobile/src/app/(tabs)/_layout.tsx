@@ -1,0 +1,50 @@
+import { Tabs } from 'expo-router';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName, color } from '../../components/ui';
+
+const tabs = [
+  { name: 'index', title: 'Daybook', icon: 'book-outline' },
+  { name: 'circles', title: 'Circles', icon: 'people-outline' },
+  { name: 'inbox', title: 'Inbox', icon: 'mail-outline' },
+  { name: 'account', title: 'You', icon: 'person-circle-outline' },
+] as const satisfies { name: string; title: string; icon: IconName }[];
+
+export default function TabLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <Tabs screenOptions={{
+      headerShown: false,
+      tabBarActiveTintColor: color.violet,
+      tabBarInactiveTintColor: color.muted,
+      tabBarLabelPosition: 'below-icon',
+      tabBarStyle: [styles.bar, { height: 72 + bottom + Math.max(0, fontScale - 1) * 20 }],
+      tabBarIconStyle: styles.iconSlot,
+    }}>
+      {tabs.map(tab => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.title,
+            tabBarAccessibilityLabel: tab.title,
+            tabBarIcon: ({ focused }) => (
+              <View style={[styles.icon, focused && styles.selected]}><Icon name={tab.icon} tint={focused ? color.violet : color.muted} size={21} /></View>
+            ),
+            tabBarLabel: ({ color: tint }) => <Text style={[styles.label, { color: tint }]}>{tab.title}</Text>,
+          }}
+        />
+      ))}
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { backgroundColor: color.paper, borderTopColor: color.line, paddingTop: 4 },
+  iconSlot: { width: 44, height: 29, marginBottom: 3 },
+  icon: { width: 44, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  selected: { backgroundColor: color.lilac },
+  label: { fontFamily: 'DMSans_700Bold', fontSize: 12, lineHeight: 17, textAlign: 'center' },
+});
