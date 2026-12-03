@@ -1,0 +1,486 @@
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator, AppState, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text,
+  useWindowDimensions, Vibration, View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+
+import { ApiError, type EmergencyContact, type SOSIncident, type SOSLocation } from '../api';
+import { SOSLocationDetails } from '../components/SOSLocationDetails';
+import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, Title, type IconName } from '../components/ui';
+import { readSOSLocation } from '../foreground-place';
+import { errorMessage, formatTime, useAction, useSession } from '../session';
+import { readSOSPin } from '../sos-pin';
+import { SOSContacts } from './SOSContacts';
+
+const INK = '#1A1736';
+const BRICK = '#AE301D';
+const CORAL = '#FF8C7C';
+const PAPER = '#FFF9F6';
+const SECONDS = 5;
+
+export default function SOS() {
+  const { api, data, isDemo } = useSession();
+  const action = useAction();
+  const run = action.run;
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [incident, setIncident] = useState<SOSIncident | null>(null);
+  const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
+  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'text' | 'safe' | null>(null);
+  const [pin, setPin] = useState<string | null>(null);
+  const [digits, setDigits] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [locationPending, setLocationPending] = useState(false);
+  const locationAttempt = useRef<Promise<SOSLocation | null> | null>(null);
+  const [deadline, setDeadline] = useState(0);
+  const [clock, setClock] = useState(0);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const holdTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sent = useRef(false);
+  const userId = data?.me.id;
+  const journeyId = data?.journeys.find(journey => journey.sender_id === userId &&
+    (journey.status === 'active' || journey.status === 'overdue'))?.id;
+  const { width, height } = useWindowDimensions();
+  const holdSize = Math.min(width - 40, height * 0.39, 328);
+  const [readyTopHeight, setReadyTopHeight] = useState(0);
+  const [readyBottomHeight, setReadyBottomHeight] = useState(0);
+  const readyBandHeight = Math.max(readyTopHeight, readyBottomHeight);
+  const remaining = Math.max(0, Math.ceil((deadline - clock) / 1000));
+  const members = data?.circles.flatMap(circle => circle.members.map(member => member.user_id)) ?? [];
+  const available = contacts.filter(contact => contact.halo_user_id && members.includes(contact.halo_user_id));
+
+  const endHold = useCallback(() => {
+    if (holdTimer.current) clearInterval(holdTimer.current);
+    holdTimer.current = null;
+    setHoldProgress(0);
+  }, []);
+
+  useEffect(() => () => { if (holdTimer.current) clearInterval(holdTimer.current); }, []);
+
+  function beginHold() {
+    const startedAt = Date.now();
+    if (holdTimer.current) clearInterval(holdTimer.current);
+    setHoldProgress(0.01);
+    holdTimer.current = setInterval(() => setHoldProgress(Math.min(1, (Date.now() - startedAt) / 2000)), 40);
+  }
+
+  useEffect(() => {
+    let current = true;
+    if (api) {
+      void api.emergencyContacts().then(value => { if (current) setContacts(value); })
+        .catch(() => { if (current) setNotice('Emergency contacts couldn’t be loaded.'); });
+      void api.sosIncidents().then(items => {
+        if (!current) return;
+        const active = items.find(item => item.status === 'active');
+        if (active) { setIncident(active); setMode('active'); }
+      }).catch(() => { if (current) setNotice('Halo couldn’t check for an active SOS.'); });
+    }
+    return () => { current = false; };
+  }, [api]);
+
+  useEffect(() => {
+    let current = true;
+    if (userId !== undefined) void readSOSPin(userId).catch(() => null).then(value => {
+      if (current) setPin(value ?? (isDemo ? '1234' : null));
+    });
+    return () => { current = false; };
+  }, [userId, isDemo]);
+
+  const send = useCallback(async () => {
+    if (!api || sent.current) return;
+    sent.current = true;
+    await run(async () => {
+      let active;
+      try {
+        active = await api.startSOS(journeyId).catch(error => {
+          if (journeyId && error instanceof ApiError && error.status === 404) return api.startSOS();
+          throw error;
+        });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        active = (await api.sosIncidents()).find(item => item.status === 'active');
+        if (!active) throw error;
+      }
+      setIncident(active);
+      setMode('active');
+      const reading = locationAttempt.current;
+      locationAttempt.current = null;
+      if (reading && !active.location) {
+        const id = active.id;
+        void reading.then(async location => {
+          if (!location) return;
+          const updated = await api.attachSOSLocation(id, location);
+          setIncident(current => current?.id === id && current.status === 'active' ? updated : current);
+        }).catch(() => {}).finally(() => setLocationPending(false));
+      } else {
+        setLocationPending(false);
+      }
+    });
+  }, [api, journeyId, run]);
+
+  useEffect(() => {
+    if (mode !== 'sending') return;
+    const tick = () => { setClock(Date.now()); if (Date.now() >= deadline) void send(); };
+    const timer = setInterval(tick, 125);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') tick(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [mode, deadline, send]);
+
+  const leave = () => router.canGoBack() ? router.back() : router.replace('/');
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (mode !== 'sending' && !panel)) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (panel && !action.busy) setPanel(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [mode, panel, action.busy]);
+
+  function start(silent = false) {
+    if (!api) return;
+    endHold();
+    const now = Date.now();
+    setClock(now);
+    setDeadline(now + SECONDS * 1000);
+    sent.current = false;
+    locationAttempt.current = readSOSLocation().catch(() => null);
+    setLocationPending(true);
+    setDigits('');
+    setPinError('');
+    setNotice('');
+    action.clear();
+    setMode('sending');
+    if (!silent && Platform.OS === 'ios') Vibration.vibrate();
+    if (!silent && Platform.OS === 'android') {
+      const permission = 'android.permission.VIBRATE' as Parameters<typeof PermissionsAndroid.check>[0];
+      void PermissionsAndroid.check(permission).then(allowed => { if (allowed) Vibration.vibrate(70); }).catch(() => {});
+    }
+  }
+
+  function cancel() {
+    locationAttempt.current = null;
+    setLocationPending(false);
+    setMode('ready');
+    setDigits('');
+    setPinError('');
+    setNotice('SOS cancelled.');
+  }
+
+  function resolve() {
+    if (!api || !incident) return;
+    void action.run(async () => {
+      await api.resolveSOS(incident.id);
+      setLocationPending(false);
+      setIncident(null);
+      setPanel(null);
+      setMode('ready');
+      setNotice('SOS closed. You’re marked safe.');
+    });
+  }
+
+  function pressDigit(value: string) {
+    if (action.busy || (mode === 'sending' && (sent.current || Date.now() >= deadline))) return;
+    setPinError('');
+    if (value === 'delete') { setDigits(digits.slice(0, -1)); return; }
+    const next = digits + value;
+    if (next.length < 4) { setDigits(next); return; }
+    setDigits('');
+    if (next !== pin) { setPinError('That PIN didn’t match.'); return; }
+    if (mode === 'sending') cancel();
+    else resolve();
+  }
+
+  function openPhone(url: string) {
+    void Linking.openURL(url).catch(error => setNotice(Platform.OS === 'web'
+      ? 'Open the dialer or messaging app on your phone.'
+      : errorMessage(error)));
+  }
+
+  if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
+    onPin={setPin} onChange={setContacts} onBack={() => setPanel(null)} />;
+
+  if (panel === 'fake' || panel === 'fake-connected') return <SOSPage dark>
+    <View style={styles.fake}>
+      <Strong style={styles.darkLabel}>{panel === 'fake' ? 'SIMULATED INCOMING CALL' : 'SIMULATED CALL'}</Strong>
+      <Text style={styles.fakeTitle}>Halo</Text>
+      <View style={styles.fakeActions}>
+        <Button label={panel === 'fake' ? 'Decline' : 'End call'} variant="danger" onPress={() => setPanel(null)} />
+        {panel === 'fake' && <Button label="Answer" icon="call-outline" onPress={() => setPanel('fake-connected')} />}
+      </View>
+    </View>
+  </SOSPage>;
+
+  if (panel === 'text') return <SOSPage>
+    <Close onPress={() => setPanel(null)} />
+    <Title compact>Text a contact</Title>
+    <Copy>Choose someone to open your messaging app.</Copy>
+    <Notice text={notice} />
+    {contacts.map(contact => <Pressable key={contact.id} accessibilityRole="button" style={styles.contactRow}
+      onPress={() => openPhone(`sms:${contact.phone_number}`)}>
+      <Avatar name={contact.name} size={34} /><Strong style={styles.fill}>{contact.name}</Strong>
+      <Icon name="message-outline" tint={BRICK} />
+    </Pressable>)}
+  </SOSPage>;
+
+  if (mode === 'sending' || panel === 'safe') {
+    const closing = panel === 'safe';
+    const canCancel = closing || (!action.busy && !action.error && remaining > 0);
+    const failed = !closing && Boolean(action.error);
+    return <SOSPage dark>
+      {closing ? <Close dark onPress={() => { if (!action.busy) { setPanel(null); action.clear(); } }} /> : null}
+      <View style={styles.sending}>
+        <Strong style={styles.darkLabel}>{closing ? 'CLOSE SOS' : 'SENDING SOS'}</Strong>
+        {closing ? <Text accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text> :
+          <Countdown remaining={remaining} fraction={(deadline - clock) / (SECONDS * 1000)} busy={action.busy} failed={failed} />}
+        <Copy style={styles.darkCopy}>{closing ? 'Confirm you’re safe to close this alert.' :
+          available.length ? 'Emergency contacts linked to Halo will get an in-app alert.' : 'Halo will record your SOS. No linked emergency contacts yet.'}</Copy>
+        {pin && canCancel ? <Keypad digits={digits} error={pinError} onDigit={pressDigit}
+          prompt={closing ? 'Enter your PIN to confirm.' : 'Accidental? Enter your PIN to cancel.'} /> :
+          !pin && canCancel && !closing ? <Button label="Cancel countdown" variant="secondary" style={styles.lightButton}
+            onPress={() => { if (!sent.current && Date.now() < deadline) cancel(); }} /> : null}
+        {action.error ? <Copy style={styles.darkCopy}>{action.error}</Copy> : null}
+      </View>
+      <View style={styles.actions}>
+        {closing ? !pin && <Button label="Confirm I’m safe" variant="danger" style={styles.danger} busy={action.busy} onPress={resolve} /> :
+          <Button label={failed ? 'Retry SOS' : 'Send now'} variant="danger" style={styles.danger} busy={action.busy}
+            onPress={() => { if (failed) sent.current = false; void send(); }} />}
+        {failed ? <Button label="Call 112" variant="secondary" style={styles.lightButton} onPress={() => openPhone('tel:112')} /> : null}
+      </View>
+    </SOSPage>;
+  }
+
+  if (mode === 'active' && incident) {
+    const count = incident.recipient_count ?? 0;
+    return <SOSPage>
+      <View style={styles.activeHeader}>
+        <Strong style={styles.badge}>●  SOS ACTIVE</Strong>
+        <Quiet style={styles.small}>Started {formatTime(incident.started_at)}</Quiet>
+        <Close onPress={leave} />
+      </View>
+      <View style={styles.intro}>
+        <Title compact>{count ? 'Emergency contacts alerted' : 'Your SOS is active'}</Title>
+        <Copy>{count ? `Halo posted an alert for ${count} ${count === 1 ? 'contact' : 'contacts'}.` :
+          'No emergency contacts received an in-app alert. You can still call 112.'}</Copy>
+      </View>
+      {incident.location ? <SOSLocationDetails location={incident.location} /> :
+        <LocationPanel label={locationPending ? 'Getting last known location…' : 'Location unavailable'} />}
+      <View style={styles.card}>
+        <Strong style={styles.cardHeading}>Emergency contacts</Strong>
+        {contacts.length ? contacts.slice(0, 2).map(contact => <View key={contact.id} style={styles.contactRow}>
+          <Avatar name={contact.name} size={34} />
+          <Strong style={styles.fill}>{contact.name}</Strong>
+          <Quiet style={styles.contactBadge}>{contact.halo_user_id ? 'Linked to Halo' : 'Phone only'}</Quiet>
+        </View>) : <Quiet>No contacts saved.</Quiet>}
+        {contacts.length > 2 ? <Quiet style={styles.small}>+{contacts.length - 2} more</Quiet> : null}
+      </View>
+      {contacts.length ? <View style={styles.followUp}>
+        <View style={styles.fill}><Strong style={styles.followTitle}>Reach someone directly?</Strong><Quiet style={styles.small}>Open your messaging app.</Quiet></View>
+        <Button label="Alert now" variant="link" onPress={() => { setPanel('text'); setNotice(''); }} />
+      </View> : null}
+      <Notice text={notice} />
+      <View style={styles.actions}>
+        <Button label="Call 112" icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone('tel:112')} />
+        <Pressable accessibilityRole="button" style={styles.safeButton} onPress={() => {
+          action.clear(); setPinError(''); setDigits(''); setPanel('safe');
+        }}><Strong style={styles.safeText}>{pin ? 'I’m safe, cancel with PIN' : 'I’m safe'}</Strong></Pressable>
+      </View>
+    </SOSPage>;
+  }
+
+  return <SOSPage ready>
+    <View style={[styles.readyBand, { minHeight: readyBandHeight }]}>
+      <View onLayout={event => setReadyTopHeight(event.nativeEvent.layout.height)}>
+        <View style={styles.readyHeader}><Close onPress={leave} /><Strong style={styles.lightLabel}>SOS</Strong></View>
+        <View style={[styles.intro, styles.center, styles.readyIntro]}>
+          <Title compact>Need help?</Title>
+          <Copy style={styles.centerText}>Hold to alert your emergency contacts and share your location when available.</Copy>
+        </View>
+      </View>
+    </View>
+    <View style={[styles.hold, { width: holdSize, height: holdSize }]}>
+      <Svg viewBox="0 0 240 240" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+        <Circle cx="120" cy="120" r="120" fill="#F9ECE8" />
+        <Circle cx="120" cy="120" r="102" fill="#F8DFD9" />
+        <Circle cx="120" cy="120" r="87" stroke="#F3BAB0" strokeWidth="6" fill="none" />
+        {holdProgress > 0 && <Circle cx="120" cy="120" r="87" stroke={BRICK} strokeWidth="6" fill="none"
+          strokeLinecap="round" strokeDasharray={2 * Math.PI * 87}
+          strokeDashoffset={2 * Math.PI * 87 * (1 - holdProgress)} transform="rotate(-90 120 120)" />}
+      </Svg>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hold for 2 seconds to start SOS"
+        accessibilityActions={[{ name: 'activate', label: 'Start the SOS countdown' }]}
+        onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') start(); }}
+        onPressIn={beginHold} onPressOut={endHold} onLongPress={() => start()} delayLongPress={2000} disabled={!api}
+        style={({ pressed }) => [styles.holdButton, pressed && styles.holdPressed]}>
+        <Strong style={styles.holdTitle}>{holdProgress > 0 ? 'Keep holding' : 'Hold'}</Strong><Strong style={styles.holdDetail}>2 seconds</Strong>
+      </Pressable>
+    </View>
+    <View style={[styles.readyBand, styles.readyBottom, { minHeight: readyBandHeight }]}>
+      <View style={styles.actions} onLayout={event => setReadyBottomHeight(event.nativeEvent.layout.height)}>
+        <View style={[styles.card, styles.audience]}>
+          {available.length ? <AvatarStack names={available.slice(0, 2).map(contact => contact.name)} size={28} /> :
+            <Icon name="people-outline" tint={color.violet} />}
+          <View style={styles.fill}>
+            <Strong style={styles.cardHeading}>Emergency contacts</Strong>
+            <Quiet style={styles.small}>{available.length ? `${available.length} linked to receive in-app alerts` : 'Link contacts to receive in-app alerts'}</Quiet>
+          </View>
+          <Button label="Edit" variant="link" onPress={() => setPanel('contacts')} />
+        </View>
+        <View style={styles.tools}>
+          <Tool label="Call 112" icon="call-outline" red onPress={() => openPhone('tel:112')} />
+          <Tool label="Silent alert" icon="warning-outline" onPress={() => start(true)} disabled={!api} />
+          <Tool label="Fake call" icon="call-outline" onPress={() => setPanel('fake')} />
+        </View>
+        <Quiet style={styles.emergencyHint}>To reach emergency services, use Call 112.</Quiet>
+        <Notice text={notice} />
+      </View>
+    </View>
+  </SOSPage>;
+}
+
+function SOSPage({ dark = false, ready = false, children }: { dark?: boolean; ready?: boolean; children: ReactNode }) {
+  const { top, bottom } = useSafeAreaInsets();
+  return <SafeAreaView style={[styles.page, dark && styles.dark]} edges={['top', 'bottom']}>
+    <StatusBar style={dark ? 'light' : 'dark'} />
+    {ready && <Svg pointerEvents="none" width="100%" height="75%" style={StyleSheet.absoluteFill} aria-hidden>
+      <Defs><LinearGradient id="sosReadyGlow" x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#F5D9D3" stopOpacity="0.75" />
+        <Stop offset="0.55" stopColor="#F9E8E3" stopOpacity="0.45" />
+        <Stop offset="1" stopColor={PAPER} stopOpacity="0" />
+      </LinearGradient></Defs>
+      <Rect width="100%" height="100%" fill="url(#sosReadyGlow)" />
+    </Svg>}
+    <ScrollView contentContainerStyle={[styles.content, ready && {
+      justifyContent: 'flex-start', paddingTop: 16 + Math.max(0, bottom - top), paddingBottom: 16 + Math.max(0, top - bottom),
+    }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      {children}
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+function Close({ onPress, dark }: { onPress: () => void; dark?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onPress}
+    style={[styles.close, dark && styles.closeDark]}><Text style={dark ? styles.white : styles.closeText}>×</Text></Pressable>;
+}
+
+function Tool({ label, icon, onPress, red, disabled }: {
+  label: string; icon: IconName; onPress: () => void; red?: boolean; disabled?: boolean;
+}) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) =>
+    [styles.tool, (pressed || disabled) && styles.dim]}>
+    <Icon name={icon} size={17} tint={red ? BRICK : INK} /><Strong style={styles.toolText}>{label}</Strong>
+  </Pressable>;
+}
+
+function Countdown({ remaining, fraction, busy, failed }: { remaining: number; fraction: number; busy: boolean; failed: boolean }) {
+  const circumference = 2 * Math.PI * 60;
+  return <View style={styles.countdown} accessibilityLabel={busy ? 'Sending SOS' : failed ? 'SOS could not be sent' : `${remaining} seconds`}>
+    <Svg viewBox="0 0 132 132" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+      <Circle cx="66" cy="66" r="60" stroke="#413B59" strokeWidth="7" fill="none" />
+      <Circle cx="66" cy="66" r="60" stroke={CORAL} strokeWidth="7" fill="none" strokeLinecap="round"
+        strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.max(0, Math.min(1, fraction)))}
+        transform="rotate(-90 66 66)" />
+    </Svg>
+    {busy ? <ActivityIndicator color={CORAL} /> : <Text style={styles.countNumber}>{failed ? '!' : remaining}</Text>}
+    <Quiet style={styles.darkCopy}>{busy ? 'Sending' : failed ? 'Try again' : 'seconds'}</Quiet>
+  </View>;
+}
+
+function Keypad({ digits, error, onDigit, prompt }: { digits: string; error: string; onDigit: (key: string) => void; prompt: string }) {
+  return <View style={styles.pin}>
+    <Strong style={styles.pinTitle}>{prompt}</Strong>
+    <View style={styles.dots} accessibilityLabel={`${digits.length} of 4 digits entered`}>
+      {Array.from({ length: 4 }, (_, index) => <View key={index} style={[styles.dot, index < digits.length && styles.dotOn]} />)}
+    </View>
+    {error ? <Quiet style={styles.pinError}>{error}</Quiet> : null}
+    <View style={styles.keys}>
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key ?
+        <Pressable key={key} accessibilityRole="button" accessibilityLabel={key === 'delete' ? 'Delete digit' : key}
+          onPress={() => onDigit(key)} style={({ pressed }) => [styles.key, key === 'delete' && styles.keyClear, pressed && styles.dim]}>
+          <Strong style={styles.keyText}>{key === 'delete' ? '⌫' : key}</Strong>
+        </Pressable> : <View key="spacer" style={styles.keyClear} />)}
+    </View>
+  </View>;
+}
+
+function LocationPanel({ label }: { label: string }) {
+  return <View style={styles.map}>
+    <Svg viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+      <Rect width="320" height="136" fill="#F0EAF7" />
+      <Rect x="36" y="15" width="48" height="34" rx="8" fill="#DFE6D4" />
+      <Rect x="219" y="80" width="56" height="44" rx="8" fill="#DFE6D4" />
+      <Path d="M-12 105 C62 71 101 124 162 106S259 112 332 81" stroke="#DAD1ED" strokeWidth="11" fill="none" />
+      <Path d="M50 0v136M100 0v136M156 0v136M216 0v136M275 0v136M0 26h320M0 60h320M0 94h320M0 120h320"
+        stroke="#FFFDFD" strokeWidth="5" fill="none" />
+    </Svg>
+    <View style={styles.mapPill}><Icon name="locate-outline" size={15} /><Strong style={styles.small}>{label}</Strong></View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: PAPER },
+  dark: { backgroundColor: INK },
+  content: { flexGrow: 1, justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16 },
+  readyBand: { flexGrow: 1, flexBasis: 0 },
+  readyIntro: { marginTop: 8 },
+  readyBottom: { justifyContent: 'flex-end' },
+  readyHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
+  activeHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'space-between' },
+  lightLabel: { position: 'absolute', left: 50, right: 50, color: BRICK, textAlign: 'center', letterSpacing: 2, fontSize: 12 },
+  darkLabel: { color: CORAL, textAlign: 'center', letterSpacing: 2, fontSize: 12 },
+  badge: { color: color.white, backgroundColor: BRICK, fontSize: 10, borderRadius: 16, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 5, letterSpacing: 0.7 },
+  close: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFEFE', alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
+  closeDark: { backgroundColor: '#2C2549', borderColor: '#45395F' },
+  closeText: { color: INK, fontSize: 26, lineHeight: 28 },
+  white: { color: color.white, fontSize: 26, lineHeight: 28 },
+  intro: { gap: 4 },
+  center: { alignItems: 'center', paddingHorizontal: 8 },
+  centerText: { textAlign: 'center' },
+  hold: { flexShrink: 0, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  holdButton: { width: '65%', height: '65%', alignSelf: 'center', borderRadius: 1000, borderWidth: 5, borderColor: '#D6614C', backgroundColor: BRICK, alignItems: 'center', justifyContent: 'center' },
+  holdPressed: { backgroundColor: '#8D2315', borderColor: '#F4A192' },
+  holdTitle: { color: color.white, fontSize: 23, lineHeight: 30, textAlign: 'center' },
+  holdDetail: { color: color.white, fontSize: 13, lineHeight: 17 },
+  actions: { gap: 8 },
+  card: { backgroundColor: '#FFFEFE', borderColor: color.line, borderWidth: 1, borderRadius: 17, padding: 12 },
+  audience: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  fill: { flex: 1, minWidth: 0 },
+  cardHeading: { fontSize: 14, lineHeight: 19 },
+  small: { fontSize: 12, lineHeight: 16 },
+  emergencyHint: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  tools: { flexDirection: 'row', gap: 6 },
+  tool: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, gap: 4, backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: color.line, borderRadius: 12 },
+  toolText: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
+  dim: { opacity: 0.65 },
+  danger: { backgroundColor: BRICK },
+  sending: { flexGrow: 1, justifyContent: 'space-evenly', alignItems: 'center', gap: 10 },
+  countdown: { width: 146, height: 146, alignItems: 'center', justifyContent: 'center' },
+  countNumber: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: 66, lineHeight: 75 },
+  darkCopy: { color: '#F2E8F9', textAlign: 'center', fontSize: 14, lineHeight: 19 },
+  darkTitle: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: 38, textAlign: 'center' },
+  pin: { alignItems: 'center', gap: 7 },
+  pinTitle: { color: color.white, textAlign: 'center', fontSize: 13 },
+  pinError: { color: CORAL, textAlign: 'center' },
+  dots: { flexDirection: 'row', gap: 12, paddingBottom: 4 },
+  dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1, borderColor: '#C8BAD9' },
+  dotOn: { backgroundColor: '#FFFFFF' },
+  keys: { width: 180, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  key: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#2D254D', alignItems: 'center', justifyContent: 'center' },
+  keyClear: { backgroundColor: 'transparent', width: 48, height: 48 },
+  keyText: { color: color.white, fontSize: 23, lineHeight: 26 },
+  lightButton: { backgroundColor: '#F5EAF9' },
+  map: { minHeight: 132, borderRadius: 18, overflow: 'hidden', justifyContent: 'flex-end', padding: 10 },
+  mapPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, backgroundColor: '#FFFEFE' },
+  contactRow: { flexDirection: 'row', minHeight: 48, alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  contactBadge: { color: '#5A336C', fontSize: 11, lineHeight: 16, backgroundColor: '#F0E7F6', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' },
+  followUp: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 11, paddingRight: 7, paddingVertical: 4, backgroundColor: '#FFF4E6', borderColor: '#CC8D43', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14 },
+  followTitle: { fontSize: 13, lineHeight: 18, color: '#774007' },
+  safeButton: { borderRadius: 14, minHeight: 50, borderColor: '#0B6858', borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  safeText: { color: '#075C4E', textAlign: 'center', fontSize: 15 },
+  fake: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 25, minHeight: 375 },
+  fakeTitle: { color: color.white, fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 55 },
+  fakeActions: { flexDirection: 'row', gap: 12 },
+});

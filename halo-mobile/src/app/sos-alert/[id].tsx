@@ -1,0 +1,157 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
+
+import { ApiError, type SOSIncident } from '../../api';
+import { SOSLocationDetails } from '../../components/SOSLocationDetails';
+import { Avatar, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title } from '../../components/ui';
+import { errorMessage, formatTime, useAction, useSession } from '../../session';
+
+export default function SOSAlert() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { account } = useSession();
+  return <IncidentDetails key={`${account}/${id}`} id={id} />;
+}
+
+function IncidentDetails({ id }: { id: string }) {
+  const { api } = useSession();
+  const [incident, setIncident] = useState<SOSIncident | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useRef<() => void>(() => {});
+  const dial = useAction();
+
+  useFocusEffect(useCallback(() => {
+    if (!api || !id) return;
+    let focused = true;
+    let pending = false;
+    let resolved = false;
+    async function load(manual = false) {
+      if (!api || pending || !focused) return;
+      pending = true;
+      if (manual) setRefreshing(true);
+      try {
+        const latest = await api.sosIncident(id);
+        if (focused) { setIncident(latest); setError(null); resolved = latest.status === 'resolved'; }
+      } catch (failure) {
+        if (!focused) return;
+        setError(errorMessage(failure));
+        if (failure instanceof ApiError && failure.status === 404) setIncident(null);
+      } finally {
+        pending = false;
+        if (focused) setRefreshing(false);
+      }
+    }
+    refresh.current = () => void load(true);
+    void load();
+    const timer = setInterval(() => { if (!resolved && AppState.currentState === 'active') void load(); }, 4000);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
+    return () => {
+      focused = false;
+      refresh.current = () => {};
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [api, id]));
+
+  const active = incident?.status === 'active';
+  const name = incident?.sender_name.trim() || 'Your emergency contact';
+  const phone = incident?.sender_phone;
+  const close = () => router.canGoBack() ? router.back() : router.replace('/inbox');
+  return <Page onBack={close}
+    onRefresh={() => refresh.current()} refreshing={refreshing} contentStyle={styles.content}
+    footer={incident ? <Dock>
+      {active ? <View style={styles.dockActions}>
+        {phone ? <Button label={`Call ${name}`} icon="call-outline" onPress={() => void dial.run(() => Linking.openURL(`tel:${phone}`))} /> : null}
+        <Button label="Call 112" icon="call-outline" variant="danger" style={styles.emergencyButton}
+          onPress={() => void dial.run(() => Linking.openURL('tel:112'))} />
+      </View> : <Button label="Back to Inbox" onPress={() => router.replace('/inbox')} />}
+    </Dock> : undefined}>
+    <Notice text={error || dial.error} />
+    {incident ? <>
+      <View style={[styles.hero, !active && styles.resolvedHero]}>
+        <View style={styles.identity}>
+          <Avatar name={incident.sender_name || undefined} size={46} />
+          <View style={[styles.badge, !active && styles.resolvedBadge]}>
+            <Icon name={active ? 'warning-outline' : 'checkmark-circle-outline'} size={15} tint={active ? color.red : '#146353'} />
+            <Strong style={active ? styles.badgeText : styles.resolvedText}>{active ? 'SOS ACTIVE' : 'SOS RESOLVED'}</Strong>
+          </View>
+        </View>
+        <Title compact tint={active ? color.white : undefined}>{active ? `${name} sent an SOS` : `${name} marked safe`}</Title>
+        <Quiet style={active ? styles.activeTime : undefined}>{active ? `Started ${incidentTime(incident.started_at)}` :
+          incident.resolved_at ? `Resolved ${incidentTime(incident.resolved_at)}` : 'Incident closed'}</Quiet>
+      </View>
+      {active ? incident.location ? <SOSLocationDetails location={incident.location} /> :
+        <View style={styles.missingLocation}>
+          <View style={styles.locationIcon}><Icon name="locate-outline" tint={color.muted} size={21} /></View>
+          <View style={styles.detail}>
+            <Strong>Location unavailable</Strong>
+            <Quiet>Halo will show the location here once it receives a reading.</Quiet>
+          </View>
+        </View> : null}
+      {active ? <View style={styles.guidance}>
+        <Strong>What you can do</Strong>
+        <Copy>{phone ? `Call ${name} to check if they can talk.` : `Try reaching ${name} using a number you already have.`} If they need emergency services, call 112.</Copy>
+      </View> : null}
+      <View style={styles.activity}>
+        <Strong>Incident activity</Strong>
+        <IncidentActivity incident={incident} />
+      </View>
+    </> : <Title compact>SOS alert</Title>}
+  </Page>;
+}
+
+function incidentTime(iso: string) {
+  const date = new Date(iso);
+  const day = date.toDateString() === new Date().toDateString()
+    ? '' : `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · `;
+  return day + formatTime(iso);
+}
+
+function IncidentActivity({ incident }: { incident: SOSIncident }) {
+  const events = [{ label: 'SOS started', time: incident.started_at, urgent: incident.status === 'active', resolved: false }];
+  if (incident.location) events.push({ label: 'Location captured', time: incident.location.captured_at, urgent: false, resolved: false });
+  if (incident.resolved_at) events.push({ label: 'Marked safe', time: incident.resolved_at, urgent: false, resolved: true });
+  events.sort((first, next) => Date.parse(first.time) - Date.parse(next.time));
+  return <View>{events.map((event, index) => <Activity key={event.label} {...event} hasNext={index < events.length - 1} />)}</View>;
+}
+
+function Activity({ label, time, hasNext, urgent, resolved }: {
+  label: string; time: string; hasNext?: boolean; urgent?: boolean; resolved?: boolean;
+}) {
+  return <View style={styles.activityRow}>
+    <View style={styles.activityTrack}>
+      {hasNext ? <View style={styles.activityLine} /> : null}
+      <View style={[styles.dot, urgent && styles.urgentDot, resolved && styles.resolvedDot]} />
+    </View>
+    <View style={styles.activityText}><Copy style={styles.eventLabel}>{label}</Copy><Quiet style={styles.eventTime}>{incidentTime(time)}</Quiet></View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 13, paddingBottom: 18 },
+  dockActions: { gap: 8 },
+  hero: { backgroundColor: '#AE301D', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 15, gap: 5 },
+  activeTime: { color: '#FFF2EC' },
+  resolvedHero: { backgroundColor: '#E8F3EB' },
+  identity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 14, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#FFF6F3' },
+  resolvedBadge: { backgroundColor: '#F5FCF7' },
+  badgeText: { fontSize: 10, lineHeight: 15, letterSpacing: 0.8, color: color.red },
+  resolvedText: { fontSize: 10, lineHeight: 15, letterSpacing: 0.8, color: '#146353' },
+  missingLocation: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: 17, padding: 12 },
+  locationIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F0E9F2' },
+  detail: { flex: 1, minWidth: 0, gap: 2 },
+  guidance: { paddingHorizontal: 3, gap: 3 },
+  activity: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: 12, gap: 4 },
+  activityRow: { flexDirection: 'row', gap: 8, minHeight: 34 },
+  activityTrack: { width: 13, alignItems: 'center', paddingTop: 11 },
+  activityLine: { position: 'absolute', width: 1, top: 14, bottom: -14, backgroundColor: color.line },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.muted },
+  urgentDot: { backgroundColor: color.red },
+  resolvedDot: { backgroundColor: '#146353' },
+  activityText: { minWidth: 0, flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 7 },
+  eventLabel: { fontSize: 14 },
+  eventTime: { fontSize: 12 },
+  emergencyButton: { backgroundColor: '#AE301D' },
+});
