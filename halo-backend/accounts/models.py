@@ -1,0 +1,26 @@
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django.db.models.functions import Lower
+
+
+class User(AbstractUser):
+    email = models.EmailField()
+    cognito_subject = models.CharField(max_length=128, unique=True, null=True, blank=True)
+    phone_number = models.CharField(max_length=16, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(Lower("email"), name="accounts_unique_email_ci")]
+
+
+class DeviceInstallation(models.Model):
+    id = models.UUIDField(primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="devices")
+    push_token = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["push_token"], condition=~models.Q(push_token=""), name="accounts_unique_push_token"
+            )
+        ]

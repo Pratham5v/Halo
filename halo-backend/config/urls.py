@@ -1,0 +1,52 @@
+from django.http import JsonResponse
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView
+
+from accounts.api import DeviceView, MeView
+from circles.api import CircleView, InviteAcceptView, InviteView, MemberRemovalView, MembershipView
+from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
+from journeys.api import CloseJourneyView, EtaView, JourneyDetailView, JourneyListView, SavedTripDetailView, SavedTripView
+from journeys.places import PlaceSearchView
+from journeys.models import Journey
+from notifications.api import InboxView
+from sos.api import (
+    EmergencyContactDetailView, EmergencyContactListView, SOSAlertListView,
+    SOSIncidentDetailView, SOSIncidentListView, SOSIncidentLocationView, SOSIncidentResolveView,
+)
+
+
+def health(_request):
+    return JsonResponse({"status": "ok"})
+
+
+api = [
+    path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("me/", MeView.as_view()),
+    path("devices/<uuid:installation_id>/", DeviceView.as_view()),
+    path("circles/", CircleView.as_view()),
+    path("circles/<uuid:circle_id>/invites/", InviteView.as_view()),
+    path("circles/<uuid:circle_id>/membership/", MembershipView.as_view()),
+    path("circles/<uuid:circle_id>/members/<int:user_id>/", MemberRemovalView.as_view()),
+    path("invites/accept/", InviteAcceptView.as_view()),
+    path("saved-trips/", SavedTripView.as_view()),
+    path("saved-trips/<uuid:pk>/", SavedTripDetailView.as_view()),
+    path("places/search/", PlaceSearchView.as_view()),
+    path("journeys/", JourneyListView.as_view()),
+    path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),
+    path("journeys/<uuid:journey_id>/eta/", EtaView.as_view()),
+    path("journeys/<uuid:journey_id>/arrive/", CloseJourneyView.as_view(final_status=Journey.Status.ARRIVED), name="arrive"),
+    path("journeys/<uuid:journey_id>/cancel/", CloseJourneyView.as_view(final_status=Journey.Status.CANCELLED), name="cancel"),
+    path("journeys/<uuid:journey_id>/contact-attempts/", ContactAttemptView.as_view()),
+    path("journeys/<uuid:journey_id>/follow-ups/", FollowUpRequestView.as_view()),
+    path("follow-ups/<uuid:follow_up_id>/accept/", FollowUpAcceptView.as_view()),
+    path("inbox/", InboxView.as_view()),
+    path("emergency-contacts/", EmergencyContactListView.as_view()),
+    path("emergency-contacts/<uuid:pk>/", EmergencyContactDetailView.as_view()),
+    path("sos-incidents/", SOSIncidentListView.as_view()),
+    path("sos-incidents/<uuid:pk>/", SOSIncidentDetailView.as_view()),
+    path("sos-incidents/<uuid:pk>/resolve/", SOSIncidentResolveView.as_view()),
+    path("sos-incidents/<uuid:pk>/location/", SOSIncidentLocationView.as_view()),
+    path("sos-alerts/", SOSAlertListView.as_view()),
+]
+
+urlpatterns = [path("health/", health), path("api/v1/", include(api))]
