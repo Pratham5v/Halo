@@ -1,0 +1,254 @@
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+
+import { demoAccounts } from '../api';
+import { cognitoAvailable } from '../cognito';
+import { Avatar, Button, Icon, Notice, color } from '../components/ui';
+import { demoCode, demoPhone } from '../demo-sign-in';
+import { useAction, useSession } from '../session';
+
+const ink = '#202138';
+const muted = '#545368';
+
+export function Welcome() {
+  const { signInCognito } = useSession();
+  const action = useAction();
+  const hasDemo = demoAccounts.some(account => account.name === 'Maya');
+  const { width, height } = useWindowDimensions();
+  const narrow = width < 360;
+  const compact = height < 700;
+
+  return (
+    <SafeAreaView style={styles.page}>
+      <ScrollView contentContainerStyle={styles.welcome} bounces={false} showsVerticalScrollIndicator={false}>
+        <View style={styles.gutter}><Wordmark /></View>
+        <View style={[styles.hero, compact && styles.heroCompact]}>
+          <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={styles.mapBackground}>
+            <WelcomeMap />
+            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" aria-hidden>
+              <Defs>
+                <LinearGradient id="welcome-viewport-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset="0%" stopColor={color.paper} stopOpacity={1} />
+                  <Stop offset="28%" stopColor={color.paper} stopOpacity={0} />
+                  <Stop offset="80%" stopColor={color.paper} stopOpacity={0} />
+                  <Stop offset="100%" stopColor={color.paper} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#welcome-viewport-fade)" />
+            </Svg>
+          </View>
+          <View style={[styles.gutter, styles.welcomeHeading]}>
+            <Text accessibilityRole="header" style={[styles.display, narrow && styles.displayNarrow]}>
+              Share the trip.{'\n'}Get home safe.
+            </Text>
+            <Text style={styles.welcomeSubtitle}>No more {'"'}reached?{'"'} texts.</Text>
+          </View>
+          <View style={styles.mapSpace} />
+          <View style={[styles.gutter, styles.welcomeCardWrap]}>
+            <View style={styles.welcomeCard} accessibilityLabel="Example trip update. Riya is on her way. Flatmates, live. Expected 7:40 PM.">
+              <Avatar name="Riya" size={48} />
+              <View style={styles.welcomeCardCopy}>
+                <Text style={styles.cardTitle}>Riya is on her way</Text>
+                <Text style={styles.cardDetail}>Flatmates · Live</Text>
+              </View>
+              <Text style={styles.cardTime}>7:40 PM</Text>
+            </View>
+          </View>
+        </View>
+        <View style={styles.welcomeAction}>
+          <Notice text={action.error} />
+          {cognitoAvailable ? <>
+            <Button label="Continue with email" icon="arrow-forward" busy={action.busy} onPress={() => void action.run(signInCognito)} />
+            {hasDemo ? <Button label="Use demo account" variant="link" disabled={action.busy} onPress={() => router.push('/sign-in')} /> : null}
+          </> : hasDemo ? (
+            <Button label="Continue with phone" icon="arrow-forward" onPress={() => router.push('/sign-in')} />
+          ) : <Text style={styles.intro}>Email sign-in is available in the configured Android app.</Text>}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+export function PhoneSignIn() {
+  const [phone, setPhone] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function sendCode() {
+    if (phone.length !== 10) return;
+    if (phone !== demoPhone) {
+      setError('Use Maya’s demo number, 7000107108.');
+      return;
+    }
+    Keyboard.dismiss();
+    router.push('/verify-code');
+  }
+
+  return (
+    <SignInScreen title="Phone number" subtitle="Use your number to sign in to Halo.">
+      <Text style={styles.label}>Mobile number</Text>
+      <View style={[styles.field, focused && styles.focusedField]}>
+        <Text style={styles.country}>+91</Text>
+        <TextInput accessibilityLabel="Mobile number" accessibilityHint="Country code plus 91"
+          style={styles.phoneInput} value={phone} placeholder="Enter mobile number" placeholderTextColor={muted}
+          keyboardType="phone-pad" autoComplete="tel-national" maxLength={10} returnKeyType="go" underlineColorAndroid="transparent"
+          onFocus={() => { setFocused(true); setPhone(current => current || demoPhone); }}
+          onBlur={() => setFocused(false)}
+          onChangeText={value => { setPhone(value.replace(/\D/g, '')); setError(null); }}
+          onSubmitEditing={sendCode} />
+      </View>
+      <Notice text={error} />
+      <View style={styles.formAction}>
+        <Button label="Send code" icon="arrow-forward" onPress={sendCode} disabled={phone.length !== 10} />
+      </View>
+    </SignInScreen>
+  );
+}
+
+export function VerifyCode() {
+  const [code, setCode] = useState('');
+  const [focused, setFocused] = useState(false);
+  const { signInDemo } = useSession();
+  const action = useAction();
+
+  function verify() {
+    if (code.length !== 6) return;
+    Keyboard.dismiss();
+    void action.run(() => signInDemo(code));
+  }
+
+  return (
+    <SignInScreen title="Enter your code" subtitle={`Verify +91 ${demoPhone} to continue.`} backTo="/sign-in">
+      <Text style={styles.label}>Verification code</Text>
+      <View style={[styles.field, focused && styles.focusedField]}>
+        <TextInput accessibilityLabel="Verification code" style={[styles.phoneInput, styles.codeInput]}
+          value={code} placeholder="······" placeholderTextColor={muted} keyboardType="number-pad"
+          autoComplete="one-time-code" maxLength={6} returnKeyType="go" underlineColorAndroid="transparent"
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+          onChangeText={value => { setCode(value.replace(/\D/g, '')); action.clear(); }}
+          onSubmitEditing={verify} />
+      </View>
+      <Text style={styles.demoHint}>For this demo, enter <Text style={styles.digits}>{demoCode}</Text>.</Text>
+      <Notice text={action.error} />
+      <View style={styles.formAction}>
+        <Button label="Verify and continue" icon="arrow-forward" busy={action.busy} disabled={code.length !== 6} onPress={verify} />
+        <Button label="Edit phone number" variant="link" onPress={goToPhone} />
+      </View>
+    </SignInScreen>
+  );
+}
+
+function goToPhone() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/sign-in');
+}
+
+function SignInScreen({ children, title, subtitle, backTo = '/welcome' }: {
+  children: ReactNode; title: string; subtitle: string; backTo?: '/welcome' | '/sign-in';
+}) {
+  const { width, height } = useWindowDimensions();
+  return (
+    <SafeAreaView style={styles.page}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.formPage}>
+        <View style={styles.formHeader}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" style={styles.back}
+            onPress={() => { if (router.canGoBack()) router.back(); else router.replace(backTo); }}>
+            <Icon name="chevron-back" tint={ink} />
+          </Pressable>
+          <Wordmark />
+        </View>
+        <View style={[styles.formIntro, height < 560 && styles.formIntroCompact]}>
+          <Text accessibilityRole="header" style={[styles.formTitle, width < 360 && styles.formTitleNarrow]}>{title}</Text>
+          <Text style={styles.intro}>{subtitle}</Text>
+        </View>
+        {children}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Wordmark() {
+  return <Text accessibilityLabel="Halo" style={styles.wordmark}>halo<Text style={styles.accent}>.</Text></Text>;
+}
+
+function WelcomeMap() {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 390 390" preserveAspectRatio="xMidYMid meet" aria-hidden>
+      <Defs>
+        <LinearGradient id="welcome-map-edges" x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0" stopColor={color.paper} stopOpacity="1" />
+          <Stop offset=".30" stopColor={color.paper} stopOpacity="0" />
+          <Stop offset=".84" stopColor={color.paper} stopOpacity="0" />
+          <Stop offset="1" stopColor={color.paper} stopOpacity="1" />
+        </LinearGradient>
+      </Defs>
+      <Rect width="390" height="390" fill="#EEE8F8" />
+      <G stroke="#FFFCFB" strokeWidth="7" fill="none">
+        <Path d="M0 90 H390 M0 150 H390 M0 210 H390 M0 270 H390 M0 330 H390" />
+        <Path d="M65 0 V390 M125 0 V390 M185 0 V390 M245 0 V390 M305 0 V390 M365 0 V390" />
+      </G>
+      <G fill="#DDEAD7">
+        <Rect x="131" y="156" width="48" height="48" rx="10" />
+        <Rect x="251" y="216" width="48" height="48" rx="10" />
+        <Rect x="71" y="276" width="48" height="48" rx="10" />
+      </G>
+      <Path d="M-20 360 C65 330 109 383 208 360 S323 345 410 310" fill="none" stroke="#D8CEF0" strokeWidth="18" />
+      <Rect width="390" height="390" fill="url(#welcome-map-edges)" />
+      <Path d="M125 275 V236 Q125 224 137 224 H234 Q245 224 245 212 V170" fill="none" stroke="#FFFDFB" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M125 275 V236 Q125 224 137 224 H234 Q245 224 245 212 V170" fill="none" stroke={color.violet} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M245 170 V136 Q245 128 253 128 H302" fill="none" stroke="#A68DF8" strokeWidth="5" strokeDasharray="1 9" strokeLinecap="round" />
+      <Circle cx="125" cy="275" r="6" fill={color.paper} stroke={color.violet} strokeWidth="3" />
+      <Circle cx="245" cy="170" r="17" fill="#9F87F5" opacity=".25" />
+      <Circle cx="245" cy="170" r="9" fill={color.violet} stroke={color.paper} strokeWidth="3" />
+      <Circle cx="307" cy="128" r="34" fill="#855DFC" opacity=".12" />
+      <Circle cx="307" cy="128" r="25" fill="#855DFC" opacity=".22" />
+      <Circle cx="307" cy="128" r="17" fill={color.violet} stroke="#FFFFFF" strokeWidth="2" />
+      <Path d="M299 128 L307 121 L315 128 M301 127 V135 H313 V127 M306 135 V131 H308 V135"
+        stroke="#FFFFFF" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  welcome: { flexGrow: 1, paddingTop: 14, paddingBottom: 24 },
+  gutter: { paddingHorizontal: 26 },
+  wordmark: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 37, lineHeight: 44, letterSpacing: -1.5, color: ink },
+  accent: { color: color.violet },
+  hero: { flexGrow: 1, paddingTop: 32, position: 'relative', minHeight: 450 },
+  heroCompact: { minHeight: 360, paddingTop: 20 },
+  mapBackground: { position: 'absolute', top: '20%', left: 0, right: 0, aspectRatio: 1 },
+  welcomeHeading: { zIndex: 1 },
+  mapSpace: { flexGrow: 1, minHeight: 145 },
+  welcomeCardWrap: { paddingBottom: 2 },
+  welcomeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: '#FFFEFD', shadowColor: '#372342', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
+  welcomeCardCopy: { flex: 1, minWidth: 0, gap: 3 },
+  cardTitle: { fontFamily: 'DMSans_700Bold', color: ink, fontSize: 14, lineHeight: 19 },
+  cardDetail: { fontFamily: 'DMSans_400Regular', color: muted, fontSize: 12, lineHeight: 17 },
+  cardTime: { fontFamily: 'DMSans_700Bold', color: ink, fontSize: 14 },
+  display: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 51, lineHeight: 56, letterSpacing: -1.9, color: ink },
+  displayNarrow: { fontSize: 42, lineHeight: 48, letterSpacing: -1.4 },
+  welcomeSubtitle: { fontFamily: 'DMSans_400Regular', color: ink, fontSize: 18, lineHeight: 26, marginTop: 12 },
+  intro: { fontFamily: 'DMSans_400Regular', color: muted, fontSize: 16, lineHeight: 24, maxWidth: 295, marginTop: 13 },
+  welcomeAction: { paddingHorizontal: 26, marginTop: 12 },
+  formPage: { paddingHorizontal: 26, paddingTop: 16, paddingBottom: 24 },
+  formHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  back: { width: 44, height: 44, marginLeft: -11, alignItems: 'center', justifyContent: 'center' },
+  formIntro: { marginTop: 54, marginBottom: 32 },
+  formIntroCompact: { marginTop: 26, marginBottom: 24 },
+  formTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 40, lineHeight: 46, letterSpacing: -1.3, color: ink },
+  formTitleNarrow: { fontSize: 35, lineHeight: 41 },
+  label: { fontFamily: 'DMSans_700Bold', fontSize: 14, color: ink, marginBottom: 8 },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: 58, borderWidth: 1, borderColor: '#C8BECD', borderRadius: 12, backgroundColor: '#FFFCFA' },
+  focusedField: { borderColor: color.violet },
+  country: { fontFamily: 'DMSans_700Bold', color: ink, fontSize: 16, paddingHorizontal: 15, borderRightWidth: 1, borderRightColor: '#DCD2E2' },
+  phoneInput: { flex: 1, minWidth: 0, minHeight: 56, paddingHorizontal: 15, color: ink, fontSize: 18, fontFamily: 'DMSans_400Regular', outlineWidth: 0 },
+  codeInput: { fontVariant: ['tabular-nums'], letterSpacing: 8, fontSize: 23, fontFamily: 'DMSans_700Bold' },
+  demoHint: { marginTop: 11, fontFamily: 'DMSans_400Regular', fontSize: 14, color: muted },
+  digits: { fontFamily: 'DMSans_700Bold', color: ink },
+  formAction: { marginTop: 24, gap: 6 },
+});

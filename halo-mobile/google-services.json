@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "714713558406",
+    "project_id": "halo-90a35",
+    "storage_bucket": "halo-90a35.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:714713558406:android:a02070227c29c650ee5007",
+        "android_client_info": {
+          "package_name": "app.halo.daybook"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEWuvkGxf8wkQqJOTLto-la2Pn-yQbtUA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

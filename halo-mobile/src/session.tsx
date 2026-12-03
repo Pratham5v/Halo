@@ -1,0 +1,209 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { createApi, demoAccounts, type Circle, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
+import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
+import { demoCode, readDemoSignIn, saveDemoSignIn } from './demo-sign-in';
+import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
+
+type Data = { me: Me; circles: Circle[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[] };
+type Account =
+  | ({ kind: 'demo' } & (typeof demoAccounts)[number])
+  | { kind: 'cognito'; name: string; session: CognitoSession };
+type Session = {
+  ready: boolean;
+  api: ReturnType<typeof createApi> | null;
+  account: string | null;
+  profileName: string | undefined;
+  isDemo: boolean;
+  signInCognito: () => Promise<void>;
+  signOutCognito: () => Promise<void>;
+  signInDemo: (code: string) => Promise<void>;
+  resetDemoSignIn: () => Promise<void>;
+  switchAccount: (name: string) => Promise<void>;
+  data: Data | null;
+  error: string | null;
+  refreshing: boolean;
+  refresh: () => Promise<void>;
+};
+
+const Context = createContext<Session | undefined>(undefined);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
+  const api = useMemo(() => {
+    if (!account) return null;
+    if (account.kind === 'demo') return createApi(account.token);
+    return createApi(async () => {
+      try {
+        return await account.session.getAccessToken();
+      } catch (error) {
+        if (error instanceof CognitoSessionExpired) {
+          await account.session.clear();
+          setAccount(current => current === account ? null : current);
+        }
+        throw error;
+      }
+    }, 'Bearer');
+  }, [account]);
+  const [snapshot, setSnapshot] = useState<{ account: string; data: Data } | null>(null);
+  const [failure, setFailure] = useState<{ account: string; message: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const sequence = useRef(0);
+
+  useEffect(() => {
+    let mounted = true;
+    void (async (): Promise<Account | null> => {
+      const cognito = await restoreCognitoSession().catch(() => null);
+      if (cognito) return { kind: 'cognito', name: cognito.account, session: cognito };
+      if (!await readDemoSignIn()) return null;
+      const name = usesAndroidPush ? await restorePushAccount() : 'Maya';
+      const demo = demoAccounts.find(item => item.name === name) ?? demoAccounts.find(item => item.name === 'Maya');
+      return demo ? { kind: 'demo', ...demo } : null;
+    })().catch(() => null).then(restored => {
+      if (mounted) {
+        setAccount(restored);
+        setReady(true);
+      }
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  const refresh = useCallback(async (quiet = false) => {
+    if (!api || !account) return;
+    const attempt = ++sequence.current;
+    if (!quiet) setRefreshing(true);
+    try {
+      const [me, circles, trips, journeys, inbox] = await Promise.all([
+        api.me(), api.circles(), api.savedTrips(), api.journeys(), api.inbox(),
+      ]);
+      if (sequence.current === attempt) {
+        setSnapshot({ account: account.name, data: { me, circles, trips, journeys, inbox } });
+        setFailure(null);
+      }
+    } catch (error) {
+      if (sequence.current === attempt) setFailure({ account: account.name, message: errorMessage(error) });
+    } finally {
+      if (sequence.current === attempt) setRefreshing(false);
+    }
+  }, [api, account]);
+
+  useEffect(() => {
+    const initial = setTimeout(() => void refresh(true), 0);
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void refresh(true);
+    }, 12_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh(true);
+    });
+    return () => {
+      sequence.current += 1;
+      clearTimeout(initial);
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [refresh]);
+
+  const data = snapshot && snapshot.account === account?.name ? snapshot.data : null;
+  const value: Session = {
+    ready,
+    api,
+    account: account?.name ?? null,
+    profileName: data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined),
+    isDemo: account?.kind === 'demo',
+    signInCognito: async () => {
+      const tokens = await authorizeWithCognito();
+      if (!tokens) return;
+      const me = await createApi(tokens.accessToken, 'Bearer').me();
+      const name = `cognito:${me.id}`;
+      await saveDemoSignIn(false);
+      const session = await saveCognitoSession(name, tokens);
+      if (usesAndroidPush) {
+        const previousName = await restorePushAccount().catch(() => null);
+        const previousDemo = demoAccounts.find(item => item.name === previousName);
+        void changePushAccount(name, previousDemo ? createApi(previousDemo.token) : null).catch(() => undefined);
+      }
+      setAccount({ kind: 'cognito', name, session });
+    },
+    signOutCognito: async () => {
+      if (account?.kind !== 'cognito') return;
+      if (usesAndroidPush) await changePushAccount(null, api).catch(() => undefined);
+      await account.session.clear();
+      setSnapshot(null);
+      setFailure(null);
+      setAccount(null);
+    },
+    signInDemo: async (code: string) => {
+      if (code !== demoCode) throw new Error('That code doesn’t match. Try again.');
+      const maya = demoAccounts.find(item => item.name === 'Maya');
+      if (!maya) throw new Error('Maya’s demo account is unavailable in this build.');
+      if (usesAndroidPush) {
+        const previousName = await restorePushAccount();
+        const previous = demoAccounts.find(item => item.name === previousName);
+        const change = changePushAccount(maya.name, previous ? createApi(previous.token) : null);
+        if (previousName?.startsWith('cognito:')) await change.catch(() => undefined);
+        else await change;
+      }
+      await saveDemoSignIn(true);
+      setAccount({ kind: 'demo', ...maya });
+    },
+    resetDemoSignIn: async () => {
+      if (usesAndroidPush) await changePushAccount(null, api);
+      await saveDemoSignIn(false);
+      setSnapshot(null);
+      setFailure(null);
+      setAccount(null);
+    },
+    switchAccount: async (name: string) => {
+      if (account?.kind !== 'demo') return;
+      const next = demoAccounts.find(item => item.name === name);
+      if (!next || next.name === account.name) return;
+      if (usesAndroidPush) await changePushAccount(name, api);
+      setAccount({ kind: 'demo', ...next });
+    },
+    data,
+    error: failure && failure.account === account?.name ? failure.message : null,
+    refreshing,
+    refresh,
+  };
+
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useSession() {
+  const session = useContext(Context);
+  if (!session) throw new Error('Halo session is unavailable.');
+  return session;
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Something went wrong. Try again.';
+}
+
+export function useAction() {
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = useCallback(async (action: () => Promise<void>) => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }, []);
+
+  return { busy, error, run, clear: () => setError(null) };
+}
+
+export function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}

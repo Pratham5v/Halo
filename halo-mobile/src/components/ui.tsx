@@ -1,0 +1,284 @@
+import { useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
+  type StyleProp, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path, SvgXml } from 'react-native-svg';
+
+import { portraits } from '../avatars';
+
+export const color = {
+  paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
+  violet: '#4720EA', lilac: '#EEE6FA', lilacText: '#532C73',
+  red: '#972B33', rose: '#F9E7E8', white: '#FFFFFF',
+};
+
+const paths = {
+  'arrow-forward': 'M4 12h15m-6-6 6 6-6 6',
+  'chevron-back': 'm15 5-7 7 7 7',
+  'chevron-forward': 'm9 5 7 7-7 7',
+  'chevron-down': 'm5 9 7 7 7-7',
+  'home-outline': 'm3 10 9-7 9 7m-16-1v11h14V9m-9 11v-6h4v6',
+  'locate-outline': 'M12 2v4m0 12v4M2 12h4m12 0h4m-2-0a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 10v4m-2-2h4',
+  'pin-outline': 'M8 3h8l-1 6 3 4H6l3-4-1-6Zm4 10v8',
+  'pencil-outline': 'm4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4',
+  'battery-outline': 'M3 6h16v12H3zM22 10v4M6 9h9v6H6z',
+  'warning-outline': 'M12 3 2.5 20h19zM12 9v4m0 3h.01',
+  checkmark: 'm5 12 4 4L19 6',
+  'checkmark-circle': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6',
+  'checkmark-circle-outline': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6',
+  'close-circle-outline': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9l6 6m0-6-6 6',
+  'person-circle-outline': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 18a4 4 0 0 1 8 0m-.9-8a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 0 1 6.2 0Z',
+  'people-outline': 'M3 20v-2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v2m2-6a4 4 0 0 1 4 4v2M11.5 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm4-3a3 3 0 1 1 0 6',
+  'message-outline': 'M20 4H4a1 1 0 0 0-1 1v15l5-4h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1Z',
+  'briefcase-outline': 'M3 7h18v13H3zM8 7V4h8v3M7 7v13m10-13v13',
+  'person-add-outline': 'M3 20v-2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v2M11.5 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 8v6m-3-3h6',
+  'book-outline': 'M12 6c-3-2-6-3-9-2v15c3-1 6 0 9 2 3-2 6-3 9-2V4c-3-1-6 0-9 2Zm0 0v15',
+  'mail-outline': 'M3 6h18v12H3zM3 7l9 6 9-6',
+  'mail-open-outline': 'm3 10 9-6 9 6v10H3zM3 10l9 6 9-6',
+  'call-outline': 'M8 4H4v3a13 13 0 0 0 13 13h3v-4l-5-2-2 2a10 10 0 0 1-5-5l2-2z',
+  'time-outline': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+  'radio-button-off': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+  'radio-button-on': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  'lock-closed-outline': 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+  add: 'M12 5v14M5 12h14',
+};
+export type IconName = keyof typeof paths;
+export function Icon({ name, size = 20, tint = color.ink }: { name: IconName; size?: number; tint?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <Path d={paths[name]} stroke={tint} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function Copy({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  return <Text style={[styleSheet.copy, style]}>{children}</Text>;
+}
+
+export function Quiet({ children, style, selectable }: { children: ReactNode; style?: TextStyle; selectable?: boolean }) {
+  return <Text selectable={selectable} style={[styleSheet.quiet, style]}>{children}</Text>;
+}
+
+export function Strong({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  return <Text style={[styleSheet.strong, style]}>{children}</Text>;
+}
+
+export function Title({ children, compact = false, time, tint }: { children: ReactNode; compact?: boolean; time?: string; tint?: string }) {
+  const narrow = useWindowDimensions().width < 360;
+  const timeParts = time?.match(/^(.*?)\s*(AM|PM)$/i);
+  return <Text accessibilityRole="header" style={[
+    styleSheet.title,
+    narrow && { fontSize: 40, lineHeight: 47 },
+    compact && { fontSize: narrow ? 34 : 37, lineHeight: narrow ? 40 : 44 },
+    tint && { color: tint },
+  ]}>{children}{timeParts ? <>{timeParts[1]}<Text style={styleSheet.meridiem}>{`\u00a0${timeParts[2]}.`}</Text></> : time ? `${time}.` : null}</Text>;
+}
+
+type ButtonProps = {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'danger' | 'link';
+  icon?: IconName;
+  busy?: boolean;
+  disabled?: boolean;
+  style?: ViewStyle;
+};
+
+export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, style }: ButtonProps) {
+  const solid = variant === 'primary' || variant === 'danger';
+  const tint = solid ? color.white : variant === 'link' ? color.violet : color.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styleSheet.button,
+        variant === 'primary' && { backgroundColor: color.violet },
+        variant === 'danger' && { backgroundColor: color.red },
+        variant === 'secondary' && { borderWidth: 1, borderColor: '#BBA7C4' },
+        variant === 'link' && { paddingHorizontal: 4 },
+        (pressed || disabled || busy) && { opacity: 0.65 },
+        style,
+      ]}
+    >
+      {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
+      <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
+      {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
+    </Pressable>
+  );
+}
+
+export function Avatar({ name, size = 38 }: { name?: string; size?: number }) {
+  const xml = portraits[(name ?? '').trim().toLowerCase()];
+  return (
+    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: color.lilac }}>
+      {xml ? <SvgXml xml={xml} width={size} height={size} /> : <Strong>{name?.trim()[0]?.toUpperCase() || 'H'}</Strong>}
+    </View>
+  );
+}
+
+export function AvatarStack({ names, size = 38 }: { names: string[]; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', paddingLeft: 1, alignItems: 'center' }}>
+      {names.slice(0, 3).map((name, index) => (
+        <View key={index} style={{ marginLeft: index ? -10 : 0, borderWidth: 2, borderColor: color.paper, borderRadius: (size + 4) / 2 }}>
+          <Avatar name={name} size={size} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function Page({
+  children, onSos, onBack, onRefresh, refreshing = false, profile, footer, contentStyle,
+}: {
+  children: ReactNode; onSos?: () => void; onBack?: () => void;
+  onRefresh?: () => void; refreshing?: boolean; profile?: string; footer?: ReactNode;
+  contentStyle?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={styleSheet.page}>
+      <View style={styleSheet.header}>
+        <View style={styleSheet.brandGroup}>
+          {onBack ? (
+            <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
+              <Icon name="chevron-back" size={22} />
+            </Pressable>
+          ) : null}
+          <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+        </View>
+        {onSos ? (
+          <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS" style={styleSheet.sos}>
+            <Icon name="warning-outline" tint={color.red} size={16} />
+            <Strong style={{ color: color.red, fontSize: 14 }}>SOS</Strong>
+          </Pressable>
+        ) : profile ? <View style={styleSheet.profile}><Avatar name={profile} size={35} /><Strong>{profile}</Strong></View> : null}
+      </View>
+      <ScrollView
+        style={styleSheet.scroll}
+        contentContainerStyle={[styleSheet.body, contentStyle]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.violet} /> : undefined}
+      >
+        {children}
+      </ScrollView>
+      {footer}
+    </SafeAreaView>
+  );
+}
+
+export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Strong>{label}</Strong>
+      <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} style={styleSheet.field} {...props} />
+    </View>
+  );
+}
+
+export function Notice({ text, onRetry }: { text?: string | null; onRetry?: () => void }) {
+  if (!text) return null;
+  return (
+    <View style={styleSheet.notice}>
+      <Copy style={{ color: color.red }}><Text accessibilityLiveRegion="polite">{text}</Text></Copy>
+      {onRetry ? <Button label="Try again" onPress={onRetry} variant="link" style={{ alignSelf: 'flex-start' }} /> : null}
+    </View>
+  );
+}
+
+export function Loading() {
+  return <ActivityIndicator color={color.violet} style={{ marginTop: 42 }} accessibilityLabel="Loading" />;
+}
+
+export function Dock({ children, aboveTabs = false }: { children: ReactNode; aboveTabs?: boolean }) {
+  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={styleSheet.dock}>{children}</SafeAreaView>;
+}
+
+export function Section({ title, children, panel = false }: { title: string; children: ReactNode; panel?: boolean }) {
+  return <View style={styleSheet.section}>
+    <Text accessibilityRole="header" style={styleSheet.sectionTitle}>{title}</Text>
+    {panel ? <View style={styleSheet.panel}>{children}</View> : children}
+  </View>;
+}
+
+export function Disclosure({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={styleSheet.disclosure}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} aria-expanded={expanded} onPress={() => setExpanded(open => !open)}
+        style={({ pressed }) => [styleSheet.disclosureHeader, pressed && { backgroundColor: color.lilac }]}>
+        <Icon name={icon} tint={color.lilacText} size={19} />
+        <Strong style={{ flex: 1 }}>{title}</Strong>
+        <View style={expanded ? styleSheet.expandedChevron : undefined}><Icon name="chevron-down" tint={color.muted} size={17} /></View>
+      </Pressable>
+      {expanded ? <View style={styleSheet.disclosureBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+export function Row({
+  title, detail, leading, trailing, onPress, selected, expanded,
+}: {
+  title: string; detail?: string; leading?: ReactNode; trailing?: ReactNode; onPress?: () => void; selected?: boolean; expanded?: boolean;
+}) {
+  const content = (
+    <>
+      {leading}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Strong>{title}</Strong>
+        {detail ? <Quiet>{detail}</Quiet> : null}
+      </View>
+      {trailing ?? (onPress ? <Icon name="chevron-forward" tint={color.muted} size={17} /> : null)}
+    </>
+  );
+  return onPress
+    ? <Pressable accessibilityRole="button" aria-selected={selected} aria-expanded={expanded} onPress={onPress} style={({ pressed }) => [styleSheet.row, pressed && { opacity: 0.65 }]}>{content}</Pressable>
+    : <View style={styleSheet.row}>{content}</View>;
+}
+
+export function Status({ label, detail, icon, urgent = false }: { label: string; detail?: string; icon: IconName; urgent?: boolean }) {
+  const tint = urgent ? color.red : color.lilacText;
+  return (
+    <View style={[styleSheet.status, { backgroundColor: urgent ? color.rose : color.lilac }]}>
+      <Icon name={icon} tint={tint} size={22} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Strong style={{ color: tint }}>{label}</Strong>
+        {detail ? <Quiet>{detail}</Quiet> : null}
+      </View>
+    </View>
+  );
+}
+
+const styleSheet = StyleSheet.create({
+  copy: { fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: 16, lineHeight: 23 },
+  quiet: { fontFamily: 'DMSans_400Regular', color: color.muted, fontSize: 14, lineHeight: 20 },
+  strong: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: 15, lineHeight: 20 },
+  title: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: 47, lineHeight: 53, letterSpacing: -2.1 },
+  meridiem: { fontFamily: 'DMSans_700Bold', fontSize: 18, letterSpacing: 0 },
+  page: { flex: 1, backgroundColor: color.paper },
+  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
+  back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
+  sos: { minWidth: 76, minHeight: 44, paddingHorizontal: 11, borderColor: '#D3505E', borderWidth: 1, borderRadius: 23, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, paddingLeft: 12 },
+  scroll: { flex: 1, minHeight: 0 },
+  body: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 28, gap: 16 },
+  dock: { flexShrink: 0, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderColor: color.line },
+  button: { minHeight: 50, borderRadius: 13, paddingHorizontal: 15, paddingVertical: 9, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
+  field: { fontFamily: 'DMSans_400Regular', minHeight: 48, fontSize: 16, color: color.ink, borderRadius: 10, borderColor: '#CBBACF', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  notice: { padding: 12, borderRadius: 10, backgroundColor: color.rose },
+  section: { gap: 8, marginTop: 2 },
+  sectionTitle: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: 15, lineHeight: 20 },
+  panel: { backgroundColor: '#FFFCFA', borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingHorizontal: 13 },
+  disclosure: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 49, paddingHorizontal: 13, paddingVertical: 8 },
+  disclosureBody: { paddingHorizontal: 13, paddingBottom: 5, borderTopWidth: 1, borderColor: color.line },
+  expandedChevron: { transform: [{ rotate: '180deg' }] },
+  row: { flexDirection: 'row', gap: 11, alignItems: 'center', minHeight: 56, paddingVertical: 9, borderBottomWidth: 1, borderColor: color.line },
+  status: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 13, borderRadius: 11 },
+});

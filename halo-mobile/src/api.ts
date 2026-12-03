@@ -1,0 +1,132 @@
+import { Platform } from 'react-native';
+
+import type { components } from './api-schema';
+
+type Schema = components['schemas'];
+export type Me = Schema['Me'];
+export type Circle = Schema['Circle'];
+export type SavedTrip = Schema['SavedTrip'];
+export type Place = Schema['Place'];
+export type JourneySummary = Schema['JourneySummary'] & { is_checkin?: boolean; note?: string };
+export type Journey = Schema['JourneyDetail'] & { is_checkin?: boolean; note?: string };
+export type InboxItem = Schema['Inbox'];
+export type FollowUp = Schema['FollowUp'];
+export type ItemKind = Schema['Event']['kind'];
+export type EmergencyContact = Schema['EmergencyContact'];
+export type SOSIncident = Schema['SOSIncident'];
+export type SOSLocation = Schema['SOSLocation'];
+export type SOSAlert = Schema['SOSAlert'];
+
+export const apiBase = (
+  process.env.EXPO_PUBLIC_HALO_API_URL ??
+  (Platform.OS === 'android' ? 'http://10.0.2.2:8000/api/v1' : 'http://127.0.0.1:8000/api/v1')
+).replace(/\/+$/, '');
+
+const localAccounts = [
+  { name: 'Maya', token: process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN },
+  { name: 'Riya', token: process.env.EXPO_PUBLIC_HALO_RIYA_TOKEN },
+  { name: 'Dev', token: process.env.EXPO_PUBLIC_HALO_DEV_TOKEN },
+];
+
+export const demoAccounts = __DEV__
+  ? localAccounts.filter((account): account is { name: string; token: string } => Boolean(account.token))
+  : [];
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+function parseMessage(data: unknown): string | undefined {
+  if (typeof data === 'string') return data;
+  if (Array.isArray(data)) return data.map(parseMessage).filter(Boolean).join(' ');
+  if (data && typeof data === 'object') return Object.values(data).map(parseMessage).filter(Boolean).join(' ');
+}
+
+function newKey() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function createApi(token: string | (() => Promise<string>), scheme: 'Token' | 'Bearer' = 'Token') {
+  const pending = new Map<string, string>();
+
+  async function request<T>(path: string, method = 'GET', body?: object, idempotent = false): Promise<T> {
+    const credential = typeof token === 'string' ? token : await token();
+    const json = body === undefined ? undefined : JSON.stringify(body);
+    const action = `${path}:${json ?? ''}`;
+    const key = idempotent ? pending.get(action) ?? newKey() : undefined;
+    if (key) pending.set(action, key);
+
+    let response: Response;
+    try {
+      response = await fetch(`${apiBase}${path}`, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          Authorization: `${scheme} ${credential}`,
+          ...(json ? { 'Content-Type': 'application/json' } : {}),
+          ...(key ? { 'Idempotency-Key': key } : {}),
+        },
+        body: json,
+        signal: typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(12_000) : undefined,
+      });
+    } catch {
+      throw new ApiError('Can’t reach Halo. Check your API connection and try again.');
+    }
+
+    if (response.status < 500) pending.delete(action);
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new ApiError(parseMessage(data) || 'Halo couldn’t complete this request. Try again.', response.status);
+    }
+    return data;
+  }
+
+  return {
+    me: () => request<Me>('/me/'),
+    updateMe: (body: Schema['PatchedMe']) => request<Me>('/me/', 'PATCH', body),
+    registerDevice: (id: string, pushToken: string) =>
+      request<Schema['Device']>(`/devices/${id}/`, 'PUT', { push_token: pushToken }),
+    unregisterDevice: (id: string) => request<void>(`/devices/${id}/`, 'DELETE'),
+    circles: () => request<Circle[]>('/circles/'),
+    createCircle: (name: string) => request<Circle>('/circles/', 'POST', { name }),
+    invite: (circle: string, email: string) => request<Schema['InviteOutput']>(`/circles/${circle}/invites/`, 'POST', { email }),
+    acceptInvite: (token: string) => request<Circle>('/invites/accept/', 'POST', { token }),
+    sharePhone: (circle: string, enabled: boolean) =>
+      request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
+    savedTrips: () => request<SavedTrip[]>('/saved-trips/'),
+    createTrip: (body: Omit<SavedTrip, 'id'>) => request<SavedTrip>('/saved-trips/', 'POST', body),
+    updateTrip: (id: string, body: Schema['PatchedSavedTrip']) => request<SavedTrip>(`/saved-trips/${id}/`, 'PATCH', body),
+    deleteTrip: (id: string) => request<void>(`/saved-trips/${id}/`, 'DELETE'),
+    searchPlaces: (query: string) => request<Place[]>('/places/search/', 'POST', { query }),
+    journeys: () => request<JourneySummary[]>('/journeys/'),
+    journey: (id: string) => request<Journey>(`/journeys/${id}/`),
+    start: (body: Schema['StartInput']) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
+    startCheckin: (body: { circle_id: string; expected_arrival_at: string; is_checkin: true; note: string }) =>
+      request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
+    eta: (id: string, expected_arrival_at: string) =>
+      request<Schema['JourneyState']>(`/journeys/${id}/eta/`, 'POST', { expected_arrival_at }, true),
+    arrive: (id: string) => request<Schema['JourneyState']>(`/journeys/${id}/arrive/`, 'POST', undefined, true),
+    cancel: (id: string) => request<Schema['JourneyState']>(`/journeys/${id}/cancel/`, 'POST', undefined, true),
+    contactAttempt: (id: string) => request<Schema['ContactAttempt']>(`/journeys/${id}/contact-attempts/`, 'POST', undefined, true),
+    ask: (id: string, assignee_id: number) =>
+      request<FollowUp>(`/journeys/${id}/follow-ups/`, 'POST', { assignee_id }, true),
+    acceptFollowUp: (id: string) => request<FollowUp>(`/follow-ups/${id}/accept/`, 'POST', undefined, true),
+    inbox: () => request<InboxItem[]>('/inbox/'),
+    sosAlerts: () => request<SOSAlert[]>('/sos-alerts/'),
+    sosIncident: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/`),
+    sosIncidents: () => request<SOSIncident[]>('/sos-incidents/'),
+    startSOS: (journeyId?: string) => request<SOSIncident>('/sos-incidents/', 'POST',
+      { notify_contacts: true, ...(journeyId ? { journey_id: journeyId } : {}) }, true),
+    resolveSOS: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/resolve/`, 'POST', {}, true),
+    attachSOSLocation: (id: string, body: SOSLocation) =>
+      request<SOSIncident>(`/sos-incidents/${id}/location/`, 'PUT', body),
+    emergencyContacts: () => request<EmergencyContact[]>('/emergency-contacts/'),
+    saveEmergencyContact: (id: string | undefined, body: Omit<EmergencyContact, 'id'>) =>
+      id ? request<EmergencyContact>(`/emergency-contacts/${id}/`, 'PATCH', body)
+        : request<EmergencyContact>('/emergency-contacts/', 'POST', body),
+    deleteEmergencyContact: (id: string) => request<void>(`/emergency-contacts/${id}/`, 'DELETE'),
+  };
+}

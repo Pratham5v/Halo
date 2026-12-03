@@ -1,0 +1,68 @@
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
+import { PlayfairDisplay_800ExtraBold } from '@expo-google-fonts/playfair-display/800ExtraBold';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet, View } from 'react-native';
+
+import { color } from '../components/ui';
+import { demoAccounts } from '../api';
+import { PushNotifications } from '../push-notifications';
+import { SessionProvider, useSession } from '../session';
+
+export default function Layout() {
+  const [loaded] = useFonts({
+    DMSans_400Regular, DMSans_700Bold, PlayfairDisplay_700Bold, PlayfairDisplay_800ExtraBold,
+  });
+
+  return (
+    <View style={styles.canvas}>
+      <StatusBar style="dark" />
+      <View style={styles.app}>
+        {loaded ? (
+          <SessionProvider>
+            <Navigator />
+          </SessionProvider>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Navigator() {
+  const { ready, account } = useSession();
+  if (!ready) return null;
+
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
+        <Stack.Protected guard={!account}>
+          <Stack.Screen name="welcome" />
+          <Stack.Protected guard={demoAccounts.some(demo => demo.name === 'Maya')}>
+            <Stack.Screen name="sign-in" />
+            <Stack.Screen name="verify-code" />
+          </Stack.Protected>
+        </Stack.Protected>
+        <Stack.Protected guard={Boolean(account)}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="plan-journey" />
+          <Stack.Screen name="saved-journeys" />
+          <Stack.Screen name="save-journey" />
+          <Stack.Screen name="journey/[id]" />
+          <Stack.Screen name="trip-sharing" />
+          <Stack.Screen name="quick-checkin" />
+          <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="sos-alert/[id]" />
+        </Stack.Protected>
+      </Stack>
+      {account ? <PushNotifications /> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  canvas: { flex: 1, backgroundColor: '#F1EAF3', alignItems: 'center' },
+  app: { flex: 1, width: '100%', maxWidth: 520, backgroundColor: color.paper },
+});

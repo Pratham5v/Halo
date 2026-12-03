@@ -1,0 +1,40 @@
+const allowLocalHttp = process.env.HALO_LOCAL_HTTP === "1" || Boolean(process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN);
+
+module.exports = {
+  name: "Halo",
+  slug: "halo-daybook",
+  version: "1.0.0",
+  scheme: "halo",
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "light",
+  ios: { supportsTablet: true, bundleIdentifier: "app.halo.daybook" },
+  android: {
+    package: "app.halo.daybook",
+    permissions: ["android.permission.VIBRATE"],
+    adaptiveIcon: {
+      backgroundColor: "#FFF9F7",
+      foregroundImage: "./assets/halo-foreground.png",
+    },
+    googleServicesFile: "./google-services.json",
+  },
+  extra: {
+    eas: {
+      projectId: '58bde980-2dfc-427e-bafd-e1a140f195c9',
+    },
+  },
+  web: { favicon: "./assets/favicon.png", bundler: "metro" },
+  plugins: [
+    "expo-router",
+    "expo-font",
+    "expo-web-browser",
+    ["expo-location", {
+      locationWhenInUsePermission: "Allow Halo to use your location to fill in a place you choose.",
+      isAndroidBackgroundLocationEnabled: false,
+      isAndroidForegroundServiceEnabled: false,
+    }],
+    ["expo-notifications", { defaultChannel: "journey-updates" }],
+    "expo-secure-store",
+    ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
+  ],
+};
