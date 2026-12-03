@@ -1,0 +1,162 @@
+import hashlib
+import json
+from datetime import timedelta
+from functools import wraps
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
+from rest_framework.utils.encoders import JSONEncoder
+
+from accounts.models import DeviceInstallation
+from circles.models import Circle, Membership
+from followups.models import FollowUp
+from notifications.models import InboxItem, NotificationOutbox
+
+from .models import IdempotentAction, Journey, JourneyEvent, JourneyRecipient, SavedTrip
+
+DEFAULT_GRACE_MINUTES = 10
+OPEN_STATUSES = (Journey.Status.ACTIVE, Journey.Status.OVERDUE)
+
+
+class Conflict(APIException):
+    status_code = 409
+    default_code = "conflict"
+
+
+def visible_journeys(user):
+    received = JourneyRecipient.objects.filter(
+        user=user, revoked=False, journey__circle__memberships__user=user, journey__circle__memberships__active=True
+    ).values("journey_id")
+    return Journey.objects.filter(Q(sender=user) | Q(id__in=received))
+
+
+def recipient_ids(journey):
+    active_members = Membership.objects.filter(circle_id=journey.circle_id, active=True, user__is_active=True).values("user_id")
+    return JourneyRecipient.objects.filter(journey=journey, user_id__in=active_members, revoked=False).values_list(
+        "user_id", flat=True
+    )
+
+
+def record_event(journey, kind, actor=None, data=None, audience=None):
+    event = JourneyEvent.objects.create(journey=journey, kind=kind, actor=actor, data=data or {})
+    if audience is None:
+        audience = recipient_ids(journey)
+    inbox = InboxItem.objects.bulk_create([InboxItem(user_id=user_id, event=event) for user_id in set(audience)])
+    devices = DeviceInstallation.objects.filter(user_id__in=[item.user_id for item in inbox]).exclude(push_token="")
+    inbox_by_user = {item.user_id: item for item in inbox}
+    NotificationOutbox.objects.bulk_create(
+        [NotificationOutbox(inbox_item=inbox_by_user[device.user_id], device=device) for device in devices]
+    )
+    return event
+
+
+def idempotent(view):
+    @wraps(view)
+    def wrapped(self, request, *args, **kwargs):
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if not key or len(key) > 128:
+            raise ValidationError({"idempotency_key": "Provide an Idempotency-Key header (1–128 characters)."})
+        body = json.dumps(request.data, sort_keys=True, cls=JSONEncoder)
+        fingerprint = hashlib.sha256(f"{request.path}\n{body}".encode()).hexdigest()
+        with transaction.atomic():
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            previous = IdempotentAction.objects.filter(actor=request.user, key=key).first()
+            if previous:
+                if previous.fingerprint != fingerprint:
+                    raise Conflict("This key was already used for a different request.")
+                return Response(previous.response, status=previous.status_code)
+            response = view(self, request, *args, **kwargs)
+            IdempotentAction.objects.create(
+                actor=request.user, key=key, fingerprint=fingerprint,
+                status_code=response.status_code, response=json.loads(json.dumps(response.data, cls=JSONEncoder))
+            )
+            return response
+    return wrapped
+
+
+def validate_eta(eta, now):
+    if not now < eta <= now + timedelta(days=1):
+        raise ValidationError({"expected_arrival_at": "Choose a time in the next 24 hours."})
+
+
+def start_journey(
+    sender, circle_id, saved_trip_id, eta, is_checkin=False, note="", *,
+    grace_minutes=DEFAULT_GRACE_MINUTES, travel_mode="", vehicle_plate="", sharing_mode=Journey.SharingMode.UPDATES_ONLY,
+    origin_label=None,
+):
+    now = timezone.now()
+    validate_eta(eta, now)
+    circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id)
+    get_object_or_404(Membership, circle=circle, user=sender, active=True)
+    trip = get_object_or_404(SavedTrip, id=saved_trip_id, owner=sender) if saved_trip_id else None
+    trip_snapshot = {}
+    if trip:
+        if trip.origin_current and not origin_label:
+            raise ValidationError({"origin_label": "Confirm a starting point for this trip."})
+        uses_real_places = bool(trip.origin_place or trip.destination_place or trip.origin_current)
+        if sharing_mode == Journey.SharingMode.DEMO_ROUTE and uses_real_places:
+            raise ValidationError({"sharing_mode": "Use trip updates for journeys with real places."})
+        trip_snapshot = {
+            "id": str(trip.id), "name": trip.name,
+            "origin_label": origin_label if trip.origin_current else trip.origin_label,
+            "destination_label": trip.destination_label, "estimated_minutes": trip.estimated_minutes,
+            "uses_real_places": uses_real_places,
+        }
+    if Journey.objects.filter(sender=sender, status__in=OPEN_STATUSES).exists():
+        raise Conflict("You already have an open journey.")
+    members = list(
+        Membership.objects.filter(circle=circle, active=True, user__is_active=True).exclude(user=sender).values_list("user_id", flat=True)
+    )
+    if not members:
+        raise ValidationError({"circle_id": "Invite someone to this circle before starting a journey."})
+    journey = Journey.objects.create(
+        sender=sender, circle=circle, saved_trip=trip, expected_arrival_at=eta,
+        alert_at=eta + timedelta(minutes=grace_minutes), started_at=now, is_checkin=is_checkin, note=note,
+        travel_mode=travel_mode, vehicle_plate=vehicle_plate.upper(), sharing_mode=sharing_mode,
+        trip_snapshot=trip_snapshot,
+    )
+    JourneyRecipient.objects.bulk_create([JourneyRecipient(journey=journey, user_id=user_id) for user_id in members])
+    record_event(journey, JourneyEvent.Kind.DEPARTED, sender, {"expected_arrival_at": eta.isoformat()}, audience=members)
+    return journey
+
+
+def update_eta(journey, eta, actor):
+    now = timezone.now()
+    validate_eta(eta, now)
+    if journey.status != Journey.Status.ACTIVE or journey.alert_at <= now:
+        raise Conflict("The check-in deadline has passed, or this journey is closed.")
+    grace = journey.alert_at - journey.expected_arrival_at
+    journey.expected_arrival_at = eta
+    journey.alert_at = eta + grace
+    journey.save(update_fields=["expected_arrival_at", "alert_at", "updated_at"])
+    record_event(journey, JourneyEvent.Kind.ETA_UPDATED, actor, {"expected_arrival_at": eta.isoformat()})
+
+
+def close_journey(journey, status, actor):
+    if journey.status == status:
+        return
+    if journey.status not in OPEN_STATUSES:
+        raise Conflict("This journey is already closed.")
+    journey.status = status
+    journey.closed_at = timezone.now()
+    journey.save(update_fields=["status", "closed_at", "updated_at"])
+    journey.follow_ups.exclude(status=FollowUp.Status.RESOLVED).update(status=FollowUp.Status.RESOLVED)
+    record_event(journey, JourneyEvent.Kind(status), actor)
+
+
+@transaction.atomic
+def mark_overdue(limit=100):
+    due = list(
+        Journey.objects.select_for_update(skip_locked=True)
+        .filter(status=Journey.Status.ACTIVE, alert_at__lte=timezone.now()).order_by("alert_at")[:limit]
+    )
+    for journey in due:
+        journey.status = Journey.Status.OVERDUE
+        journey.save(update_fields=["status", "updated_at"])
+        record_event(journey, JourneyEvent.Kind.OVERDUE)
+    return len(due)

@@ -1,0 +1,295 @@
+from math import isfinite
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
+from rest_framework import generics, serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from circles.models import Membership
+from followups.models import FollowUp
+
+from . import services
+from .models import Journey, JourneyEvent, SavedTrip
+
+ACTION_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
+
+
+class TripSummarySerializer(serializers.ModelSerializer):
+    estimated_minutes = serializers.IntegerField(min_value=1, max_value=1440)
+
+    class Meta:
+        model = SavedTrip
+        fields = ["id", "name", "origin_label", "destination_label", "estimated_minutes"]
+
+
+class PlaceSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    address = serializers.CharField(max_length=300, allow_blank=True)
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+
+    def validate(self, attrs):
+        if not all(isfinite(attrs[key]) for key in ("latitude", "longitude")):
+            raise serializers.ValidationError("Choose a valid map location.")
+        return attrs
+
+
+class SavedTripSerializer(TripSummarySerializer):
+    origin_place = PlaceSerializer(allow_null=True, required=False)
+    destination_place = PlaceSerializer(allow_null=True, required=False)
+    default_grace_minutes = serializers.IntegerField(min_value=1, max_value=60, required=False)
+    default_circle_id = serializers.UUIDField(allow_null=True, required=False)
+
+    class Meta(TripSummarySerializer.Meta):
+        fields = TripSummarySerializer.Meta.fields + [
+            "origin_place", "destination_place", "origin_current", "default_mode",
+            "default_grace_minutes", "default_circle_id", "is_pinned",
+        ]
+
+    def validate_default_circle_id(self, value):
+        if value is not None and not Membership.objects.filter(
+            circle_id=value, user=self.context["request"].user, active=True
+        ).exists():
+            raise serializers.ValidationError("Choose a circle you belong to.")
+        return value
+
+    def validate(self, attrs):
+        if attrs.get("origin_current", getattr(self.instance, "origin_current", False)):
+            attrs["origin_label"] = "Current location"
+            attrs["origin_place"] = None
+        return attrs
+
+
+class SavedTripScope:
+    serializer_class = SavedTripSerializer
+
+    def get_queryset(self):
+        return SavedTrip.objects.filter(owner=self.request.user).order_by("-is_pinned", "name", "id")
+
+    def unpin_other_trips(self, serializer):
+        if serializer.validated_data.get("is_pinned"):
+            others = self.get_queryset().filter(is_pinned=True)
+            if serializer.instance is not None:
+                others = others.exclude(pk=serializer.instance.pk)
+            others.update(is_pinned=False)
+
+
+class SavedTripView(SavedTripScope, generics.ListCreateAPIView):
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        get_user_model().objects.select_for_update().get(pk=self.request.user.pk)
+        self.unpin_other_trips(serializer)
+        serializer.save(owner=self.request.user)
+
+
+class SavedTripDetailView(SavedTripScope, generics.RetrieveUpdateDestroyAPIView):
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        self.unpin_other_trips(serializer)
+        serializer.save()
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        return super().destroy(request, *args, **kwargs)
+
+
+class EtaInput(serializers.Serializer):
+    expected_arrival_at = serializers.DateTimeField()
+
+
+class StartInput(EtaInput):
+    circle_id = serializers.UUIDField()
+    saved_trip_id = serializers.UUIDField(required=False)
+    origin_label = serializers.CharField(max_length=120, required=False)
+    is_checkin = serializers.BooleanField(default=False)
+    note = serializers.CharField(max_length=200, allow_blank=True, required=False, default="")
+    grace_minutes = serializers.IntegerField(min_value=1, max_value=60, default=services.DEFAULT_GRACE_MINUTES)
+    travel_mode = serializers.ChoiceField(choices=Journey.TravelMode.choices, required=False)
+    vehicle_plate = serializers.RegexField(r"^[A-Za-z0-9 -]*$", max_length=20, allow_blank=True, default="")
+    sharing_mode = serializers.ChoiceField(choices=Journey.SharingMode.choices, default=Journey.SharingMode.UPDATES_ONLY)
+
+    def validate(self, attrs):
+        if attrs["is_checkin"] == ("saved_trip_id" in attrs):
+            raise serializers.ValidationError("Choose a saved trip or a quick check-in.")
+        if not attrs["is_checkin"] and attrs["note"]:
+            raise serializers.ValidationError("Notes are available for quick check-ins.")
+        mode = attrs.get("travel_mode")
+        if attrs["vehicle_plate"] and mode not in (Journey.TravelMode.TRANSIT, Journey.TravelMode.CAB):
+            raise serializers.ValidationError({"vehicle_plate": "A plate can be added for transit or cab."})
+        if attrs["sharing_mode"] == Journey.SharingMode.DEMO_ROUTE and (not settings.DEMO_AUTH or not mode):
+            raise serializers.ValidationError({"sharing_mode": "The demo route is available for planned demo journeys."})
+        if attrs["is_checkin"] and mode:
+            raise serializers.ValidationError({"travel_mode": "Travel mode is available for a saved trip."})
+        return attrs
+
+
+class JourneyStateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Journey
+        fields = ["id", "status", "expected_arrival_at", "alert_at", "started_at", "closed_at", "updated_at", "is_checkin", "note"]
+
+
+class JourneySummarySerializer(JourneyStateSerializer):
+    sender_id = serializers.IntegerField()
+    sender_name = serializers.CharField(source="sender.first_name")
+    circle_id = serializers.UUIDField()
+    circle_name = serializers.CharField(source="circle.name")
+
+    class Meta(JourneyStateSerializer.Meta):
+        fields = JourneyStateSerializer.Meta.fields + ["sender_id", "sender_name", "circle_id", "circle_name"]
+
+
+class EventSerializer(serializers.ModelSerializer):
+    actor_id = serializers.IntegerField(allow_null=True)
+
+    class Meta:
+        model = JourneyEvent
+        fields = ["id", "kind", "actor_id", "recorded_at", "data"]
+
+
+class FollowUpSerializer(serializers.ModelSerializer):
+    assignee_id = serializers.IntegerField()
+    assignee_name = serializers.CharField(source="assignee.first_name")
+
+    class Meta:
+        model = FollowUp
+        fields = ["id", "assignee_id", "assignee_name", "status", "requested_at", "accepted_at"]
+
+
+class RecipientSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+
+
+class RouteLabelsSerializer(serializers.Serializer):
+    origin_label = serializers.CharField()
+    destination_label = serializers.CharField()
+
+
+class JourneyDetailSerializer(JourneyStateSerializer):
+    sender_id = serializers.IntegerField()
+    sender_name = serializers.CharField(source="sender.first_name")
+    circle_id = serializers.UUIDField()
+    circle_name = serializers.CharField(source="circle.name")
+    events = EventSerializer(many=True)
+    vehicle_plate = serializers.SerializerMethodField()
+    route_labels = serializers.SerializerMethodField()
+    uses_real_places = serializers.SerializerMethodField()
+    call_number = serializers.SerializerMethodField()
+    recipients = serializers.SerializerMethodField()
+    follow_up = serializers.SerializerMethodField()
+    saved_trip = serializers.SerializerMethodField()
+
+    class Meta(JourneyStateSerializer.Meta):
+        fields = JourneyStateSerializer.Meta.fields + [
+            "sender_id", "sender_name", "circle_id", "circle_name", "sharing_mode",
+            "recipients", "call_number", "events", "follow_up", "saved_trip", "travel_mode", "vehicle_plate", "route_labels", "uses_real_places",
+        ]
+
+    def get_call_number(self, journey) -> str | None:
+        if self.context["request"].user.id == journey.sender_id:
+            return None
+        consent = Membership.objects.filter(
+            circle_id=journey.circle_id, user_id=journey.sender_id, active=True, share_phone=True
+        ).exists()
+        return (journey.sender.phone_number or None) if consent else None
+
+    @extend_schema_field(RecipientSerializer(many=True))
+    def get_recipients(self, journey) -> list:
+        return [
+            {"id": member.user_id, "name": member.user.first_name}
+            for member in Membership.objects.filter(
+                circle_id=journey.circle_id, user_id__in=services.recipient_ids(journey)
+            ).select_related("user").order_by("id")
+        ]
+
+    @extend_schema_field(FollowUpSerializer(allow_null=True))
+    def get_follow_up(self, journey):
+        follow_up = journey.follow_ups.select_related("assignee").order_by("-requested_at").first()
+        return FollowUpSerializer(follow_up).data if follow_up else None
+
+    @extend_schema_field(TripSummarySerializer(allow_null=True))
+    def get_saved_trip(self, journey):
+        if self.context["request"].user.id == journey.sender_id and (journey.trip_snapshot or journey.saved_trip):
+            return TripSummarySerializer(journey.trip_snapshot or journey.saved_trip).data
+        return None
+
+    def get_vehicle_plate(self, journey) -> str | None:
+        if self.context["request"].user.id == journey.sender_id:
+            return journey.vehicle_plate or None
+        return None
+
+    def get_uses_real_places(self, journey) -> bool:
+        return bool(journey.trip_snapshot.get("uses_real_places"))
+
+    @extend_schema_field(RouteLabelsSerializer(allow_null=True))
+    def get_route_labels(self, journey):
+        if (
+            settings.DEMO_AUTH and journey.sharing_mode == Journey.SharingMode.DEMO_ROUTE
+            and journey.status == Journey.Status.ACTIVE and (journey.trip_snapshot or journey.saved_trip)
+        ):
+            return RouteLabelsSerializer(journey.trip_snapshot or journey.saved_trip).data
+        return None
+
+
+class JourneyListView(generics.ListAPIView):
+    serializer_class = JourneySummarySerializer
+
+    def get_queryset(self):
+        return services.visible_journeys(self.request.user).select_related("sender", "circle").order_by("-started_at")[:50]
+
+    @extend_schema(request=StartInput, responses={201: JourneyStateSerializer}, parameters=[ACTION_KEY])
+    @services.idempotent
+    def post(self, request):
+        payload = StartInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        journey = services.start_journey(
+            request.user, circle_id=data["circle_id"], saved_trip_id=data.get("saved_trip_id"), eta=data["expected_arrival_at"],
+            is_checkin=data["is_checkin"], note=data["note"], grace_minutes=data["grace_minutes"],
+            travel_mode=data.get("travel_mode", ""), vehicle_plate=data["vehicle_plate"], sharing_mode=data["sharing_mode"],
+            origin_label=data.get("origin_label"),
+        )
+        return Response(JourneyStateSerializer(journey).data, status=201)
+
+
+class JourneyDetailView(generics.RetrieveAPIView):
+    serializer_class = JourneyDetailSerializer
+    lookup_url_kwarg = "journey_id"
+
+    def get_queryset(self):
+        return services.visible_journeys(self.request.user).select_related("sender", "circle", "saved_trip").prefetch_related("events")
+
+
+class EtaView(APIView):
+    @extend_schema(request=EtaInput, responses=JourneyStateSerializer, parameters=[ACTION_KEY])
+    @services.idempotent
+    def post(self, request, journey_id):
+        payload = EtaInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        journey = get_object_or_404(Journey.objects.select_for_update(), id=journey_id, sender=request.user)
+        services.update_eta(journey, payload.validated_data["expected_arrival_at"], request.user)
+        return Response(JourneyStateSerializer(journey).data)
+
+
+class CloseJourneyView(APIView):
+    final_status = None
+
+    @extend_schema(request=None, responses=JourneyStateSerializer, parameters=[ACTION_KEY])
+    @services.idempotent
+    def post(self, request, journey_id):
+        journey = get_object_or_404(Journey.objects.select_for_update(), id=journey_id, sender=request.user)
+        services.close_journey(journey, self.final_status, request.user)
+        return Response(JourneyStateSerializer(journey).data)

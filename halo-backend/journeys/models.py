@@ -1,0 +1,115 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+class TravelMode(models.TextChoices):
+    WALK = "walk", "Walk"
+    TRANSIT = "transit", "Transit"
+    CAB = "cab", "Cab"
+    DRIVE = "drive", "Drive"
+
+
+class SavedTrip(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_trips")
+    name = models.CharField(max_length=80)
+    origin_label = models.CharField(max_length=120)
+    destination_label = models.CharField(max_length=120)
+    estimated_minutes = models.PositiveSmallIntegerField()
+    origin_place = models.JSONField(null=True, blank=True)
+    destination_place = models.JSONField(null=True, blank=True)
+    origin_current = models.BooleanField(default=False)
+    default_mode = models.CharField(max_length=7, choices=TravelMode.choices, default=TravelMode.CAB)
+    default_grace_minutes = models.PositiveSmallIntegerField(default=10)
+    default_circle = models.ForeignKey("circles.Circle", null=True, blank=True, on_delete=models.SET_NULL)
+    is_pinned = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner"], condition=models.Q(is_pinned=True), name="one_pinned_saved_trip"),
+        ]
+
+
+class Journey(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        OVERDUE = "overdue"
+        ARRIVED = "arrived"
+        CANCELLED = "cancelled"
+
+    TravelMode = TravelMode
+
+    class SharingMode(models.TextChoices):
+        UPDATES_ONLY = "updates_only", "Trip updates only"
+        DEMO_ROUTE = "demo_route", "Trip updates and demo route"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_journeys")
+    circle = models.ForeignKey("circles.Circle", on_delete=models.PROTECT)
+    saved_trip = models.ForeignKey(SavedTrip, null=True, on_delete=models.SET_NULL)
+    trip_snapshot = models.JSONField(default=dict, blank=True)
+    is_checkin = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True, default="")
+    travel_mode = models.CharField(max_length=7, choices=TravelMode.choices, blank=True, default="")
+    vehicle_plate = models.CharField(max_length=20, blank=True, default="")
+    sharing_mode = models.CharField(max_length=12, choices=SharingMode.choices, default=SharingMode.UPDATES_ONLY)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    expected_arrival_at = models.DateTimeField()
+    alert_at = models.DateTimeField()
+    started_at = models.DateTimeField()
+    closed_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    recipients = models.ManyToManyField(settings.AUTH_USER_MODEL, through="JourneyRecipient", related_name="received_journeys")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sender"],
+                condition=models.Q(status__in=["active", "overdue"]),
+                name="one_open_journey_per_sender",
+            ),
+            models.CheckConstraint(condition=models.Q(alert_at__gt=models.F("expected_arrival_at")), name="alert_after_eta"),
+        ]
+        indexes = [
+            models.Index(fields=["alert_at"], condition=models.Q(status="active"), name="active_journeys_by_deadline")
+        ]
+
+
+class JourneyRecipient(models.Model):
+    journey = models.ForeignKey(Journey, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    revoked = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["journey", "user"], name="unique_journey_recipient")]
+
+
+class JourneyEvent(models.Model):
+    class Kind(models.TextChoices):
+        DEPARTED = "departed"
+        ETA_UPDATED = "eta_updated"
+        ARRIVED = "arrived"
+        OVERDUE = "overdue"
+        CANCELLED = "cancelled"
+        CONTACT_ATTEMPT = "contact_attempt"
+        FOLLOW_UP_REQUESTED = "follow_up_requested"
+        FOLLOW_UP_ACCEPTED = "follow_up_accepted"
+
+    journey = models.ForeignKey(Journey, on_delete=models.CASCADE, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    kind = models.CharField(max_length=25, choices=Kind.choices)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    data = models.JSONField(default=dict)
+
+
+class IdempotentAction(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key = models.CharField(max_length=128)
+    fingerprint = models.CharField(max_length=64)
+    status_code = models.PositiveSmallIntegerField()
+    response = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["actor", "key"], name="unique_action_key_per_actor")]
