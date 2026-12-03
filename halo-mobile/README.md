@@ -46,7 +46,7 @@ The Android installation belongs to the selected demo account. Switching profile
 
 ## Saved journeys
 
-From Daybook, use **Add a journey** or **Saved journeys → Manage**. Choose places by search, enter them manually, or use the device’s current location. Set a usual travel mode, duration and grace time, and an optional Circle. **Pin to Daybook** makes the journey the first one offered. A saved **Current location** starting point is confirmed each time you plan it.
+Daybook shows saved journeys as chips. **Start journey** starts the selected trip if its starting point and Circle are ready. **Edit** opens sharing in the planner. Use **+** or **All journeys → New journey** to plan a one-off trip. In **All journeys**, tap **Save** on a finished trip with a route to reuse it, or tap **Edit** on a saved journey to change its defaults. **Pin to Daybook** makes it the first trip offered. A saved **Current location** starting point is confirmed each time you plan it.
 
 A new Android development build is needed for Expo Location. Halo asks for foreground permission when you use the location action. Location is used to choose a place. Starting a saved journey continues to send status updates to the selected Circle.
 

@@ -19,26 +19,54 @@ const roads = [
   'M366 -12 Q369 50 378 75 T366 262',
   'M0 35 Q78 44 117 54 T254 39 T402 -12',
 ];
-const route = 'M34 174 C70 145 109 172 131 149 S176 118 204 126 S233 115 244 87 S274 76 299 65';
+const heroRoutes = [
+  { path: 'M34 174 C70 145 109 172 131 149 S176 118 204 126 S233 115 244 87 S274 76 299 65', from: [34, 174], to: [299, 65] },
+  { path: 'M43 182 C72 141 97 168 119 139 S172 109 196 122 S242 142 262 101 S294 79 326 84', from: [43, 182], to: [326, 84] },
+  { path: 'M44 144 C82 130 109 167 145 158 S194 116 218 124 S267 132 283 91 S312 57 344 65', from: [44, 144], to: [344, 65] },
+  { path: 'M40 179 C81 190 105 175 119 146 S160 115 184 125 S215 144 239 111 S276 93 307 78', from: [40, 179], to: [307, 78] },
+];
+const surroundingRoads = [
+  'M-18 -128 C76 -108 99 -148 170 -118 S300 -77 416 -121M-15 -67 C64 -54 115 -93 175 -65 S301 -45 413 -84',
+  'M-15 -22 C65 -30 116 17 190 -4 S286 -38 408 -28M31 -154 C14 -87 31 -51 30 -12M92 -154 C115 -98 83 -53 92 -12',
+  'M145 -154 C124 -103 153 -49 145 -12M201 -154 C184 -107 215 -63 201 -12M256 -154 C275 -110 237 -81 256 -12',
+  'M307 -142 C330 -89 299 -47 307 -12M366 -136 C350 -86 373 -44 366 -12',
+  'M-25 280 C44 254 97 292 157 277 S300 243 412 265M-29 337 C72 307 124 363 193 328 S310 312 425 300',
+  'M-27 392 C71 349 109 407 191 379 S319 354 421 361M92 233 C105 271 79 344 107 414M122 246 C116 284 147 356 135 417',
+  'M180 249 C194 298 161 342 188 419M215 250 C226 292 219 365 241 418M270 263 C267 297 290 343 288 416',
+  'M309 263 C332 300 293 372 329 429M366 262 C360 308 399 367 381 416',
+];
 
-export function RouteArt({ origin, destination, children }: { origin: string; destination: string; children: ReactNode }) {
+export function RouteArt({ origin, destination, variant, children, controls }: {
+  origin?: string; destination?: string; variant: number; children: ReactNode; controls: ReactNode;
+}) {
   const { width, height } = useWindowDimensions();
-  const artHeight = width < 360 ? (height < 710 ? 72 : 89) : height < 710 ? 96 : 124;
+  const [layout, setLayout] = useState({ width: 390, height: 440 });
+  const [mapCenter, setMapCenter] = useState(240);
+  const drawingHeight = layout.height * 390 / layout.width;
+  const drawingTop = 120 - mapCenter * 390 / layout.width;
+  const route = heroRoutes[variant % heroRoutes.length];
+  const [fromX, fromY] = route.from;
+  const [toX, toY] = route.to;
+  const label = origin && destination ? `${origin} → ${destination}` : undefined;
   return (
-    <View style={styles.hero}>
-      <View style={styles.roadBackground} pointerEvents="none" accessible={false}>
-        <Svg viewBox="0 0 390 238" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden>
-          <Rect width="390" height="238" fill="#F1E8F5" />
+    <View style={[styles.hero, { minHeight: Math.max(328, Math.min(height * 0.595, height - (width < 360 ? 340 : 312))) }]}
+      onLayout={({ nativeEvent: { layout: next } }) => {
+        if (next.width > 0 && next.height > 0) setLayout({ width: next.width, height: next.height });
+      }}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
+        <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
+          <Rect y={drawingTop} width="390" height={drawingHeight} fill="#F1E8F5" />
           <G fill="#E9E9D9">
             <Path d="M19 98 Q43 88 62 94 L70 113 L55 135 L24 131 L13 116 Z" />
             <Path d="M274 19 L309 10 L324 18 L315 39 L285 41 Z" />
             <Path d="M285 161 L310 151 L326 164 L318 187 L290 187 L280 178 Z" />
             <Path d="M115 188 L136 186 L154 202 L140 217 L112 209 Z" />
+            <Path d="M49 -82 L83 -93 L103 -73 L97 -50 L64 -43 L47 -60 Z M258 -29 L291 -36 L322 -24 L314 3 L282 7 Z M30 257 L67 252 L80 276 L68 301 L34 294 Z M245 296 L275 280 L305 290 L289 324 L260 333 Z M324 332 L357 320 L381 342 L363 368 L331 365 Z" />
           </G>
-          <Path d="M432 133 C340 134 326 200 238 212 C180 221 173 243 148 254" stroke="#DDD6ED" fill="none" strokeWidth="16" />
+          <Path d="M432 133 C340 134 326 200 238 212 C180 221 173 243 148 254 S97 281 94 321 S51 364 -14 387" stroke="#DDD6ED" fill="none" strokeWidth="16" />
           <G fill="none" strokeLinecap="round">
             {roads.map((road) => <Path key={road} d={road} stroke="#E0D3E7" strokeWidth="3.5" />)}
-            {roads.map((road) => <Path key={road} d={road} stroke="#FFFDF8" strokeWidth="2" />)}
+            {[...roads, ...surroundingRoads].map((road) => <Path key={road} d={road} stroke="#FFFDF8" strokeWidth="2" />)}
             <Path d="M-12 191 C59 207 68 159 132 153 S220 148 247 106 S302 50 398 39" stroke="#FFFCF8" strokeWidth="6" />
           </G>
         </Svg>
@@ -46,35 +74,36 @@ export function RouteArt({ origin, destination, children }: { origin: string; de
           <Defs>
             <LinearGradient id="halo-map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={color.paper} stopOpacity={1} />
-              <Stop offset="35%" stopColor={color.paper} stopOpacity={0} />
-              <Stop offset="78%" stopColor={color.paper} stopOpacity={0} />
-              <Stop offset="100%" stopColor={color.paper} stopOpacity={1} />
+              <Stop offset="28%" stopColor={color.paper} stopOpacity={0.68} />
+              <Stop offset="53%" stopColor={color.paper} stopOpacity={0} />
+              <Stop offset="100%" stopColor={color.paper} stopOpacity={0.12} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#halo-map-fade)" />
         </Svg>
       </View>
       <View style={styles.heading}>{children}</View>
-      <View accessibilityRole="image" accessibilityLabel={`Route illustration: ${origin} to ${destination}`} style={{ height: artHeight }}>
-        <Svg viewBox="0 34 390 164" width="100%" height="100%" aria-hidden>
-          <Path d={route} fill="none" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
-          <Path d={route} fill="none" stroke={color.violet} strokeWidth="5.5" strokeLinecap="round" />
-          <Circle cx="34" cy="174" r="8" fill={color.violet} stroke="#FFFFFF" strokeWidth="2.5" />
-          <Circle cx="299" cy="65" r="27" fill="#825FFC" fillOpacity={0.16} />
-          <Circle cx="299" cy="65" r="20" fill="#825FFC" fillOpacity={0.21} />
-          <Circle cx="299" cy="65" r="14" fill={color.violet} />
-          {destination.toLowerCase() === 'home' ? (
-            <Path d="M292 65 L299 59 L306 65 L304 65 L304 71 L301 71 L301 67 L297 67 L297 71 L294 71 L294 65 Z" fill="#FFFFFF" />
-          ) : (
-            <G>
-              <Path d="M299 72 C297 69 294 66 294 63 A5 5 0 0 1 304 63 C304 66 301 69 299 72Z" fill="#FFFFFF" />
-              <Circle cx="299" cy="63" r="1.6" fill={color.violet} />
-            </G>
-          )}
+      <View style={styles.routeStage} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label ? `Route illustration: ${label}` : undefined}
+        onLayout={({ nativeEvent: { layout: stage } }) => setMapCenter(stage.y + stage.height / 2)} />
+      {label ? <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
+          <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
+          <Path d={route.path} fill="none" stroke={color.violet} strokeWidth="5.5" strokeLinecap="round" />
+          <Circle cx={fromX} cy={fromY} r="8" fill={color.violet} stroke="#FFFFFF" strokeWidth="2.5" />
+          <G transform={`translate(${toX} ${toY})`}>
+            <Circle r="27" fill="#825FFC" fillOpacity={0.16} />
+            <Circle r="20" fill="#825FFC" fillOpacity={0.21} />
+            <Circle r="14" fill={color.violet} />
+            {destination?.toLowerCase() === 'home' ?
+              <Path d="M-7 0 0-6 7 0H5V6H2V2H-2V6H-5V0Z" fill="#FFFFFF" /> : <>
+                <Path d="M0 7C-2 4-5 1-5-2a5 5 0 0 1 10 0C5 1 2 4 0 7Z" fill="#FFFFFF" />
+                <Circle cy="-2" r="1.6" fill={color.violet} />
+              </>}
+          </G>
         </Svg>
-      </View>
-      <View style={styles.caption}>
-        <Quiet>{origin} → {destination} · Route illustration</Quiet>
+      </View> : null}
+      <View style={styles.controls}>
+        {controls}
       </View>
     </View>
   );
@@ -188,9 +217,9 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
 
 const styles = StyleSheet.create({
   hero: { marginHorizontal: -22, overflow: 'hidden' },
-  roadBackground: { position: 'absolute', left: 0, right: 0, bottom: 16, height: '84%' },
-  heading: { paddingHorizontal: 22, gap: 7 },
-  caption: { paddingHorizontal: 22, paddingBottom: 2 },
+  heading: { paddingHorizontal: 22, paddingTop: 9, gap: 3, zIndex: 1 },
+  routeStage: { flexGrow: 1, minHeight: 145 },
+  controls: { paddingHorizontal: 18, paddingBottom: 8, zIndex: 1 },
   journeyMap: { height: 116, marginHorizontal: -22, overflow: 'hidden' },
   milestones: { backgroundColor: color.lilac, padding: 21, borderRadius: 16, gap: 7 },
   milestoneLabels: { alignItems: 'flex-start', justifyContent: 'space-between', flexDirection: 'row' },

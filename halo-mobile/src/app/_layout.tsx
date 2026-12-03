@@ -49,6 +49,7 @@ function Navigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="plan-journey" />
           <Stack.Screen name="saved-journeys" />
+          <Stack.Screen name="all-journeys" options={{ presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="save-journey" />
           <Stack.Screen name="journey/[id]" />
           <Stack.Screen name="trip-sharing" />

@@ -8,6 +8,7 @@ export type Circle = Schema['Circle'];
 export type SavedTrip = Schema['SavedTrip'];
 export type Place = Schema['Place'];
 export type JourneySummary = Schema['JourneySummary'] & { is_checkin?: boolean; note?: string };
+export type JourneyHistory = Schema['JourneyHistory'];
 export type Journey = Schema['JourneyDetail'] & { is_checkin?: boolean; note?: string };
 export type InboxItem = Schema['Inbox'];
 export type FollowUp = Schema['FollowUp'];
@@ -101,8 +102,10 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     updateTrip: (id: string, body: Schema['PatchedSavedTrip']) => request<SavedTrip>(`/saved-trips/${id}/`, 'PATCH', body),
     deleteTrip: (id: string) => request<void>(`/saved-trips/${id}/`, 'DELETE'),
     searchPlaces: (query: string) => request<Place[]>('/places/search/', 'POST', { query }),
-    journeys: () => request<JourneySummary[]>('/journeys/'),
+    journeys: () => request<JourneySummary[]>('/journeys/?overview=true'),
+    journeyHistory: (all = false) => request<JourneyHistory>(`/journeys/history/${all ? '?all=true' : ''}`),
     journey: (id: string) => request<Journey>(`/journeys/${id}/`),
+    saveRecentJourney: (id: string) => request<SavedTrip>(`/journeys/${id}/save/`, 'POST'),
     start: (body: Schema['StartInput']) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
     startCheckin: (body: { circle_id: string; expected_arrival_at: string; is_checkin: true; note: string }) =>
       request<Schema['JourneyState']>('/journeys/', 'POST', body, true),

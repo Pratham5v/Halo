@@ -16,6 +16,7 @@ export const color = {
 
 const paths = {
   'arrow-forward': 'M4 12h15m-6-6 6 6-6 6',
+  'route-outline': 'M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM21 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   'chevron-back': 'm15 5-7 7 7 7',
   'chevron-forward': 'm9 5 7 7-7 7',
   'chevron-down': 'm5 9 7 7 7-7',

@@ -6,46 +6,47 @@ import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SessionNotice } from '../components/SessionNotice';
-import { modes, type TravelMode } from '../saved-journeys';
+import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
 
 type Editor = 'eta' | 'grace' | 'sharing';
 const alertOptions = [5, 10, 15, 20, 30, 45, 60];
 
 export default function PlanJourney() {
-  const { tripId, circleId, sharing } = useLocalSearchParams<{ tripId: string; circleId?: string; sharing?: string }>();
+  const { tripId, circleId, sharing } = useLocalSearchParams<{ tripId?: string; circleId?: string; sharing?: string }>();
   const { data, account } = useSession();
   const trip = data?.trips.find(item => item.id === tripId);
-  const circles = data?.circles.filter(item => item.members.some(member => member.user_id !== data.me.id)) ?? [];
+  const circles = data ? eligibleCircles(data.circles, data.me.id) : [];
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
 
-  if (!trip || !data) {
+  if ((tripId && !trip) || !data) {
     return <Page onBack={back}>
       <Title compact>Plan your journey</Title>
-      {data ? <Notice text="Choose a saved trip on Daybook to get started." /> : <SessionNotice />}
+      {data ? <Notice text="This saved journey is no longer available." /> : <SessionNotice />}
     </Page>;
   }
 
-  return <PlanForm key={`${account}/${trip.id}`} trip={trip} circles={circles} circleId={circleId}
+  return <PlanForm key={`${account}/${tripId ?? 'new'}`} trip={trip} circles={circles} circleId={circleId}
     ownerId={data.me.id} showSharing={sharing === 'open'} back={back} />;
 }
 
 function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
-  trip: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
+  trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
 }) {
   const { api, isDemo, refresh } = useSession();
   const action = useAction();
-  const [mode, setMode] = useState<TravelMode>(trip.default_mode ?? 'cab');
+  const [mode, setMode] = useState<TravelMode>(trip?.default_mode ?? 'cab');
   const [plate, setPlate] = useState('');
-  const [selectedCircle, setSelectedCircle] = useState(circleId || trip.default_circle_id || '');
+  const [selectedCircle, setSelectedCircle] = useState(circleId || trip?.default_circle_id || '');
   const [shareRoute, setShareRoute] = useState(false);
-  const [grace, setGrace] = useState(trip.default_grace_minutes ?? 10);
-  const [eta, setEta] = useState(() => Math.ceil((Date.now() + trip.estimated_minutes * 60_000) / 60_000) * 60_000);
+  const [grace, setGrace] = useState(trip?.default_grace_minutes ?? 10);
+  const [eta, setEta] = useState(() => estimateArrival(trip?.estimated_minutes ?? 20));
   const [etaDraft, setEtaDraft] = useState('');
   const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);
   const [from, setFrom] = useState<JourneyStop | null>(null);
-  const [chooseFrom, setChooseFrom] = useState(false);
-  const circle = selectedCircle ? circles.find(item => item.id === selectedCircle) : circles[0];
+  const [to, setTo] = useState<JourneyStop | null>(null);
+  const [picker, setPicker] = useState<'from' | 'to' | null>(null);
+  const circle = journeyCircle(circles, selectedCircle);
   const people = circle?.members.filter(member => member.user_id !== ownerId)
     .map(member => member.name || 'Circle member') ?? [];
   const showPlate = mode === 'transit' || mode === 'cab';
@@ -53,15 +54,15 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   const validPlate = !showPlate || /^[A-Z0-9 -]*$/.test(normalizedPlate);
   const alertAt = eta + grace * 60_000;
   const etaChoice = parseClockTime(etaDraft);
-  const canDemoRoute = isDemo && !trip.origin_current && !trip.origin_place && !trip.destination_place;
-  const canChangeSharing = canDemoRoute || circles.length > 1 || (!circle && circles.length > 0);
-  const ready = !trip.origin_current || Boolean(from);
+  const canDemoRoute = Boolean(isDemo && trip && !trip.origin_current && !trip.origin_place && !trip.destination_place);
+  const canChangeSharing = canDemoRoute || circles.length > 0;
+  const ready = trip ? !trip.origin_current || Boolean(from) : Boolean(from && to);
   const availableGrace = alertOptions.includes(grace) ? alertOptions : [...alertOptions, grace].sort((a, b) => a - b);
   useEffect(() => {
-    if (Platform.OS !== 'android' || !chooseFrom) return;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => { setChooseFrom(false); return true; });
+    if (Platform.OS !== 'android' || !picker) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { setPicker(null); return true; });
     return () => listener.remove();
-  }, [chooseFrom]);
+  }, [picker]);
 
   function toggleEditor(next: Editor) {
     action.clear();
@@ -70,14 +71,17 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   }
 
   function start() {
-    if (!api || !circle || !ready || !validPlate || editor === 'eta') return;
+    if (!api || !circle || !ready || !validPlate || editor === 'eta' || (!trip && !(from && to))) return;
     Keyboard.dismiss();
     void action.run(async () => {
       if (eta <= Date.now()) throw new Error('Set an arrival time in the future.');
       const result = await api.start({
         circle_id: circle.id,
-        saved_trip_id: trip.id,
-        ...(trip.origin_current && from ? { origin_label: from.label } : {}),
+        ...(trip ? { saved_trip_id: trip.id, ...(trip.origin_current && from ? { origin_label: from.label } : {}) }
+          : from && to ? { route: {
+            origin_label: from.label, origin_place: from.place,
+            destination_label: to.label, destination_place: to.place,
+          } } : {}),
         expected_arrival_at: new Date(eta).toISOString(),
         is_checkin: false,
         note: '',
@@ -91,7 +95,10 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
     });
   }
 
-  if (chooseFrom) return <PlacePicker origin onBack={() => setChooseFrom(false)} onChoose={stop => { setFrom(stop); setChooseFrom(false); }} />;
+  if (picker) return <PlacePicker origin={picker === 'from'} onBack={() => setPicker(null)} onChoose={stop => {
+    if (picker === 'from') setFrom(stop); else setTo(stop);
+    setPicker(null);
+  }} />;
 
   return (
     <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock>
@@ -101,11 +108,13 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
     </Dock>}>
       <Title compact>Plan your journey</Title>
       <View style={styles.route}>
-        {trip.origin_current ? <Row title="From" detail={from?.label ?? 'Confirm your starting point'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
-          onPress={() => setChooseFrom(true)} /> : <View style={styles.stop}>
+        {!trip || trip.origin_current ? <Row title="From" detail={from?.label ?? 'Choose a starting point'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
+          onPress={() => setPicker('from')} /> : <View style={styles.stop}>
           <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
         </View>}
-        <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
+        {trip ? <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
+          : <Row title="To" detail={to?.label ?? 'Choose a destination'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
+            onPress={() => setPicker('to')} />}
       </View>
 
       <View style={styles.group}>
@@ -157,7 +166,7 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
       </View>
       {editor === 'sharing' && canChangeSharing ? (
         <View style={styles.editor}>
-          {circles.length > 1 || !circle ? <>
+          {circles.length ? <>
             <Strong>Who gets updates</Strong>
             {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
               onPress={() => { setSelectedCircle(item.id); setShareRoute(false); }} />)}

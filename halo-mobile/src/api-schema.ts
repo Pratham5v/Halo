@@ -276,6 +276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journeys/{journey_id}/save/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["journeys_save_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["journeys_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/": {
         parameters: {
             query?: never;
@@ -549,6 +581,10 @@ export interface components {
             readonly route_labels: components["schemas"]["RouteLabels"] | null;
             readonly uses_real_places: boolean;
         };
+        JourneyHistory: {
+            journeys: components["schemas"]["JourneySummary"][];
+            has_more: boolean;
+        };
         JourneyState: {
             /** Format: uuid */
             readonly id: string;
@@ -595,6 +631,9 @@ export interface components {
             /** Format: uuid */
             circle_id: string;
             circle_name: string;
+            readonly route: components["schemas"]["TripSummary"] | null;
+            /** Format: uuid */
+            readonly saved_trip_id: string | null;
         };
         Me: {
             readonly id: number;
@@ -649,6 +688,12 @@ export interface components {
             latitude: number;
             /** Format: double */
             longitude: number;
+        };
+        PlannedRoute: {
+            origin_label: string;
+            destination_label: string;
+            origin_place?: components["schemas"]["Place"] | null;
+            destination_place?: components["schemas"]["Place"] | null;
         };
         Recipient: {
             id: number;
@@ -747,6 +792,7 @@ export interface components {
             /** Format: uuid */
             saved_trip_id?: string;
             origin_label?: string;
+            route?: components["schemas"]["PlannedRoute"];
             /** @default false */
             is_checkin: boolean;
             /** @default  */
@@ -1158,7 +1204,10 @@ export interface operations {
     };
     journeys_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Omit the sender’s finished journeys. */
+                overview?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1346,6 +1395,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+        };
+    };
+    journeys_save_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                journey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTrip"];
+                };
+            };
+        };
+    };
+    journeys_history_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Fetch the full history. The default returns three recent journeys. */
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyHistory"];
                 };
             };
         };
