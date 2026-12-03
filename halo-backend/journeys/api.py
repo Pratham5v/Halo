@@ -16,6 +16,8 @@ from . import services
 from .models import Journey, JourneyEvent, SavedTrip
 
 ACTION_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
+RECENT_JOURNEY_LIMIT = 3
+FINISHED_STATUSES = (Journey.Status.ARRIVED, Journey.Status.CANCELLED)
 
 
 class TripSummarySerializer(serializers.ModelSerializer):
@@ -109,10 +111,18 @@ class EtaInput(serializers.Serializer):
     expected_arrival_at = serializers.DateTimeField()
 
 
+class PlannedRouteSerializer(serializers.Serializer):
+    origin_label = serializers.CharField(max_length=120)
+    destination_label = serializers.CharField(max_length=120)
+    origin_place = PlaceSerializer(required=False, allow_null=True)
+    destination_place = PlaceSerializer(required=False, allow_null=True)
+
+
 class StartInput(EtaInput):
     circle_id = serializers.UUIDField()
     saved_trip_id = serializers.UUIDField(required=False)
     origin_label = serializers.CharField(max_length=120, required=False)
+    route = PlannedRouteSerializer(required=False)
     is_checkin = serializers.BooleanField(default=False)
     note = serializers.CharField(max_length=200, allow_blank=True, required=False, default="")
     grace_minutes = serializers.IntegerField(min_value=1, max_value=60, default=services.DEFAULT_GRACE_MINUTES)
@@ -121,14 +131,16 @@ class StartInput(EtaInput):
     sharing_mode = serializers.ChoiceField(choices=Journey.SharingMode.choices, default=Journey.SharingMode.UPDATES_ONLY)
 
     def validate(self, attrs):
-        if attrs["is_checkin"] == ("saved_trip_id" in attrs):
-            raise serializers.ValidationError("Choose a saved trip or a quick check-in.")
+        if sum((attrs["is_checkin"], "saved_trip_id" in attrs, "route" in attrs)) != 1:
+            raise serializers.ValidationError("Choose a route, a saved trip, or a quick check-in.")
         if not attrs["is_checkin"] and attrs["note"]:
             raise serializers.ValidationError("Notes are available for quick check-ins.")
         mode = attrs.get("travel_mode")
         if attrs["vehicle_plate"] and mode not in (Journey.TravelMode.TRANSIT, Journey.TravelMode.CAB):
             raise serializers.ValidationError({"vehicle_plate": "A plate can be added for transit or cab."})
-        if attrs["sharing_mode"] == Journey.SharingMode.DEMO_ROUTE and (not settings.DEMO_AUTH or not mode):
+        if attrs["sharing_mode"] == Journey.SharingMode.DEMO_ROUTE and (
+            not settings.DEMO_AUTH or not mode or "route" in attrs
+        ):
             raise serializers.ValidationError({"sharing_mode": "The demo route is available for planned demo journeys."})
         if attrs["is_checkin"] and mode:
             raise serializers.ValidationError({"travel_mode": "Travel mode is available for a saved trip."})
@@ -146,9 +158,22 @@ class JourneySummarySerializer(JourneyStateSerializer):
     sender_name = serializers.CharField(source="sender.first_name")
     circle_id = serializers.UUIDField()
     circle_name = serializers.CharField(source="circle.name")
+    route = serializers.SerializerMethodField()
+    saved_trip_id = serializers.SerializerMethodField()
 
     class Meta(JourneyStateSerializer.Meta):
-        fields = JourneyStateSerializer.Meta.fields + ["sender_id", "sender_name", "circle_id", "circle_name"]
+        fields = JourneyStateSerializer.Meta.fields + ["sender_id", "sender_name", "circle_id", "circle_name", "route", "saved_trip_id"]
+
+    @extend_schema_field(TripSummarySerializer(allow_null=True))
+    def get_route(self, journey):
+        if self.context["request"].user.pk != journey.sender_id:
+            return None
+        route = journey.trip_snapshot or journey.saved_trip
+        return TripSummarySerializer(route).data if route else None
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_saved_trip_id(self, journey):
+        return journey.saved_trip_id if self.context["request"].user.pk == journey.sender_id else None
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -248,7 +273,14 @@ class JourneyListView(generics.ListAPIView):
     serializer_class = JourneySummarySerializer
 
     def get_queryset(self):
-        return services.visible_journeys(self.request.user).select_related("sender", "circle").order_by("-started_at")[:50]
+        journeys = services.visible_journeys(self.request.user)
+        if self.request.query_params.get("overview") == "true":
+            journeys = journeys.exclude(sender=self.request.user, status__in=FINISHED_STATUSES)
+        return journeys.select_related("sender", "circle", "saved_trip").order_by("-started_at")[:50]
+
+    @extend_schema(parameters=[OpenApiParameter("overview", bool, description="Omit the sender’s finished journeys.")])
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     @extend_schema(request=StartInput, responses={201: JourneyStateSerializer}, parameters=[ACTION_KEY])
     @services.idempotent
@@ -260,9 +292,38 @@ class JourneyListView(generics.ListAPIView):
             request.user, circle_id=data["circle_id"], saved_trip_id=data.get("saved_trip_id"), eta=data["expected_arrival_at"],
             is_checkin=data["is_checkin"], note=data["note"], grace_minutes=data["grace_minutes"],
             travel_mode=data.get("travel_mode", ""), vehicle_plate=data["vehicle_plate"], sharing_mode=data["sharing_mode"],
-            origin_label=data.get("origin_label"),
+            origin_label=data.get("origin_label"), route=data.get("route"),
         )
         return Response(JourneyStateSerializer(journey).data, status=201)
+
+
+class SaveRecentJourneyView(APIView):
+    @extend_schema(request=None, responses=SavedTripSerializer)
+    def post(self, request, journey_id):
+        trip = services.save_recent_journey(request.user, journey_id)
+        return Response(SavedTripSerializer(trip).data)
+
+
+class JourneyHistorySerializer(serializers.Serializer):
+    journeys = JourneySummarySerializer(many=True)
+    has_more = serializers.BooleanField()
+
+
+class JourneyHistoryView(APIView):
+    @extend_schema(
+        parameters=[OpenApiParameter("all", bool, description="Fetch the full history. The default returns three recent journeys.")],
+        responses=JourneyHistorySerializer,
+    )
+    def get(self, request):
+        journeys = Journey.objects.filter(sender=request.user, status__in=FINISHED_STATUSES).select_related(
+            "sender", "circle", "saved_trip",
+        ).order_by("-started_at", "-id")
+        has_more = False
+        if request.query_params.get("all") != "true":
+            has_more = journeys[RECENT_JOURNEY_LIMIT:RECENT_JOURNEY_LIMIT + 1].exists()
+            journeys = journeys[:RECENT_JOURNEY_LIMIT]
+        data = JourneyHistorySerializer({"journeys": journeys, "has_more": has_more}, context={"request": request}).data
+        return Response(data)
 
 
 class JourneyDetailView(generics.RetrieveAPIView):

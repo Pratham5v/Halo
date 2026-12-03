@@ -87,7 +87,7 @@ def validate_eta(eta, now):
 def start_journey(
     sender, circle_id, saved_trip_id, eta, is_checkin=False, note="", *,
     grace_minutes=DEFAULT_GRACE_MINUTES, travel_mode="", vehicle_plate="", sharing_mode=Journey.SharingMode.UPDATES_ONLY,
-    origin_label=None,
+    origin_label=None, route=None,
 ):
     now = timezone.now()
     validate_eta(eta, now)
@@ -106,6 +106,8 @@ def start_journey(
             "origin_label": origin_label if trip.origin_current else trip.origin_label,
             "destination_label": trip.destination_label, "estimated_minutes": trip.estimated_minutes,
             "uses_real_places": uses_real_places,
+            "origin_place": trip.origin_place,
+            "destination_place": trip.destination_place,
         }
     if Journey.objects.filter(sender=sender, status__in=OPEN_STATUSES).exists():
         raise Conflict("You already have an open journey.")
@@ -114,15 +116,48 @@ def start_journey(
     )
     if not members:
         raise ValidationError({"circle_id": "Invite someone to this circle before starting a journey."})
-    journey = Journey.objects.create(
+    journey = Journey(
         sender=sender, circle=circle, saved_trip=trip, expected_arrival_at=eta,
         alert_at=eta + timedelta(minutes=grace_minutes), started_at=now, is_checkin=is_checkin, note=note,
         travel_mode=travel_mode, vehicle_plate=vehicle_plate.upper(), sharing_mode=sharing_mode,
         trip_snapshot=trip_snapshot,
     )
+    if route:
+        journey.trip_snapshot = {
+            **route,
+            "id": str(journey.id),
+            "name": f"{route['origin_label']} to {route['destination_label']}"[:80],
+            "estimated_minutes": max(1, min(1440, round((eta - now).total_seconds() / 60))),
+            "uses_real_places": True,
+        }
+    journey.save()
     JourneyRecipient.objects.bulk_create([JourneyRecipient(journey=journey, user_id=user_id) for user_id in members])
     record_event(journey, JourneyEvent.Kind.DEPARTED, sender, {"expected_arrival_at": eta.isoformat()}, audience=members)
     return journey
+
+
+@transaction.atomic
+def save_recent_journey(owner, journey_id):
+    get_user_model().objects.select_for_update().get(pk=owner.pk)
+    journey = get_object_or_404(Journey, id=journey_id, sender=owner)
+    if journey.status not in (Journey.Status.ARRIVED, Journey.Status.CANCELLED) or journey.is_checkin:
+        raise ValidationError("Choose a completed journey with a route to save.")
+    if journey.saved_trip_id:
+        return journey.saved_trip
+    snapshot = journey.trip_snapshot
+    if not snapshot:
+        raise ValidationError("This journey has no route to save.")
+    circle = journey.circle if Membership.objects.filter(circle=journey.circle, user=owner, active=True).exists() else None
+    trip = SavedTrip.objects.create(
+        owner=owner, name=snapshot["name"], origin_label=snapshot["origin_label"],
+        destination_label=snapshot["destination_label"], estimated_minutes=snapshot["estimated_minutes"],
+        origin_place=snapshot.get("origin_place"), destination_place=snapshot.get("destination_place"),
+        default_circle=circle, default_mode=journey.travel_mode or Journey.TravelMode.CAB,
+        default_grace_minutes=round((journey.alert_at - journey.expected_arrival_at).total_seconds() / 60),
+    )
+    journey.saved_trip = trip
+    journey.save(update_fields=["saved_trip"])
+    return trip
 
 
 def update_eta(journey, eta, actor):

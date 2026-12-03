@@ -1,11 +1,15 @@
+from datetime import timedelta
+from uuid import UUID
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from accounts.models import User
 from circles.models import Circle, Membership
-from journeys.models import SavedTrip
+from journeys.models import Journey, SavedTrip
 from sos.models import EmergencyContact
 
 
@@ -34,6 +38,29 @@ class Command(BaseCommand):
             owner=users["Maya"], name="Work to Home",
             defaults={"origin_label": "Work", "destination_label": "Home", "estimated_minutes": 22},
         )
+        if not SavedTrip.objects.filter(owner=users["Maya"], is_pinned=True).exists():
+            trip.is_pinned = True
+            trip.save(update_fields=["is_pinned"])
+        for name, origin, destination, minutes in (
+            ("Gym", "Home", "Gym", 17),
+            ("Mum’s", "Home", "Mum’s", 34),
+        ):
+            SavedTrip.objects.get_or_create(owner=users["Maya"], name=name, defaults={
+                "origin_label": origin, "destination_label": destination,
+                "estimated_minutes": minutes, "default_circle": circle, "default_mode": Journey.TravelMode.DRIVE,
+            })
+        demo_id = UUID("1844fe36-e249-4f5d-9a03-804ee581a836")
+        started = timezone.now() - timedelta(days=1, hours=2)
+        arrived = started + timedelta(minutes=32)
+        Journey.objects.get_or_create(id=demo_id, defaults={
+            "sender": users["Maya"], "circle": circle, "status": Journey.Status.ARRIVED,
+            "started_at": started, "closed_at": arrived, "expected_arrival_at": arrived,
+            "alert_at": arrived + timedelta(minutes=10), "travel_mode": Journey.TravelMode.CAB,
+            "trip_snapshot": {
+                "id": str(demo_id), "name": "Cyber Hub to Home", "origin_label": "Cyber Hub",
+                "destination_label": "Home", "estimated_minutes": 32,
+            },
+        })
         self.stdout.write(f"Circle: {circle.id}\nSaved trip: {trip.id}")
         for name, user in users.items():
             token, _ = Token.objects.get_or_create(user=user)

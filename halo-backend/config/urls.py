@@ -5,7 +5,10 @@ from drf_spectacular.views import SpectacularAPIView
 from accounts.api import DeviceView, MeView
 from circles.api import CircleView, InviteAcceptView, InviteView, MemberRemovalView, MembershipView
 from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
-from journeys.api import CloseJourneyView, EtaView, JourneyDetailView, JourneyListView, SavedTripDetailView, SavedTripView
+from journeys.api import (
+    CloseJourneyView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
+    SavedTripDetailView, SavedTripView, SaveRecentJourneyView,
+)
 from journeys.places import PlaceSearchView
 from journeys.models import Journey
 from notifications.api import InboxView
@@ -32,7 +35,9 @@ api = [
     path("saved-trips/<uuid:pk>/", SavedTripDetailView.as_view()),
     path("places/search/", PlaceSearchView.as_view()),
     path("journeys/", JourneyListView.as_view()),
+    path("journeys/history/", JourneyHistoryView.as_view()),
     path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),
+    path("journeys/<uuid:journey_id>/save/", SaveRecentJourneyView.as_view()),
     path("journeys/<uuid:journey_id>/eta/", EtaView.as_view()),
     path("journeys/<uuid:journey_id>/arrive/", CloseJourneyView.as_view(final_status=Journey.Status.ARRIVED), name="arrive"),
     path("journeys/<uuid:journey_id>/cancel/", CloseJourneyView.as_view(final_status=Journey.Status.CANCELLED), name="cancel"),
