@@ -36,6 +36,7 @@ function JourneyContent({ id }: { id?: string }) {
   const [advanced, setAdvanced] = useState(false);
   const [arrivalDeferred, setArrivalDeferred] = useState(false);
   const sequence = useRef(0);
+  const openSOS = useCallback(() => router.push('/sos'), []);
 
   const load = useCallback(async () => {
     if (!id || !api) return;
@@ -148,7 +149,7 @@ function JourneyContent({ id }: { id?: string }) {
   const syncNotice = failure ? <Notice text={`Couldn’t refresh this journey. ${lastSyncedAt ? `Last synced at ${formatTime(lastSyncedAt)}.` : ''}`} onRetry={() => void load()} /> : null;
   const pageProps = {
     onBack: mode === 'trip' ? leave : () => changeMode('trip'),
-    onSos: owner ? () => router.push('/sos') : undefined,
+    onSos: owner ? openSOS : undefined,
     profile: owner ? undefined : profileName,
   };
 
@@ -237,7 +238,7 @@ function JourneyContent({ id }: { id?: string }) {
   if (owner && active && trip.saved_trip) {
     return (
       <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} progress={progress} clock={clock} simulated={plannedActive}
-        goingHome={goingHome} busy={action.busy} onBack={leave} onSos={() => router.push('/sos')}
+        goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')} onArrive={() => handler(() => api.arrive(trip.id))} onRefresh={() => void load()} error={error}>
         {syncNotice}
         {tripDetails}

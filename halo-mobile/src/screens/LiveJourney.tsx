@@ -4,12 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
 import type { Journey } from '../api';
+import { FloatingSOS } from '../components/FloatingSOS';
 import { JourneyMap } from '../components/RouteArt';
 import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
 import { formatTime } from '../session';
 
 const ink = '#21193D';
 const amber = '#8B4D09';
+const sheetOverlap = 20;
 
 export function LiveJourney({
   trip, names, sharedWith, progress, clock, simulated, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
@@ -18,6 +20,7 @@ export function LiveJourney({
   onBack: () => void; onSos: () => void; onLate: () => void; onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
+  const [holdingSOS, setHoldingSOS] = useState(false);
   const compact = height < 720;
   const mapHeight = Math.min(432, Math.max(225, Math.round(height * (compact ? 0.39 : 0.47))));
   const due = Date.parse(trip.expected_arrival_at);
@@ -30,7 +33,7 @@ export function LiveJourney({
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} scrollEnabled={!holdingSOS}
         refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={color.violet} />}>
         <View>
           <JourneyMap origin={origin} destination={destination} progress={simulated ? progress : 0} height={mapHeight} />
@@ -41,6 +44,7 @@ export function LiveJourney({
           {simulated ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel="Demo battery, 72 percent">
             <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>72%</Strong>
           </View> : null}
+          <FloatingSOS mapHeight={mapHeight} bottomClearance={sheetOverlap + 12} onPress={onSos} onHoldChange={setHoldingSOS} />
         </View>
 
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
@@ -75,13 +79,7 @@ export function LiveJourney({
       </ScrollView>
       <Dock>
         {error}
-        <View style={styles.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="SOS" onPress={onSos}
-            style={({ pressed }) => [styles.sos, pressed && styles.pressed]}>
-            <Icon name="warning-outline" size={19} tint={color.red} /><Strong style={styles.sosText}>SOS</Strong>
-          </Pressable>
-          <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={onArrive} style={styles.arrive} />
-        </View>
+        <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={onArrive} style={styles.arrive} />
       </Dock>
     </SafeAreaView>
   );
@@ -128,7 +126,7 @@ const styles = StyleSheet.create({
   battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 10, borderRadius: 18, backgroundColor: color.white },
   batteryCompact: { top: 9, minHeight: 28 },
   batteryText: { color: ink, fontSize: 12 },
-  sheet: { flexGrow: 1, marginTop: -20, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 17, paddingBottom: 16, gap: 13 },
+  sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 17, paddingBottom: 16, gap: 13 },
   sheetCompact: { paddingHorizontal: 18, paddingTop: 11, paddingBottom: 9, gap: 9 },
   badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   status: { minHeight: 32, paddingHorizontal: 11, borderRadius: 20, backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -156,8 +154,5 @@ const styles = StyleSheet.create({
   sharingTitle: { color: ink, fontSize: 14 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   privacyText: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
-  actions: { flexDirection: 'row', gap: 10 },
-  sos: { width: 66, minHeight: 54, borderWidth: 1, borderColor: '#B7373F', borderRadius: 15, backgroundColor: '#FCEDEA', alignItems: 'center', justifyContent: 'center', gap: 1 },
-  sosText: { color: color.red, fontSize: 11, lineHeight: 16 },
-  arrive: { flex: 1, minHeight: 54, borderRadius: 15 },
+  arrive: { minHeight: 54, borderRadius: 15 },
 });
