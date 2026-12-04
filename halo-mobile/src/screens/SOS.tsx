@@ -249,12 +249,11 @@ export default function SOS() {
         </Pressable>
       </View>
     </View>)}
-    <View accessible accessibilityRole="button" accessibilityLabel="Push to talk, coming soon" aria-disabled
+    <View accessible accessibilityRole="button" accessibilityLabel="Push to talk" aria-disabled
       accessibilityState={{ disabled: true }}
       style={styles.walkie}>
       <Icon name="microphone-outline" size={20} tint={color.muted} />
       <Strong style={styles.walkieLabel}>Push to talk</Strong>
-      <Quiet style={styles.small}>Coming soon</Quiet>
     </View>
   </SOSPage>;
 

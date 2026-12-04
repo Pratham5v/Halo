@@ -161,9 +161,9 @@ export function Page({
           <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
         </View>
         {onSos ? (
-          <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS" style={styleSheet.sos}>
-            <Icon name="warning-outline" tint={color.red} size={16} />
-            <Strong style={{ color: color.red, fontSize: 14 }}>SOS</Strong>
+          <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS"
+            style={({ pressed }) => [styleSheet.sos, pressed && styleSheet.sosPressed]}>
+            <Strong style={styleSheet.sosLabel}>SOS</Strong>
           </Pressable>
         ) : profile ? <View style={styleSheet.profile}><Avatar name={profile} size={35} /><Strong>{profile}</Strong></View> : null}
       </View>
@@ -282,7 +282,11 @@ const styleSheet = StyleSheet.create({
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
   back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-  sos: { minWidth: 76, minHeight: 44, paddingHorizontal: 11, borderColor: '#D3505E', borderWidth: 1, borderRadius: 23, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
+  sos: { minWidth: 84, minHeight: 44, paddingHorizontal: 18, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#B52E1C', boxShadow: '0 8px 17px rgba(181, 46, 28, 0.28)' },
+  sosPressed: { backgroundColor: '#972717' },
+  sosLabel: { color: color.white, fontSize: 17, lineHeight: 22, letterSpacing: 1.6 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, paddingLeft: 12 },
   scroll: { flex: 1, minHeight: 0 },
   body: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 28, gap: 16 },
