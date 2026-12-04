@@ -56,7 +56,7 @@ After applying the backend migrations, run `python manage.py seed_demo` to give 
 
 **Edit** on the ready screen manages contacts and the device PIN. Halo takes one foreground location reading during SOS when location permission is already granted. The alert is submitted independently of the reading. A recipient can open the incident from an SOS push or from Inbox, see **Last known location** when available, and see changes while the screen is open. Running the backend worker with push enabled is required for Android SOS notifications.
 
-**Call 112** opens the phone dialer, and **Alert now** lets you open your messaging app for a saved contact. **Fake call** plays through an in-app simulation. A fresh Android build enables vibration on the standard hold action.
+**Call 112** opens the phone dialer. **Alert my contacts** lets the sender open the dialer or messaging app for a saved contact. A receiver can call the sender if the sender shared their number through a Circle or the receiver already saved a number under a contact linked to that sender. **Fake call** plays through an in-app simulation. A fresh Android build enables vibration on the standard hold action.
 
 ## API types
 

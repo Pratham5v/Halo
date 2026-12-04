@@ -14,6 +14,7 @@ import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, 
 import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readSOSPin } from '../sos-pin';
+import { NearbyHelp } from './NearbyHelp';
 import { SOSContacts } from './SOSContacts';
 
 const INK = '#1A1736';
@@ -29,7 +30,7 @@ export default function SOS() {
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
-  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'text' | 'safe' | null>(null);
+  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | null>(null);
   const [pin, setPin] = useState<string | null>(null);
   const [digits, setDigits] = useState('');
   const [pinError, setPinError] = useState('');
@@ -195,10 +196,13 @@ export default function SOS() {
   }
 
   function openPhone(url: string) {
+    setNotice('');
     void Linking.openURL(url).catch(error => setNotice(Platform.OS === 'web'
       ? 'Open the dialer or messaging app on your phone.'
       : errorMessage(error)));
   }
+
+  if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
 
   if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
     onPin={setPin} onChange={setContacts} onBack={() => setPanel(null)} />;
@@ -214,16 +218,44 @@ export default function SOS() {
     </View>
   </SOSPage>;
 
-  if (panel === 'text') return <SOSPage>
-    <Close onPress={() => setPanel(null)} />
-    <Title compact>Text a contact</Title>
-    <Copy>Choose someone to open your messaging app.</Copy>
+  if (panel === 'reach-contacts') return <SOSPage compact>
+    <View style={styles.activeHeader}>
+      <Close onPress={() => { setPanel(null); setNotice(''); }} />
+      <Strong style={styles.badge}>●  SOS ACTIVE</Strong>
+    </View>
+    <View style={styles.intro}>
+      <Title compact>Reach your contacts</Title>
+      <Copy>Call or text an emergency contact directly.</Copy>
+    </View>
     <Notice text={notice} />
-    {contacts.map(contact => <Pressable key={contact.id} accessibilityRole="button" style={styles.contactRow}
-      onPress={() => openPhone(`sms:${contact.phone_number}`)}>
-      <Avatar name={contact.name} size={34} /><Strong style={styles.fill}>{contact.name}</Strong>
-      <Icon name="message-outline" tint={BRICK} />
-    </Pressable>)}
+    {contacts.map(contact => <View key={contact.id} style={[styles.card, styles.reachCard]}>
+      <View style={styles.contactIdentity}>
+        <Avatar name={contact.name} size={42} />
+        <View style={styles.fill}>
+          <Strong>{contact.name}</Strong>
+          {contact.relationship ? <Quiet style={styles.small}>{contact.relationship}</Quiet> : null}
+        </View>
+      </View>
+      <View style={styles.contactActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contact.name}`}
+          onPress={() => openPhone(`tel:${contact.phone_number}`)}
+          style={({ pressed }) => [styles.reachAction, styles.reachCall, pressed && styles.dim]}>
+          <Icon name="call-outline" size={18} tint={BRICK} /><Strong style={styles.reachCallText}>Call</Strong>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Text ${contact.name}`}
+          onPress={() => openPhone(`sms:${contact.phone_number}`)}
+          style={({ pressed }) => [styles.reachAction, pressed && styles.dim]}>
+          <Icon name="message-outline" size={18} tint={color.lilacText} /><Strong>Text</Strong>
+        </Pressable>
+      </View>
+    </View>)}
+    <View accessible accessibilityRole="button" accessibilityLabel="Push to talk, coming soon" aria-disabled
+      accessibilityState={{ disabled: true }}
+      style={styles.walkie}>
+      <Icon name="microphone-outline" size={20} tint={color.muted} />
+      <Strong style={styles.walkieLabel}>Push to talk</Strong>
+      <Quiet style={styles.small}>Coming soon</Quiet>
+    </View>
   </SOSPage>;
 
   if (mode === 'sending' || panel === 'safe') {
@@ -277,10 +309,9 @@ export default function SOS() {
         </View>) : <Quiet>No contacts saved.</Quiet>}
         {contacts.length > 2 ? <Quiet style={styles.small}>+{contacts.length - 2} more</Quiet> : null}
       </View>
-      {contacts.length ? <View style={styles.followUp}>
-        <View style={styles.fill}><Strong style={styles.followTitle}>Reach someone directly?</Strong><Quiet style={styles.small}>Open your messaging app.</Quiet></View>
-        <Button label="Alert now" variant="link" onPress={() => { setPanel('text'); setNotice(''); }} />
-      </View> : null}
+      {contacts.length ? <Button label="Alert my contacts" variant="secondary" icon="people-outline"
+        onPress={() => { setPanel('reach-contacts'); setNotice(''); }} /> : null}
+      <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
       <Notice text={notice} />
       <View style={styles.actions}>
         <Button label="Call 112" icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone('tel:112')} />
@@ -334,14 +365,16 @@ export default function SOS() {
           <Tool label="Silent alert" icon="warning-outline" onPress={() => start(true)} disabled={!api} />
           <Tool label="Fake call" icon="call-outline" onPress={() => setPanel('fake')} />
         </View>
-        <Quiet style={styles.emergencyHint}>To reach emergency services, use Call 112.</Quiet>
+        <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
         <Notice text={notice} />
       </View>
     </View>
   </SOSPage>;
 }
 
-function SOSPage({ dark = false, ready = false, children }: { dark?: boolean; ready?: boolean; children: ReactNode }) {
+function SOSPage({ dark = false, ready = false, compact = false, children }: {
+  dark?: boolean; ready?: boolean; compact?: boolean; children: ReactNode;
+}) {
   const { top, bottom } = useSafeAreaInsets();
   return <SafeAreaView style={[styles.page, dark && styles.dark]} edges={['top', 'bottom']}>
     <StatusBar style={dark ? 'light' : 'dark'} />
@@ -353,7 +386,7 @@ function SOSPage({ dark = false, ready = false, children }: { dark?: boolean; re
       </LinearGradient></Defs>
       <Rect width="100%" height="100%" fill="url(#sosReadyGlow)" />
     </Svg>}
-    <ScrollView contentContainerStyle={[styles.content, ready && {
+    <ScrollView contentContainerStyle={[styles.content, compact && styles.compactContent, ready && {
       justifyContent: 'flex-start', paddingTop: 16 + Math.max(0, bottom - top), paddingBottom: 16 + Math.max(0, top - bottom),
     }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {children}
@@ -424,6 +457,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: PAPER },
   dark: { backgroundColor: INK },
   content: { flexGrow: 1, justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16 },
+  compactContent: { justifyContent: 'flex-start', gap: 12 },
   readyBand: { flexGrow: 1, flexBasis: 0 },
   readyIntro: { marginTop: 8 },
   readyBottom: { justifyContent: 'flex-end' },
@@ -450,7 +484,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   cardHeading: { fontSize: 14, lineHeight: 19 },
   small: { fontSize: 12, lineHeight: 16 },
-  emergencyHint: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
   tools: { flexDirection: 'row', gap: 6 },
   tool: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, gap: 4, backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: color.line, borderRadius: 12 },
   toolText: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
@@ -476,8 +509,14 @@ const styles = StyleSheet.create({
   mapPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, backgroundColor: '#FFFEFE' },
   contactRow: { flexDirection: 'row', minHeight: 48, alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   contactBadge: { color: '#5A336C', fontSize: 11, lineHeight: 16, backgroundColor: '#F0E7F6', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden' },
-  followUp: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 11, paddingRight: 7, paddingVertical: 4, backgroundColor: '#FFF4E6', borderColor: '#CC8D43', borderWidth: 1, borderStyle: 'dashed', borderRadius: 14 },
-  followTitle: { fontSize: 13, lineHeight: 18, color: '#774007' },
+  reachCard: { gap: 11 },
+  contactIdentity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  contactActions: { flexDirection: 'row', gap: 8 },
+  reachAction: { flex: 1, minHeight: 46, borderWidth: 1, borderColor: color.line, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  reachCall: { borderColor: '#EBC8C0', backgroundColor: '#FCEEE9' },
+  reachCallText: { color: BRICK },
+  walkie: { minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 13, backgroundColor: '#F2EAF2', paddingHorizontal: 12 },
+  walkieLabel: { flex: 1, color: color.muted, fontSize: 14 },
   safeButton: { borderRadius: 14, minHeight: 50, borderColor: '#0B6858', borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
   safeText: { color: '#075C4E', textAlign: 'center', fontSize: 15 },
   fake: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 25, minHeight: 375 },

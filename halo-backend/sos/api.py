@@ -109,15 +109,18 @@ class SOSIncidentSerializer(serializers.ModelSerializer):
         if incident.status != SOSIncident.Status.ACTIVE or recipient.pk == incident.sender_id:
             return None
         number = incident.sender.phone_number
-        if not number:
-            return None
-        permission = Membership.objects.filter(
-            user_id=incident.sender_id, active=True, share_phone=True,
-            circle__memberships__user=recipient, circle__memberships__active=True,
-        )
-        if incident.circle_id:
-            permission = permission.filter(circle_id=incident.circle_id)
-        return number if permission.exists() else None
+        if number:
+            permission = Membership.objects.filter(
+                user_id=incident.sender_id, active=True, share_phone=True,
+                circle__memberships__user=recipient, circle__memberships__active=True,
+            )
+            if incident.circle_id:
+                permission = permission.filter(circle_id=incident.circle_id)
+            if permission.exists():
+                return number
+        return EmergencyContact.objects.filter(owner=recipient, halo_user_id=incident.sender_id).values_list(
+            "phone_number", flat=True,
+        ).first()
 
     def get_recipient_count(self, incident) -> int | None:
         if incident.sender_id == self.context["request"].user.pk:
