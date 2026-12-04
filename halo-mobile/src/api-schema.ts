@@ -477,6 +477,8 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             push_token: string;
+            /** @default 0 */
+            notification_sound_version: number;
         };
         EmergencyContact: {
             /** Format: uuid */

@@ -16,6 +16,7 @@ class DeviceInstallation(models.Model):
     id = models.UUIDField(primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="devices")
     push_token = models.CharField(max_length=255, blank=True)
+    notification_sound_version = models.PositiveSmallIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

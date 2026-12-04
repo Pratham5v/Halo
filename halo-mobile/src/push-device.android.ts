@@ -1,3 +1,4 @@
+import { nativeApplicationVersion } from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
@@ -5,7 +6,23 @@ import * as SecureStore from 'expo-secure-store';
 
 import { demoAccounts, type createApi } from './api';
 
-const channelId = 'journey-updates';
+const legacyJourneyChannelId = 'journey-updates';
+const legacySOSChannelId = 'sos-alerts';
+const soundChannels = {
+  'halo-journey-v1': {
+    name: 'Journey updates', sound: 'halo_journey.wav', importance: Notifications.AndroidImportance.DEFAULT,
+  },
+  'halo-safe-v1': {
+    name: 'Safe confirmations', sound: 'halo_safe.wav', importance: Notifications.AndroidImportance.DEFAULT,
+  },
+  'halo-check-in-v1': {
+    name: 'Check-in needed', sound: 'halo_check_in.wav', importance: Notifications.AndroidImportance.HIGH,
+  },
+  'halo-sos-v1': {
+    name: 'SOS alerts', sound: 'halo_sos.wav', importance: Notifications.AndroidImportance.HIGH,
+    enableVibrate: true, vibrationPattern: [0, 180, 110, 180, 110, 320],
+  },
+} satisfies Record<string, Notifications.NotificationChannelInput>;
 const storageKey = 'halo.android.push-account';
 type DeviceState = { name: string; installationId?: string };
 type Api = ReturnType<typeof createApi>;
@@ -24,6 +41,20 @@ function serialize<T>(operation: () => Promise<T>) {
 async function readDevice(): Promise<DeviceState | null> {
   const value = await SecureStore.getItemAsync(storageKey);
   return value ? JSON.parse(value) : null;
+}
+
+async function registerSoundChannels() {
+  // The native version is independent of the JavaScript bundle loaded by Metro.
+  const [major, minor] = (nativeApplicationVersion ?? '').split('.').map(Number);
+  if (!(major > 1 || (major === 1 && minor >= 1))) return 0;
+
+  const channels = await Promise.all(Object.entries(soundChannels).map(([id, settings]) =>
+    Notifications.setNotificationChannelAsync(id, {
+      ...settings,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    }),
+  ));
+  return channels.every(Boolean) ? 1 : 0;
 }
 
 export async function restorePushAccount() {
@@ -50,11 +81,11 @@ export function syncPushDevice(name: string, api: Api, nativeToken?: Notificatio
     const device = await readDevice();
     if ((device?.name ?? demoAccounts[0]?.name) !== name) return;
 
-    await Notifications.setNotificationChannelAsync(channelId, {
+    await Notifications.setNotificationChannelAsync(legacyJourneyChannelId, {
       name: 'Journey updates',
       importance: Notifications.AndroidImportance.HIGH,
     });
-    await Notifications.setNotificationChannelAsync('sos-alerts', {
+    await Notifications.setNotificationChannelAsync(legacySOSChannelId, {
       name: 'SOS alerts',
       importance: Notifications.AndroidImportance.HIGH,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
@@ -72,6 +103,7 @@ export function syncPushDevice(name: string, api: Api, nativeToken?: Notificatio
       return;
     }
 
+    const soundVersion = await registerSoundChannels().catch(() => 0);
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) throw new Error('Halo is missing its EAS project ID.');
     const { data: pushToken } = await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken: nativeToken });
@@ -80,6 +112,6 @@ export function syncPushDevice(name: string, api: Api, nativeToken?: Notificatio
       // Remember the ID before the request in case the server commits before the app receives a reply.
       await SecureStore.setItemAsync(storageKey, JSON.stringify({ name, installationId }));
     }
-    await api.registerDevice(installationId, pushToken);
+    await api.registerDevice(installationId, pushToken, soundVersion);
   });
 }

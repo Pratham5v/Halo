@@ -3,7 +3,7 @@ const allowLocalHttp = process.env.HALO_LOCAL_HTTP === "1" || Boolean(process.en
 module.exports = {
   name: "Halo",
   slug: "halo-daybook",
-  version: "1.0.0",
+  version: "1.1.0",
   scheme: "halo",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -33,7 +33,15 @@ module.exports = {
       isAndroidBackgroundLocationEnabled: false,
       isAndroidForegroundServiceEnabled: false,
     }],
-    ["expo-notifications", { defaultChannel: "journey-updates" }],
+    ["expo-notifications", {
+      defaultChannel: "journey-updates",
+      sounds: [
+        "./assets/notifications/halo_journey.wav",
+        "./assets/notifications/halo_safe.wav",
+        "./assets/notifications/halo_check_in.wav",
+        "./assets/notifications/halo_sos.wav",
+      ],
+    }],
     "expo-secure-store",
     ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
   ],

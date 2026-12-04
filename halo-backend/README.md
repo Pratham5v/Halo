@@ -27,6 +27,8 @@ python manage.py run_worker --no-push
 
 The worker checks for overdue journeys and writes events and inbox entries in `--no-push` mode. Run it without that option to also send queued pushes once real Expo devices are registered. The API schema is at [localhost:8000/api/v1/schema/](http://localhost:8000/api/v1/schema/).
 
+Apply migrations before starting the updated API and push worker. Android registers its notification sound version per installation after creating the custom channels. Older installations keep their existing channels, including when they register again without a sound version.
+
 ## Use another PostgreSQL installation
 
 Create a dedicated database and a login role that owns it in your existing PostgreSQL instance. Copy `.env.example` to `.env` and set its connection values. For a fresh Python environment, use an installed Python 3.10 or newer:

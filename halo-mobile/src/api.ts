@@ -88,8 +88,10 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
   return {
     me: () => request<Me>('/me/'),
     updateMe: (body: Schema['PatchedMe']) => request<Me>('/me/', 'PATCH', body),
-    registerDevice: (id: string, pushToken: string) =>
-      request<Schema['Device']>(`/devices/${id}/`, 'PUT', { push_token: pushToken }),
+    registerDevice: (id: string, pushToken: string, notificationSoundVersion: number) =>
+      request<Schema['Device']>(`/devices/${id}/`, 'PUT', {
+        push_token: pushToken, notification_sound_version: notificationSoundVersion,
+      }),
     unregisterDevice: (id: string) => request<void>(`/devices/${id}/`, 'DELETE'),
     circles: () => request<Circle[]>('/circles/'),
     createCircle: (name: string) => request<Circle>('/circles/', 'POST', { name }),

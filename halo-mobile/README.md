@@ -44,6 +44,10 @@ The local demo journey uses a simulated route, battery reading, and destination 
 
 The Android installation belongs to the selected demo account. Switching profiles removes its previous registration. Use a second device or the web app to act as the sender while the receiving account stays selected on Android.
 
+Halo 1.1 bundles four Android sounds for journey updates, safe confirmations, check-ins that need attention, and SOS. Install a fresh Android build and open it once with notifications enabled so it can register the new channels. A Metro refresh alone cannot install the sound files. Android controls per-channel sound, vibration, and interruption settings.
+
+With Maya on web and Riya receiving on Android, try a departure, a safe arrival, an overdue journey, an SOS, and an SOS resolution. Check the sounds while Halo is open, in the background, and on the lock screen. For every event, tap the notification and confirm it opens the right journey or incident.
+
 ## Saved journeys
 
 Daybook shows saved journeys as chips. **Start journey** starts the selected trip if its starting point and Circle are ready. **Edit** opens sharing in the planner. Use **+** or **All journeys → New journey** to plan a one-off trip. In **All journeys**, tap **Save** on a finished trip with a route to reuse it, or tap **Edit** on a saved journey to change its defaults. **Pin to Daybook** makes it the first trip offered. A saved **Current location** starting point is confirmed each time you plan it.

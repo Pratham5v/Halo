@@ -33,6 +33,15 @@ SOS_NOTIFICATION_TEXT = {
     SOSAlert.Kind.RAISED: ("SOS alert", "An emergency contact sent an SOS. Open Halo for details."),
     SOSAlert.Kind.RESOLVED: ("SOS resolved", "An emergency contact marked themselves safe."),
 }
+JOURNEY_SOUND_CHANNELS = {
+    JourneyEvent.Kind.ARRIVED: "halo-safe-v1",
+    JourneyEvent.Kind.OVERDUE: "halo-check-in-v1",
+    JourneyEvent.Kind.FOLLOW_UP_REQUESTED: "halo-check-in-v1",
+}
+SOS_SOUND_CHANNELS = {
+    SOSAlert.Kind.RAISED: "halo-sos-v1",
+    SOSAlert.Kind.RESOLVED: "halo-safe-v1",
+}
 
 
 def expo_request(path, data):
@@ -85,6 +94,7 @@ def apply_provider_error(job, result, token):
 def push_payload(job, device):
     if not device.push_token or not device.user.is_active:
         return None
+    has_halo_sounds = device.notification_sound_version == 1
     if job.sos_alert_id:
         alert = job.sos_alert
         if alert.recipient_id != device.user_id or not visible_alerts(device.user).filter(pk=alert.pk).exists():
@@ -94,7 +104,8 @@ def push_payload(job, device):
             return None
         title, body = SOS_NOTIFICATION_TEXT[alert.kind]
         return {
-            "title": title, "body": body, "channelId": "sos-alerts",
+            "title": title, "body": body,
+            "channelId": SOS_SOUND_CHANNELS[alert.kind] if has_halo_sounds else "sos-alerts",
             "priority": "high" if raised else "default",
             "ttl": 300,
             "data": {"incident_id": str(alert.incident_id), "kind": alert.kind, "sos_alert_id": alert.id},
@@ -110,7 +121,8 @@ def push_payload(job, device):
         return None
     title, body = NOTIFICATION_TEXT.get(event.kind, ("Halo update", "Open Halo to see an update."))
     return {
-        "title": title, "body": body, "channelId": "journey-updates",
+        "title": title, "body": body,
+        "channelId": JOURNEY_SOUND_CHANNELS.get(event.kind, "halo-journey-v1") if has_halo_sounds else "journey-updates",
         "data": {"journey_id": str(journey.id), "event_id": event.id},
     }
 

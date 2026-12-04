@@ -27,10 +27,11 @@ class MeView(generics.RetrieveUpdateAPIView):
 
 class DeviceSerializer(serializers.ModelSerializer):
     push_token = serializers.RegexField(r"^(ExpoPushToken|ExponentPushToken)\[[A-Za-z0-9_-]+\]$", max_length=255)
+    notification_sound_version = serializers.IntegerField(min_value=0, max_value=1, default=0)
 
     class Meta:
         model = DeviceInstallation
-        fields = ["id", "push_token"]
+        fields = ["id", "push_token", "notification_sound_version"]
         read_only_fields = ["id"]
 
 
@@ -39,11 +40,10 @@ class DeviceView(APIView):
     def put(self, request, installation_id):
         data = DeviceSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        push_token = data.validated_data["push_token"]
         try:
             with transaction.atomic():
                 device, _ = DeviceInstallation.objects.update_or_create(
-                    id=installation_id, user=request.user, defaults={"push_token": push_token}
+                    id=installation_id, user=request.user, defaults=data.validated_data
                 )
         except IntegrityError as error:
             raise ValidationError("This installation or push token is already registered.") from error
