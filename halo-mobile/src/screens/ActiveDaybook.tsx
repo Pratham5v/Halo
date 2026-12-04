@@ -1,0 +1,149 @@
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+
+import type { JourneySummary } from '../api';
+import { RouteArt } from '../components/RouteArt';
+import { SessionNotice } from '../components/SessionNotice';
+import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
+import { formatTime } from '../session';
+
+const tones = {
+  normal: { surface: '#EEE6FA', ink: '#532C73' },
+  grace: { surface: '#FFF0DA', ink: '#8B4D09' },
+  overdue: { surface: '#FAE9E5', ink: '#972B33' },
+};
+
+export function ActiveDaybook({ journey, now, viewportHeight, variant, onEditSharing, children }: {
+  journey: JourneySummary; now: number; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
+}) {
+  const [detailsHeight, setDetailsHeight] = useState(0);
+  const quick = Boolean(journey.is_checkin);
+  const overdue = journey.status === 'overdue';
+  const due = now >= Date.parse(journey.alert_at);
+  const grace = now >= Date.parse(journey.expected_arrival_at);
+  const tone = overdue ? tones.overdue : grace ? tones.grace : tones.normal;
+  const route = quick ? null : journey.route;
+  const headingHome = route?.destination_label.toLowerCase() === 'home';
+  const expected = formatTime(journey.expected_arrival_at);
+  const deadline = formatTime(journey.alert_at);
+  const badge = overdue ? 'Overdue' : due ? 'Check-in due' : grace ? 'Grace period' : quick ? 'Quick check-in active' : 'On time';
+  const heading = overdue ? 'Check-in overdue.' : quick ? 'Check in by ' : headingHome ? 'On your way home.'
+    : route ? `On your way to ${route.destination_label}.` : 'On your way.';
+  const summary = overdue ? `Check-in deadline was ${deadline}` : due ? 'Open your journey to check in.' :
+    grace ? `Check in by ${deadline}` : quick ? null : `Expected by ${expected}`;
+  const sharing = journey.sharing_mode === 'demo_route' ? 'Demo route shared' :
+    journey.sharing_mode === 'updates_only' ? 'Updates only · Location private' : null;
+  const heroLimit = viewportHeight && detailsHeight ? viewportHeight - detailsHeight - 16 : undefined;
+  const intro = <>
+    <View style={[styles.status, { backgroundColor: tone.surface }]}>
+      {overdue ? <Icon name="warning-outline" size={14} tint={tone.ink} /> :
+        <View style={[styles.statusDot, { backgroundColor: tone.ink }]} />}
+      <Strong style={{ color: tone.ink, fontSize: 12 }}>{badge}</Strong>
+    </View>
+    <Title compact time={quick && !overdue ? (grace ? deadline : expected) : undefined}>{heading}</Title>
+    {summary && (!quick || overdue || due) ? <Copy style={styles.summary}>{summary}</Copy> : null}
+  </>;
+
+  return <View style={styles.content}>
+    {route ? <RouteArt origin={route.origin_label} destination={route.destination_label}
+      variant={variant}
+      heightLimit={heroLimit}
+      controls={<View style={styles.routeLabel}>
+        <Icon name="route-outline" size={16} tint={color.violet} />
+        <Strong style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
+      </View>}>
+      {intro}
+    </RouteArt> : <View style={[styles.timerHero, { minHeight: Math.max(235, Math.min(390, (heroLimit ?? 320) - 4)) },
+      overdue && styles.overdueHero]}>
+      <View style={styles.timerIntro}>{intro}</View>
+      <CheckInTimer start={Date.parse(grace ? journey.expected_arrival_at : journey.started_at)}
+        end={Date.parse(grace ? journey.alert_at : journey.expected_arrival_at)} now={now}
+        tone={tone} showRemaining={quick && !overdue && !due} overdue={overdue} />
+    </View>}
+    <View style={styles.details} onLayout={event => setDetailsHeight(event.nativeEvent.layout.height)}>
+      <View style={styles.panel}>
+        <View style={styles.timing}>
+          <Timing label={quick ? 'Started' : 'Left at'} value={formatTime(journey.started_at)} />
+          <Timing label={quick ? 'Check-in time' : 'Expected'} value={expected} divider />
+          {grace || overdue ? <Timing label="Deadline" value={deadline} divider urgent={overdue} /> : null}
+        </View>
+        <View style={styles.sharing}>
+          <View style={styles.circleIcon}><Icon name="people-outline" size={19} tint={color.violet} /></View>
+          <View style={styles.circleText}>
+            <Strong>{journey.circle_name}</Strong>
+            {sharing ? <Quiet style={styles.small}>{sharing}</Quiet> : null}
+            {overdue && journey.circle_update_posted != null ? <Quiet style={styles.urgentUpdate}>
+              {journey.circle_update_posted ? 'Overdue update posted' : 'No Circle alert was posted'}
+            </Quiet> : null}
+          </View>
+          <Button label="Edit" variant="link" style={styles.edit} onPress={onEditSharing} />
+        </View>
+      </View>
+      {children}
+      <SessionNotice />
+    </View>
+  </View>;
+}
+
+function CheckInTimer({ start, end, now, tone, showRemaining, overdue }: {
+  start: number; end: number; now: number; tone: typeof tones.normal; showRemaining: boolean; overdue: boolean;
+}) {
+  const radius = 63;
+  const circumference = 2 * Math.PI * radius;
+  const remaining = Math.max(0, Math.ceil((end - now) / 60_000));
+  const elapsed = Math.min(1, Math.max(0, (now - start) / Math.max(1, end - start)));
+  return <View style={styles.timerArt}>
+    <View style={styles.timerRing}>
+      <Svg width="132" height="132" viewBox="0 0 132 132" style={StyleSheet.absoluteFill} aria-hidden>
+        <Circle cx={66} cy={66} r={radius} stroke={tone.surface} strokeWidth={3} fill="none" />
+        {showRemaining ? <Circle cx={66} cy={66} r={radius} stroke={tone.ink} strokeWidth={3} fill="none"
+          strokeDasharray={circumference} strokeDashoffset={circumference * (1 - elapsed)}
+          transform="rotate(-90 66 66)" strokeLinecap="round" /> : null}
+      </Svg>
+      <View style={[styles.timerFace, { backgroundColor: tone.surface }]}>
+        {showRemaining ? <>
+          <Strong style={{ ...styles.timerValue, color: tone.ink }}>{remaining}</Strong>
+          <Quiet style={{ ...styles.small, color: tone.ink }}>min left</Quiet>
+        </> : <Icon name={overdue ? 'warning-outline' : 'time-outline'} size={42} tint={tone.ink} />}
+      </View>
+    </View>
+  </View>;
+}
+
+function Timing({ label, value, divider, urgent }: { label: string; value: string; divider?: boolean; urgent?: boolean }) {
+  return <View style={[styles.time, divider && styles.timeDivider]}>
+    <Quiet style={styles.small}>{label}</Quiet>
+    <Strong style={urgent ? styles.urgentTime : styles.timeValue}>{value}</Strong>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 8 },
+  status: { alignSelf: 'flex-start', minHeight: 25, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 18, paddingHorizontal: 9, marginBottom: 2 },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  summary: { fontSize: 15, lineHeight: 21, color: color.muted },
+  routeLabel: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFF9F7', paddingHorizontal: 9, paddingVertical: 4 },
+  routeText: { flexShrink: 1, fontSize: 12, lineHeight: 17 },
+  details: { gap: 8 },
+  panel: { borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  timing: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 5 },
+  time: { flex: 1, minWidth: 0, paddingHorizontal: 8, gap: 2 },
+  timeDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  timeValue: { fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  urgentTime: { color: color.red, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  small: { fontSize: 11, lineHeight: 15 },
+  sharing: { flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingHorizontal: 9, paddingVertical: 7 },
+  circleIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
+  circleText: { flex: 1, minWidth: 0 },
+  edit: { minWidth: 44, paddingHorizontal: 3 },
+  urgentUpdate: { fontSize: 11, lineHeight: 15, color: color.red },
+  timerHero: { marginTop: 4, borderRadius: 22, borderWidth: 1, borderColor: '#E9DCF2', backgroundColor: '#F5EDF8', paddingHorizontal: 15, paddingTop: 13, paddingBottom: 20, gap: 16 },
+  overdueHero: { borderColor: '#ECD1CA', backgroundColor: '#FFF1EB' },
+  timerIntro: { gap: 5 },
+  timerArt: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  timerRing: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
+  timerFace: { width: 106, height: 106, borderRadius: 53, alignItems: 'center', justifyContent: 'center' },
+  timerValue: { fontSize: 37, lineHeight: 43, fontVariant: ['tabular-nums'] },
+});

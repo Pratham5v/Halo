@@ -634,6 +634,8 @@ export interface components {
             readonly route: components["schemas"]["TripSummary"] | null;
             /** Format: uuid */
             readonly saved_trip_id: string | null;
+            readonly sharing_mode: (components["schemas"]["SharingModeEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly circle_update_posted: boolean | null;
         };
         Me: {
             readonly id: number;
@@ -647,6 +649,8 @@ export interface components {
             readonly name: string;
             share_phone?: boolean;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         PatchedEmergencyContact: {
             /** Format: uuid */
             readonly id?: string;

@@ -6,12 +6,39 @@ import { AvatarStack, Button, color, Copy, Dock, Icon, Page, Quiet, Strong, Titl
 import { useSession } from '../session';
 
 export default function TripSharing() {
-  const { circleId } = useLocalSearchParams<{ circleId: string }>();
+  const { circleId, journeyId } = useLocalSearchParams<{ circleId: string; journeyId?: string }>();
   const { data } = useSession();
-  const circle = data?.circles.find(item => item.id === circleId);
+  const journey = data?.journeys.find(item => item.id === journeyId && item.sender_id === data.me.id);
+  const savedTrip = data?.trips.find(item => item.id === journey?.saved_trip_id);
+  const circle = data?.circles.find(item => item.id === (journey?.circle_id ?? circleId));
   const names = circle?.members.filter(member => member.user_id !== data?.me.id)
     .map(member => member.name || 'Circle member') ?? [];
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
+
+  if (journeyId) return (
+    <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock><Button label="Done" onPress={back} /></Dock>}>
+      <Title compact>Trip sharing</Title>
+      {!data ? <SessionNotice /> : journey ? <>
+        <View style={styles.people}>
+          <Icon name="people-outline" tint={color.violet} />
+          <View style={styles.copy}>
+            <Strong>{journey.circle_name}</Strong>
+            <Quiet>Circle selected for this journey</Quiet>
+          </View>
+        </View>
+        <View style={[styles.option, styles.selected]}>
+          <Icon name="lock-closed-outline" tint={color.violet} />
+          <View style={styles.copy}>
+            <Strong>{journey.sharing_mode === 'demo_route' && journey.status === 'active' ? 'Trip updates and demo route' : 'Trip updates only'}</Strong>
+            <Quiet>Your live location stays private.</Quiet>
+          </View>
+        </View>
+        <Copy>{savedTrip ? 'You can change the default Circle for future trips.' : 'Choose a different Circle when planning your next journey.'}</Copy>
+        {savedTrip ? <Button label="Edit saved journey" variant="secondary" icon="pencil-outline"
+          onPress={() => router.push({ pathname: '/save-journey', params: { tripId: savedTrip.id } })} /> : null}
+      </> : <Copy>This journey has ended or is no longer available.</Copy>}
+    </Page>
+  );
 
   return (
     <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock><Button label="Done" onPress={back} /></Dock>}>

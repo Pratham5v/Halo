@@ -36,8 +36,8 @@ const surroundingRoads = [
   'M309 263 C332 300 293 372 329 429M366 262 C360 308 399 367 381 416',
 ];
 
-export function RouteArt({ origin, destination, variant, children, controls }: {
-  origin?: string; destination?: string; variant: number; children: ReactNode; controls: ReactNode;
+export function RouteArt({ origin, destination, variant, children, controls, heightLimit }: {
+  origin?: string; destination?: string; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
 }) {
   const { width, height } = useWindowDimensions();
   const [layout, setLayout] = useState({ width: 390, height: 440 });
@@ -48,8 +48,9 @@ export function RouteArt({ origin, destination, variant, children, controls }: {
   const [fromX, fromY] = route.from;
   const [toX, toY] = route.to;
   const label = origin && destination ? `${origin} → ${destination}` : undefined;
+  const desiredHeight = Math.min(height * 0.595, height - (width < 360 ? 340 : 312));
   return (
-    <View style={[styles.hero, { minHeight: Math.max(328, Math.min(height * 0.595, height - (width < 360 ? 340 : 312))) }]}
+    <View style={[styles.hero, { minHeight: Math.max(292, Math.min(desiredHeight, heightLimit ?? desiredHeight)) }]}
       onLayout={({ nativeEvent: { layout: next } }) => {
         if (next.width > 0 && next.height > 0) setLayout({ width: next.width, height: next.height });
       }}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { Circle, JourneySummary } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
@@ -18,12 +18,14 @@ export default function Circles() {
 
 function CircleContent() {
   const { api, data, profileName, refresh, refreshing } = useSession();
-  const { height } = useWindowDimensions();
-  const room = data?.circles.length === 1 ? Math.min(1.4, Math.max(0, (height - 708) / 136)) : 0;
+  const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
   const shareAction = useAction();
   const [selected, setSelected] = useState('');
   const [mode, setMode] = useState<'new' | 'join' | 'invite' | null>(null);
+  const compact = viewportHeight > 0 && viewportHeight < 590;
+  const room = data?.circles.length === 1 && !selected && !mode
+    ? Math.min(1.4, Math.max(0, (viewportHeight - 590) / 140)) : 0;
   const [field, setField] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [now, setNow] = useState(Date.now);
@@ -88,7 +90,9 @@ function CircleContent() {
   ) : null;
 
   return (
-    <Page onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName} contentStyle={styles.pageContent}>
+    <Page onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
+      contentStyle={[styles.pageContent, compact && styles.compactContent]}
+      scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
       <View style={styles.heading}>
         <Title compact>Circles of care</Title>
         <Copy>Choose who gets your trip updates.</Copy>
@@ -120,13 +124,13 @@ function CircleContent() {
             </View>
           ))}
           {mode === 'new' || mode === 'join' ? form : (
-            <View style={[styles.addSection, { gap: 10 + room * 6 }]}>
+            <View style={[styles.addSection, { gap: compact ? 7 : 10 + room * 6 }]}>
               <Strong style={styles.addTitle}>Add a circle</Strong>
               {templates.map(row => <View key={row[0].name} style={styles.tileRow}>
                 {row.map(tile => <Pressable key={tile.name} accessibilityRole="button" accessibilityLabel={`Create circle: ${tile.name}`}
                   disabled={action.busy} onPress={() => { setSelected(''); open('new', tile.icon === 'add' ? '' : tile.name); }}
-                  style={({ pressed }) => [styles.tile, { minHeight: 104 + room * 34, padding: 11 + room * 4 }, pressed && styles.pressed]}>
-                  <View style={[styles.tileIcon, tile.icon === 'add' && styles.customIcon]}>
+                  style={({ pressed }) => [styles.tile, { minHeight: compact ? 93 : 104 + room * 34, padding: compact ? 8 : 11 + room * 4 }, pressed && styles.pressed]}>
+                  <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
                     <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : color.violet} />
                   </View>
                   <Strong style={styles.tileName}>{tile.name}</Strong>
@@ -192,7 +196,8 @@ function CircleCard({ circle, journeys, me, now, room, expanded, disabled, onPre
 }
 
 const styles = StyleSheet.create({
-  pageContent: { paddingBottom: 14 },
+  pageContent: { paddingBottom: 8 },
+  compactContent: { gap: 10, paddingBottom: 6 },
   heading: { gap: 3 },
   circleGroup: { gap: 9 },
   circleCard: { backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: '#EBE3F2', borderRadius: 19, paddingHorizontal: 13 },
@@ -213,6 +218,7 @@ const styles = StyleSheet.create({
   tileRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, minWidth: 0, borderWidth: 1, borderStyle: 'dashed', borderColor: '#DCCFED', borderRadius: 17 },
   tileIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#EEE8FE', alignItems: 'center', justifyContent: 'center', marginBottom: 7 },
+  compactTileIcon: { width: 32, height: 32, marginBottom: 5 },
   customIcon: { backgroundColor: color.violet },
   tileName: { fontSize: 15, lineHeight: 20 },
   tileDetail: { fontSize: 12, lineHeight: 16 },

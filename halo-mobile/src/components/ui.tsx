@@ -22,6 +22,7 @@ const paths = {
   'chevron-down': 'm5 9 7 7 7-7',
   'home-outline': 'm3 10 9-7 9 7m-16-1v11h14V9m-9 11v-6h4v6',
   'locate-outline': 'M12 2v4m0 12v4M2 12h4m12 0h4m-2-0a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 10v4m-2-2h4',
+  'directions-outline': 'm3 11 18-8-8 18-2.5-7.5L3 11Z',
   'pin-outline': 'M8 3h8l-1 6 3 4H6l3-4-1-6Zm4 10v8',
   'pencil-outline': 'm4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4',
   'battery-outline': 'M3 6h16v12H3zM22 10v4M6 9h9v6H6z',
@@ -33,6 +34,7 @@ const paths = {
   'person-circle-outline': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 18a4 4 0 0 1 8 0m-.9-8a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 0 1 6.2 0Z',
   'people-outline': 'M3 20v-2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v2m2-6a4 4 0 0 1 4 4v2M11.5 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm4-3a3 3 0 1 1 0 6',
   'message-outline': 'M20 4H4a1 1 0 0 0-1 1v15l5-4h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1Z',
+  'microphone-outline': 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V5Zm-3 5v1a6 6 0 0 0 12 0v-1m-6 7v4m-3 0h6',
   'briefcase-outline': 'M3 7h18v13H3zM8 7V4h8v3M7 7v13m10-13v13',
   'person-add-outline': 'M3 20v-2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v2M11.5 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 8v6m-3-3h6',
   'book-outline': 'M12 6c-3-2-6-3-9-2v15c3-1 6 0 9 2 3-2 6-3 9-2V4c-3-1-6 0-9 2Zm0 0v15',
@@ -136,11 +138,17 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 
 export function Page({
   children, onSos, onBack, onRefresh, refreshing = false, profile, footer, contentStyle,
+  onViewportHeight, scrollOnlyWhenNeeded = false,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
   onRefresh?: () => void; refreshing?: boolean; profile?: string; footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  onViewportHeight?: (height: number) => void;
+  scrollOnlyWhenNeeded?: boolean;
 }) {
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const scrollEnabled = !scrollOnlyWhenNeeded || viewportHeight === 0 || contentHeight > viewportHeight + 1;
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={styleSheet.page}>
       <View style={styleSheet.header}>
@@ -162,6 +170,15 @@ export function Page({
       <ScrollView
         style={styleSheet.scroll}
         contentContainerStyle={[styleSheet.body, contentStyle]}
+        onLayout={scrollOnlyWhenNeeded || onViewportHeight ? event => {
+          const height = event.nativeEvent.layout.height;
+          if (scrollOnlyWhenNeeded) setViewportHeight(height);
+          onViewportHeight?.(height);
+        } : undefined}
+        onContentSizeChange={scrollOnlyWhenNeeded ? (_, height) => setContentHeight(height) : undefined}
+        scrollEnabled={scrollEnabled}
+        bounces={scrollOnlyWhenNeeded ? scrollEnabled : undefined}
+        overScrollMode={scrollOnlyWhenNeeded ? 'never' : undefined}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.violet} /> : undefined}
       >

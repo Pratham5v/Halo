@@ -5,10 +5,11 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { SavedTrip } from '../api';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
-import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Status, Strong, Title, type IconName } from '../components/ui';
+import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
 import { formatTime, useSession } from '../session';
 import { useSavedDeparture } from '../use-saved-departure';
+import { ActiveDaybook } from './ActiveDaybook';
 
 export default function Daybook() {
   const { account } = useSession();
@@ -20,6 +21,8 @@ function DaybookContent() {
   const depart = useSavedDeparture();
   const [selectedId, setSelectedId] = useState<string>();
   const [now, setNow] = useState(Date.now);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [actionsHeight, setActionsHeight] = useState(0);
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(interval);
@@ -35,6 +38,9 @@ function DaybookContent() {
   const arrival = goingHome ? 'Home' : trip && trip.destination_label.length <= 16 ? trip.destination_label : 'Arriving';
   const departure = origin && origin.length <= 24 && !trip?.origin_current ? `Leaving ${origin}.\n` : '';
   const active = depart.active;
+  const activeTripIndex = trips.findIndex(item => item.id === active?.saved_trip_id);
+  const activeVariant = active?.route?.origin_label.toLowerCase() === 'work' &&
+    active.route.destination_label.toLowerCase() === 'home' ? 0 : 1 + Math.max(0, activeTripIndex) % 3;
   const allJourneys = () => router.push('/all-journeys');
   const openActive = () => { if (active) router.push({ pathname: '/journey/[id]', params: { id: active.id } }); };
   const startDock = data && (trip || active) ? <Dock aboveTabs>
@@ -44,17 +50,14 @@ function DaybookContent() {
   </Dock> : null;
 
   return <Page onSos={() => router.push('/sos')} onRefresh={() => void refresh()} refreshing={refreshing}
-    footer={startDock} contentStyle={styles.content}>
-    {!data ? <><Title>Daybook</Title><SessionNotice /></> : active ? <>
-      <Strong style={styles.eyebrow}>Your journey</Strong>
-      <Title>{active.status === 'overdue' ? 'Check-in overdue.' : active.is_checkin ? 'Check-in active.' : 'On your way.'}</Title>
-      <Copy>{active.is_checkin ? 'Check in by' : 'Expected by'} {formatTime(active.expected_arrival_at)} · {active.circle_name}</Copy>
-      <Status label={active.status === 'overdue' ? 'Your circle has an overdue update' : 'Departure shared'}
-        icon={active.status === 'overdue' ? 'warning-outline' : 'checkmark-circle-outline'} urgent={active.status === 'overdue'} />
-      <Shortcut icon="time-outline" label="All journeys" onPress={allJourneys} />
-      <SessionNotice />
-    </> : <>
+    footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
+    {!data ? <><Title>Daybook</Title><SessionNotice /></> : active ?
+      <ActiveDaybook key={active.id} journey={active} now={now} viewportHeight={viewportHeight} variant={activeVariant}
+        onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
+        <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
+      </ActiveDaybook> : <>
       <RouteArt origin={trip?.origin_label} destination={trip?.destination_label} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
+        heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
         controls={<JourneyChips trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);
           depart.action.clear();
@@ -67,20 +70,22 @@ function DaybookContent() {
           <Copy>Choose a starting point and destination.</Copy>
         </>}
       </RouteArt>
-      {trip ? <View style={styles.sharing}>
-        {names.length ? <AvatarStack names={names.slice(0, 2)} size={31} /> :
-          <Icon name="people-outline" tint={color.violet} size={22} />}
-        <View style={styles.sharingCopy}>
-          <Strong>{names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}</Strong>
-          <Quiet style={styles.sharingDetail}>{circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
+      <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
+        {trip ? <View style={styles.sharing}>
+          {names.length ? <AvatarStack names={names.slice(0, 2)} size={31} /> :
+            <Icon name="people-outline" tint={color.violet} size={22} />}
+          <View style={styles.sharingCopy}>
+            <Strong>{names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}</Strong>
+            <Quiet style={styles.sharingDetail}>{circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
+          </View>
+          <Button label="Edit" variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, true)} />
+        </View> : null}
+        <View style={styles.shortcuts}>
+          <Shortcut icon="time-outline" label="Quick check-in" onPress={() => router.push('/quick-checkin')} />
+          <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
         </View>
-        <Button label="Edit" variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, true)} />
-      </View> : null}
-      <View style={styles.shortcuts}>
-        <Shortcut icon="time-outline" label="Quick check-in" onPress={() => router.push('/quick-checkin')} />
-        <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
+        <SessionNotice />
       </View>
-      <SessionNotice />
     </>}
   </Page>;
 }
@@ -118,6 +123,7 @@ function Shortcut({ icon, label, onPress }: { icon: IconName; label: string; onP
 
 const styles = StyleSheet.create({
   content: { paddingTop: 0, paddingBottom: 8, gap: 8 },
+  actions: { gap: 8 },
   eyebrow: { color: color.lilacText, fontSize: 13 },
   sharing: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: 9, minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 8 },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },

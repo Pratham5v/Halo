@@ -3,6 +3,7 @@ from math import isfinite
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import generics, serializers
@@ -11,6 +12,7 @@ from rest_framework.views import APIView
 
 from circles.models import Membership
 from followups.models import FollowUp
+from notifications.models import InboxItem
 
 from . import services
 from .models import Journey, JourneyEvent, SavedTrip
@@ -160,9 +162,14 @@ class JourneySummarySerializer(JourneyStateSerializer):
     circle_name = serializers.CharField(source="circle.name")
     route = serializers.SerializerMethodField()
     saved_trip_id = serializers.SerializerMethodField()
+    sharing_mode = serializers.SerializerMethodField()
+    circle_update_posted = serializers.SerializerMethodField()
 
     class Meta(JourneyStateSerializer.Meta):
-        fields = JourneyStateSerializer.Meta.fields + ["sender_id", "sender_name", "circle_id", "circle_name", "route", "saved_trip_id"]
+        fields = JourneyStateSerializer.Meta.fields + [
+            "sender_id", "sender_name", "circle_id", "circle_name", "route", "saved_trip_id",
+            "sharing_mode", "circle_update_posted",
+        ]
 
     @extend_schema_field(TripSummarySerializer(allow_null=True))
     def get_route(self, journey):
@@ -174,6 +181,19 @@ class JourneySummarySerializer(JourneyStateSerializer):
     @extend_schema_field(serializers.UUIDField(allow_null=True))
     def get_saved_trip_id(self, journey):
         return journey.saved_trip_id if self.context["request"].user.pk == journey.sender_id else None
+
+    @extend_schema_field(serializers.ChoiceField(choices=Journey.SharingMode.choices, allow_null=True))
+    def get_sharing_mode(self, journey):
+        return journey.sharing_mode if self.context["request"].user.pk == journey.sender_id else None
+
+    def get_circle_update_posted(self, journey) -> bool | None:
+        if self.context["request"].user.pk != journey.sender_id:
+            return None
+        if journey.status == Journey.Status.OVERDUE:
+            return getattr(journey, "overdue_posted", None)
+        if journey.status == Journey.Status.ACTIVE:
+            return getattr(journey, "departure_posted", None)
+        return None
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -275,7 +295,11 @@ class JourneyListView(generics.ListAPIView):
     def get_queryset(self):
         journeys = services.visible_journeys(self.request.user)
         if self.request.query_params.get("overview") == "true":
-            journeys = journeys.exclude(sender=self.request.user, status__in=FINISHED_STATUSES)
+            deliveries = InboxItem.objects.filter(event__journey_id=OuterRef("pk"))
+            journeys = journeys.exclude(sender=self.request.user, status__in=FINISHED_STATUSES).annotate(
+                departure_posted=Exists(deliveries.filter(event__kind=JourneyEvent.Kind.DEPARTED)),
+                overdue_posted=Exists(deliveries.filter(event__kind=JourneyEvent.Kind.OVERDUE)),
+            )
         return journeys.select_related("sender", "circle", "saved_trip").order_by("-started_at")[:50]
 
     @extend_schema(parameters=[OpenApiParameter("overview", bool, description="Omit the sender’s finished journeys.")])
