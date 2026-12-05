@@ -3,10 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, AppState, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text,
-  useWindowDimensions, Vibration, View,
+  useWindowDimensions, Vibration, View, type GestureResponderEvent,
 } from 'react-native';
+import Animated, {
+  cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { ApiError, type EmergencyContact, type SOSIncident, type SOSLocation } from '../api';
 import { SOSLocationDetails } from '../components/SOSLocationDetails';
@@ -22,6 +26,10 @@ const BRICK = '#AE301D';
 const CORAL = '#FF8C7C';
 const PAPER = '#FFF9F6';
 const SECONDS = 5;
+const HOLD_DURATION_MS = 2000;
+const HOLD_MAX_MOVEMENT = 10;
+const HOLD_RING_LENGTH = 2 * Math.PI * 87;
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
   const { api, data, isDemo } = useSession();
@@ -39,8 +47,6 @@ export default function SOS() {
   const locationAttempt = useRef<Promise<SOSLocation | null> | null>(null);
   const [deadline, setDeadline] = useState(0);
   const [clock, setClock] = useState(0);
-  const [holdProgress, setHoldProgress] = useState(0);
-  const holdTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const sent = useRef(false);
   const userId = data?.me.id;
   const journeyId = data?.journeys.find(journey => journey.sender_id === userId &&
@@ -53,21 +59,6 @@ export default function SOS() {
   const remaining = Math.max(0, Math.ceil((deadline - clock) / 1000));
   const members = data?.circles.flatMap(circle => circle.members.map(member => member.user_id)) ?? [];
   const available = contacts.filter(contact => contact.halo_user_id && members.includes(contact.halo_user_id));
-
-  const endHold = useCallback(() => {
-    if (holdTimer.current) clearInterval(holdTimer.current);
-    holdTimer.current = null;
-    setHoldProgress(0);
-  }, []);
-
-  useEffect(() => () => { if (holdTimer.current) clearInterval(holdTimer.current); }, []);
-
-  function beginHold() {
-    const startedAt = Date.now();
-    if (holdTimer.current) clearInterval(holdTimer.current);
-    setHoldProgress(0.01);
-    holdTimer.current = setInterval(() => setHoldProgress(Math.min(1, (Date.now() - startedAt) / 2000)), 40);
-  }
 
   useEffect(() => {
     let current = true;
@@ -143,7 +134,6 @@ export default function SOS() {
 
   function start(silent = false) {
     if (!api) return;
-    endHold();
     const now = Date.now();
     setClock(now);
     setDeadline(now + SECONDS * 1000);
@@ -327,27 +317,11 @@ export default function SOS() {
         <View style={styles.readyHeader}><Close onPress={leave} /><Strong style={styles.lightLabel}>SOS</Strong></View>
         <View style={[styles.intro, styles.center, styles.readyIntro]}>
           <Title compact>Need help?</Title>
-          <Copy style={styles.centerText}>Hold to alert your emergency contacts and share your location when available.</Copy>
+          <Copy style={styles.centerText}>Hold to alert your emergency contacts and share your location.</Copy>
         </View>
       </View>
     </View>
-    <View style={[styles.hold, { width: holdSize, height: holdSize }]}>
-      <Svg viewBox="0 0 240 240" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-        <Circle cx="120" cy="120" r="120" fill="#F9ECE8" />
-        <Circle cx="120" cy="120" r="102" fill="#F8DFD9" />
-        <Circle cx="120" cy="120" r="87" stroke="#F3BAB0" strokeWidth="6" fill="none" />
-        {holdProgress > 0 && <Circle cx="120" cy="120" r="87" stroke={BRICK} strokeWidth="6" fill="none"
-          strokeLinecap="round" strokeDasharray={2 * Math.PI * 87}
-          strokeDashoffset={2 * Math.PI * 87 * (1 - holdProgress)} transform="rotate(-90 120 120)" />}
-      </Svg>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hold for 2 seconds to start SOS"
-        accessibilityActions={[{ name: 'activate', label: 'Start the SOS countdown' }]}
-        onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') start(); }}
-        onPressIn={beginHold} onPressOut={endHold} onLongPress={() => start()} delayLongPress={2000} disabled={!api}
-        style={({ pressed }) => [styles.holdButton, pressed && styles.holdPressed]}>
-        <Strong style={styles.holdTitle}>{holdProgress > 0 ? 'Keep holding' : 'Hold'}</Strong><Strong style={styles.holdDetail}>2 seconds</Strong>
-      </Pressable>
-    </View>
+    <SOSHold size={holdSize} disabled={!api} onComplete={start} />
     <View style={[styles.readyBand, styles.readyBottom, { minHeight: readyBandHeight }]}>
       <View style={styles.actions} onLayout={event => setReadyBottomHeight(event.nativeEvent.layout.height)}>
         <View style={[styles.card, styles.audience]}>
@@ -369,6 +343,119 @@ export default function SOS() {
       </View>
     </View>
   </SOSPage>;
+}
+
+function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boolean; onComplete: () => void }) {
+  const progress = useSharedValue(0);
+  const buttonScale = useSharedValue(1);
+  const [holding, setHolding] = useState(false);
+  const sequence = useRef(0);
+  const attempt = useRef<{
+    id: number; pressedAt: number; releasedAt?: number; x: number; y: number; holding: boolean;
+  } | null>(null);
+  const ring = useAnimatedProps(() => {
+    const fraction = progress.get();
+    return { strokeDashoffset: HOLD_RING_LENGTH * (1 - fraction), opacity: fraction > 0 ? 1 : 0 };
+  });
+  const compression = useAnimatedStyle(() => ({ transform: [{ scale: buttonScale.get() }] }));
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      attempt.current = null;
+      cancelAnimation(progress);
+      progress.set(0);
+      buttonScale.set(1);
+      setHolding(false);
+    });
+    return () => {
+      subscription.remove();
+      attempt.current = null;
+      cancelAnimation(progress);
+      cancelAnimation(buttonScale);
+    };
+  }, [buttonScale, progress]);
+
+  function complete(id: number) {
+    if (attempt.current?.id !== id) return;
+    attempt.current = null;
+    onComplete();
+  }
+
+  function finishAnimation(id: number) {
+    if (attempt.current?.holding) complete(id);
+  }
+
+  function begin(event: GestureResponderEvent) {
+    const id = ++sequence.current;
+    const { pageX, pageY, timestamp } = event.nativeEvent;
+    attempt.current = { id, pressedAt: timestamp ?? event.timeStamp, x: pageX, y: pageY, holding: true };
+    setHolding(true);
+    const pressInDuration = 115;
+    buttonScale.set(withSequence(
+      withTiming(0.955, { duration: pressInDuration, easing: Easing.out(Easing.cubic) }),
+      withTiming(0.925, { duration: HOLD_DURATION_MS - pressInDuration, easing: Easing.linear }),
+    ));
+    progress.set(0);
+    progress.set(withTiming(1, { duration: HOLD_DURATION_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never },
+      finished => { if (finished) scheduleOnRN(finishAnimation, id); }));
+  }
+
+  function release(event: GestureResponderEvent) {
+    const current = attempt.current;
+    if (!current) return;
+    // A valid release can reach JS before the animation's completion callback.
+    const releasedAt = current.releasedAt ?? event.nativeEvent.timestamp ?? event.timeStamp;
+    if (releasedAt - current.pressedAt >= HOLD_DURATION_MS) {
+      complete(current.id);
+    } else {
+      attempt.current = null;
+    }
+  }
+
+  function stop(event?: GestureResponderEvent) {
+    if (attempt.current) {
+      attempt.current.holding = false;
+      // On web, onPress runs on click, after the pointer has already lifted.
+      if (event) attempt.current.releasedAt = event.nativeEvent.timestamp ?? event.timeStamp;
+    }
+    cancelAnimation(progress);
+    progress.set(0);
+    buttonScale.set(withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) }));
+    setHolding(false);
+  }
+
+  function move(event: GestureResponderEvent) {
+    const current = attempt.current;
+    if (!current?.holding) return;
+    const { pageX, pageY } = event.nativeEvent;
+    if (Math.hypot(pageX - current.x, pageY - current.y) > HOLD_MAX_MOVEMENT) {
+      attempt.current = null;
+      stop();
+    }
+  }
+
+  return <View style={[styles.hold, { width: size, height: size }]}>
+    <Svg viewBox="0 0 240 240" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+      <Circle cx="120" cy="120" r="120" fill="#F9ECE8" />
+      <Circle cx="120" cy="120" r="102" fill="#F8DFD9" />
+      <Circle cx="120" cy="120" r="87" stroke="#F3BAB0" strokeWidth="6" fill="none" />
+      <AnimatedCircle cx="120" cy="120" r="87" stroke={BRICK} strokeWidth="6" fill="none"
+        strokeLinecap="round" strokeDasharray={HOLD_RING_LENGTH} animatedProps={ring} transform="rotate(-90 120 120)" />
+    </Svg>
+    <Pressable accessibilityRole="button" accessibilityLabel="Hold for 2 seconds to start SOS"
+      accessibilityActions={[{ name: 'activate', label: 'Start the SOS countdown' }]}
+      onAccessibilityAction={event => {
+        if (!disabled && event.nativeEvent.actionName === 'activate') { attempt.current = null; onComplete(); }
+      }}
+      onPressIn={begin} onPressMove={move} onPressOut={stop} onPress={release} disabled={disabled}
+      style={styles.holdTarget}>
+      <Animated.View pointerEvents="none" style={[styles.holdButton, holding && styles.holdPressed, compression]}>
+        <Strong style={styles.holdTitle}>{holding ? 'Keep holding' : 'Hold'}</Strong>
+        <Strong style={styles.holdDetail}>2 seconds</Strong>
+      </Animated.View>
+    </Pressable>
+  </View>;
 }
 
 function SOSPage({ dark = false, ready = false, compact = false, children }: {
@@ -473,7 +560,8 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingHorizontal: 8 },
   centerText: { textAlign: 'center' },
   hold: { flexShrink: 0, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  holdButton: { width: '65%', height: '65%', alignSelf: 'center', borderRadius: 1000, borderWidth: 5, borderColor: '#D6614C', backgroundColor: BRICK, alignItems: 'center', justifyContent: 'center' },
+  holdTarget: { width: '65%', height: '65%', alignSelf: 'center', borderRadius: 1000 },
+  holdButton: { flex: 1, borderRadius: 1000, borderWidth: 5, borderColor: '#D6614C', backgroundColor: BRICK, alignItems: 'center', justifyContent: 'center' },
   holdPressed: { backgroundColor: '#8D2315', borderColor: '#F4A192' },
   holdTitle: { color: color.white, fontSize: 23, lineHeight: 30, textAlign: 'center' },
   holdDetail: { color: color.white, fontSize: 13, lineHeight: 17 },
