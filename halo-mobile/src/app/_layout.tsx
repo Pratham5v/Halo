@@ -11,6 +11,7 @@ import { color } from '../components/ui';
 import { demoAccounts } from '../api';
 import { PushNotifications } from '../push-notifications';
 import { SessionProvider, useSession } from '../session';
+import { WorkModeProvider } from '../work-mode';
 
 export default function Layout() {
   const [loaded] = useFonts({
@@ -23,7 +24,7 @@ export default function Layout() {
       <View style={styles.app}>
         {loaded ? (
           <SessionProvider>
-            <Navigator />
+            <WorkModeProvider><Navigator /></WorkModeProvider>
           </SessionProvider>
         ) : null}
       </View>
@@ -55,7 +56,7 @@ function Navigator() {
           <Stack.Screen name="trip-sharing" />
           <Stack.Screen name="quick-checkin" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen name="sos-alert/[id]" />
+          <Stack.Screen name="sos-alert/[id]" /><Stack.Screen name="work-journey" />
         </Stack.Protected>
       </Stack>
       {account ? <PushNotifications /> : null}

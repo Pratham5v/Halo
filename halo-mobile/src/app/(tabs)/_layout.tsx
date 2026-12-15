@@ -3,6 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName, color } from '../../components/ui';
+import { useWorkMode } from '../../work-mode';
 
 const tabs = [
   { name: 'index', title: 'Daybook', icon: 'book-outline' },
@@ -12,8 +13,15 @@ const tabs = [
 ] as const satisfies { name: string; title: string; icon: IconName }[];
 
 export default function TabLayout() {
+  const { mode } = useWorkMode();
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
+  const visibleTabs = tabs.map(tab => {
+    if (mode !== 'work') return tab;
+    if (tab.name === 'index') return { ...tab, title: 'Journeys', icon: 'route-outline' as const };
+    if (tab.name === 'circles') return { ...tab, title: 'Teams' };
+    return tab;
+  });
   return (
     <Tabs screenOptions={{
       headerShown: false,
@@ -23,7 +31,7 @@ export default function TabLayout() {
       tabBarStyle: [styles.bar, { height: 72 + bottom + Math.max(0, fontScale - 1) * 20 }],
       tabBarIconStyle: styles.iconSlot,
     }}>
-      {tabs.map(tab => (
+      {visibleTabs.map(tab => (
         <Tabs.Screen
           key={tab.name}
           name={tab.name}

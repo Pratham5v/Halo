@@ -1,22 +1,38 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import type { SOSAlert } from '../api';
-
+import type { EmergencyContact, SOSAlert } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
-import { Avatar, color, Copy, Page, Row, Section, Status, Strong, Title } from '../components/ui';
-import { formatTime, useSession } from '../session';
+import {
+  Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
+} from '../components/ui';
+import { useSession } from '../session';
+import { InboxActivity, isActiveSOS } from './InboxActivity';
 
-const labels: Record<string, string> = {
-  departed: 'Departure shared', eta_updated: 'ETA changed', arrived: 'Arrival confirmed',
-  overdue: 'Check-in overdue', cancelled: 'Journey cancelled',
-  follow_up_requested: 'You were asked to follow up', follow_up_accepted: 'Follow-up accepted',
+const demoPreviews: Record<string, { detail: string; time: string } | undefined> = {
+  riya: { detail: 'Text me when you’re home.', time: '2:15 PM' },
+  dev: { detail: 'Voice message · 0:12', time: 'Monday' },
 };
 
+function openSOSAlert(item: SOSAlert) {
+  router.push({ pathname: '/sos-alert/[id]', params: { id: item.incident_id } });
+}
+
 export default function Inbox() {
-  const { api, data, profileName, refresh, refreshing } = useSession();
+  const { account } = useSession();
+  return <InboxContent key={account ?? 'local'} />;
+}
+
+function InboxContent() {
+  const { api, data, isDemo, refresh, refreshing } = useSession();
+  const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
   const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[] } | null>(null);
   const [alertError, setAlertError] = useState(false);
+  const [demoRead, setDemoRead] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
+  const [loadingContacts, setLoadingContacts] = useState(false);
   const alerts = snapshot?.api === api ? snapshot?.alerts ?? [] : [];
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
     if (!api) return;
@@ -35,36 +51,160 @@ export default function Inbox() {
     return () => { current = false; clearInterval(timer); };
   }, [loadAlerts]));
   const latestAlerts = alerts.filter((item, index) => alerts.findIndex(alert => alert.incident_id === item.incident_id) === index);
+  const activeAlert = latestAlerts.find(isActiveSOS);
+  const members = [...new Map(data?.circles.flatMap(circle => circle.members)
+    .filter(member => member.user_id !== data.me.id).map(member => [member.user_id, member])).values()];
+
+  function preview(feature: 'message' | 'walkie', name?: string) {
+    setCallContacts(null);
+    setNotice(feature === 'walkie' ? 'Walkie-talkie is coming soon.'
+      : name ? `Messaging ${name} is coming soon.` : 'In-app messaging is coming soon.');
+  }
+
+  async function chooseCall() {
+    if (!api || loadingContacts) return;
+    setNotice('');
+    setCallContacts(null);
+    setLoadingContacts(true);
+    try {
+      setCallContacts(await api.emergencyContacts());
+    } catch {
+      setNotice('Halo couldn’t load your saved contacts. Try again.');
+    } finally {
+      setLoadingContacts(false);
+    }
+  }
+
+  function call(phone: string) {
+    setNotice('');
+    void Linking.openURL(`tel:${phone}`).catch(() => setNotice('Halo couldn’t open the phone dialer.'));
+  }
 
   return (
-    <Page onRefresh={() => void Promise.all([refresh(), loadAlerts()])} refreshing={refreshing} profile={profileName}>
-      <Title>Inbox.</Title>
-      <Copy>Journey updates and SOS alerts.</Copy>
+    <Page onSos={() => router.push('/sos')} onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
+      refreshing={refreshing} contentStyle={styles.body} scrollOnlyWhenNeeded>
+      <View style={styles.heading}>
+        <Title>Inbox</Title>
+        <Copy style={styles.subtitle}>Your circles and conversations</Copy>
+      </View>
+      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Inbox view">
+        {(['Messages', 'Activity'] as const).map(tab => (
+          <Pressable key={tab} accessibilityRole="tab" aria-selected={view === tab}
+            onPress={() => setView(tab)} style={[styles.tab, view === tab && styles.tabSelected]}>
+            <Strong style={view === tab ? styles.tabText : styles.tabMuted}>{tab}</Strong>
+          </Pressable>
+        ))}
+      </View>
       <SessionNotice />
-      {alertError ? <Status label="SOS alerts couldn’t be refreshed" detail="Pull down to try again." icon="warning-outline" /> : null}
-      {latestAlerts.length ? <Section title="SOS alerts" panel>{latestAlerts.map(item =>
-        <Row key={item.id} title={item.kind === 'sos_raised' ? 'SOS alert' : 'SOS resolved'}
-          detail={[item.sender_name, formatTime(item.created_at)].filter(Boolean).join(' · ')}
-          leading={<Avatar name={item.sender_name} size={36} />}
-          trailing={item.kind === 'sos_raised' ? <Strong style={{ color: color.red }}>SOS</Strong> : undefined}
-          onPress={() => router.push({ pathname: '/sos-alert/[id]', params: { id: item.incident_id } })} />,
-      )}</Section> : null}
-      {data?.inbox.length ? (
-        <Section title="Recent updates" panel>
-          {data.inbox.map(item => {
-            const trip = data.journeys.find(journey => journey.id === item.journey_id);
-            const isOverdue = item.kind === 'overdue' && trip?.status === 'overdue';
-            const resolved = item.kind === 'overdue' && trip?.status === 'arrived';
-            return <Row
-              key={item.id} title={resolved ? 'Overdue check-in resolved' : labels[item.kind] ?? 'Journey update'}
-              detail={[trip?.sender_name, trip?.circle_name, formatTime(item.created_at)].filter(Boolean).join(' · ')}
-              leading={<Avatar name={trip?.sender_name} size={36} />}
-              trailing={isOverdue ? <Strong style={{ color: color.red, fontSize: 13 }}>Overdue</Strong> : undefined}
-              onPress={() => router.push({ pathname: '/journey/[id]', params: { id: item.journey_id } })}
-            />;
+      {view === 'Messages' ? <>
+        {activeAlert ? <View style={styles.activeAlert}>
+          <Row title={`SOS from ${activeAlert.sender_name}`} detail="Active SOS · View alert"
+            leading={<Icon name="warning-outline" tint={color.red} />} onPress={() => openSOSAlert(activeAlert)} />
+        </View> : null}
+        <View style={styles.tools}>
+          <QuickTool label="Message" detail="Text a circle" icon="message-outline" onPress={() => preview('message')} />
+          <QuickTool label="Call" detail={loadingContacts ? 'Loading…' : 'Open dialer'} icon="call-outline"
+            onPress={() => void chooseCall()} disabled={!api || loadingContacts} />
+          <QuickTool label="Walkie" detail="Hold to talk" icon="microphone-outline" onPress={() => preview('walkie')} />
+        </View>
+        {notice ? <View style={styles.notice} accessibilityLiveRegion="polite"><Quiet>{notice}</Quiet></View> : null}
+        {callContacts ? (
+          <View style={styles.callPanel}>
+            <View style={styles.conversationHeader}>
+              <Strong>Choose who to call</Strong>
+              <Button label="Close" variant="link" onPress={() => setCallContacts(null)} />
+            </View>
+            {callContacts.length ? callContacts.map(contact => (
+              <Row key={contact.id} title={contact.name} detail={contact.phone_number}
+                leading={<Avatar name={contact.name} size={34} />} trailing={<Icon name="call-outline" tint={color.violet} />}
+                onPress={() => call(contact.phone_number)} />
+            )) : <Quiet>Add a phone number under Emergency contacts to call from here.</Quiet>}
+          </View>
+        ) : null}
+        <View>
+          <View style={styles.conversationHeader}>
+            <Strong style={styles.sectionTitle}>Conversations</Strong>
+            <Button label="New" icon="add" variant="link" onPress={() => preview('message')} />
+          </View>
+          {data?.circles.map(circle => {
+            const demoCircle = isDemo && circle.name === 'Flatmates';
+            const otherNames = circle.members.filter(member => member.user_id !== data.me.id).map(member => member.name).filter(Boolean);
+            return <Conversation key={circle.id} title={circle.name}
+              detail={demoCircle ? (data.me.first_name === 'Dev' ? 'Riya: Text me when you’re home.' : 'Dev: On my way, back by 7.') : 'Circle conversation'}
+              time={demoCircle ? '6:20 PM' : undefined} unread={demoCircle && !demoRead}
+              leading={otherNames.length > 1
+                ? <AvatarStack names={otherNames.slice(0, 2)} size={25} />
+                : <View style={styles.glyph}><Icon name="people-outline" tint={color.violet} size={17} /></View>}
+              onPress={() => { if (demoCircle) setDemoRead(true); preview('message', circle.name); }} />;
           })}
-        </Section>
-      ) : data && !latestAlerts.length && !alertError ? <Status label="You’re all caught up" detail="Departures, arrivals, and follow-up requests will appear here." icon="mail-open-outline" /> : null}
+          {members.map(member => {
+            const name = member.name || 'Circle member';
+            const example = isDemo ? demoPreviews[name.toLowerCase()] : undefined;
+            return <Conversation key={member.user_id} title={name} detail={example?.detail ?? 'Direct conversation'} time={example?.time}
+              leading={<Avatar name={name} size={38} />} onPress={() => preview('message', name)} />;
+          })}
+          {data && !data.circles.length ? <Status label="No circles yet" detail="Add a Circle of Care to see your contacts here."
+            icon="people-outline" /> : null}
+        </View>
+      </> : <InboxActivity alerts={latestAlerts} updates={data?.inbox ?? []}
+        circles={data?.circles ?? []} error={alertError} ready={Boolean(data)} />}
     </Page>
   );
 }
+
+function QuickTool({ label, detail, icon, onPress, disabled }: {
+  label: string; detail: string; icon: IconName; onPress: () => void; disabled?: boolean;
+}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail}
+    disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.tool, (pressed || disabled) && styles.pressed]}>
+    <View style={styles.glyph}><Icon name={icon} tint={color.violet} size={17} /></View>
+    <Strong style={styles.toolLabel}>{label}</Strong>
+    <Quiet style={styles.toolDetail}>{detail}</Quiet>
+  </Pressable>;
+}
+
+function Conversation({ title, detail, time, unread, leading, onPress }: {
+  title: string; detail: string; time?: string; unread?: boolean; leading: ReactNode; onPress: () => void;
+}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, time, unread ? 'Unread' : ''].filter(Boolean).join(', ')}
+    onPress={onPress} style={({ pressed }) => [styles.thread, pressed && styles.pressed]}>
+    <View style={styles.avatarBox}>{leading}</View>
+    <View style={styles.threadCopy}>
+      <Strong>{title}</Strong>
+      <Quiet style={styles.threadDetail}>{detail}</Quiet>
+    </View>
+    {time || unread ? <View style={styles.threadEnd}>
+      {time ? <Quiet style={styles.time}>{time}</Quiet> : null}
+      {unread ? <View style={styles.unread} /> : null}
+    </View> : null}
+  </Pressable>;
+}
+
+const styles = StyleSheet.create({
+  body: { gap: 16 },
+  heading: { gap: 5 },
+  subtitle: { color: color.muted, fontSize: 14, lineHeight: 20 },
+  tabs: { flexDirection: 'row', backgroundColor: '#EEE8F3', borderRadius: 15, padding: 4 },
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  tabSelected: { backgroundColor: color.white, boxShadow: '0 1px 3px rgba(48, 19, 51, 0.11)' },
+  tabText: { fontSize: 14 },
+  tabMuted: { fontSize: 14, color: color.muted, fontFamily: 'DMSans_400Regular' },
+  tools: { flexDirection: 'row', gap: 9 },
+  tool: { flex: 1, minHeight: 104, padding: 10, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.white },
+  glyph: { width: 32, height: 32, borderRadius: 16, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
+  toolLabel: { fontSize: 13, lineHeight: 17, marginTop: 3 },
+  toolDetail: { fontSize: 11, lineHeight: 14 },
+  pressed: { opacity: 0.65 },
+  conversationHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  sectionTitle: { fontSize: 17, lineHeight: 24 },
+  thread: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingVertical: 8, borderBottomWidth: 1, borderColor: '#EEE5EB' },
+  avatarBox: { width: 44, minHeight: 40, justifyContent: 'center' },
+  threadCopy: { flex: 1, minWidth: 0, gap: 2 },
+  threadDetail: { fontSize: 12, lineHeight: 17 },
+  threadEnd: { alignItems: 'flex-end', gap: 4 },
+  time: { fontSize: 11, lineHeight: 16 },
+  unread: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.violet },
+  notice: { backgroundColor: color.lilac, borderRadius: 12, padding: 12 },
+  activeAlert: { borderRadius: 14, paddingHorizontal: 12, backgroundColor: color.rose },
+  callPanel: { borderRadius: 15, borderColor: color.line, borderWidth: 1, paddingHorizontal: 12, paddingBottom: 8 },
+});

@@ -184,15 +184,23 @@ class SOSIncidentLocationView(generics.GenericAPIView):
 
 class SOSAlertSerializer(serializers.ModelSerializer):
     incident_id = serializers.UUIDField(read_only=True)
+    sender_id = serializers.IntegerField(source="incident.sender_id", read_only=True)
     sender_name = serializers.CharField(source="incident.sender.first_name", read_only=True)
+    circle_id = serializers.UUIDField(source="incident.circle_id", read_only=True, allow_null=True)
+    circle_name = serializers.CharField(source="incident.circle.name", read_only=True, allow_null=True)
+    incident_status = serializers.CharField(source="incident.status", read_only=True)
+    resolved_at = serializers.DateTimeField(source="incident.resolved_at", read_only=True, allow_null=True)
 
     class Meta:
         model = SOSAlert
-        fields = ["id", "incident_id", "sender_name", "kind", "created_at"]
+        fields = [
+            "id", "incident_id", "sender_id", "sender_name", "circle_id", "circle_name",
+            "kind", "created_at", "incident_status", "resolved_at",
+        ]
 
 
 class SOSAlertListView(generics.ListAPIView):
     serializer_class = SOSAlertSerializer
 
     def get_queryset(self):
-        return visible_alerts(self.request.user).select_related("incident__sender").order_by("-created_at", "-id")[:50]
+        return visible_alerts(self.request.user).select_related("incident__sender", "incident__circle").order_by("-created_at", "-id")[:50]

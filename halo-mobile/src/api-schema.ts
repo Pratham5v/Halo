@@ -541,6 +541,13 @@ export interface components {
             kind: string;
             /** Format: date-time */
             readonly created_at: string;
+            readonly sender_id: number;
+            readonly sender_name: string;
+            /** Format: uuid */
+            readonly circle_id: string;
+            readonly circle_name: string;
+            readonly journey_status: string;
+            readonly actor_name: string | null;
         };
         InviteInput: {
             /** Format: email */
@@ -713,10 +720,17 @@ export interface components {
             readonly id: number;
             /** Format: uuid */
             readonly incident_id: string;
+            readonly sender_id: number;
             readonly sender_name: string;
+            /** Format: uuid */
+            readonly circle_id: string | null;
+            readonly circle_name: string | null;
             kind: components["schemas"]["SOSAlertKindEnum"];
             /** Format: date-time */
             readonly created_at: string;
+            readonly incident_status: string;
+            /** Format: date-time */
+            readonly resolved_at: string | null;
         };
         /**
          * @description * `sos_raised` - Raised

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
+import { useWorkMode } from '../work-mode';
 import { StyleSheet, View } from 'react-native';
 
 import { demoAccounts } from '../api';
@@ -12,6 +14,7 @@ export default function Account() {
 }
 
 function AccountContent() {
+  const { mode, setMode } = useWorkMode();
   const { account, data, api, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const action = useAction();
   const switchAction = useAction();
@@ -24,6 +27,16 @@ function AccountContent() {
     <Page>
       <Title>You.</Title>
       <SessionNotice />
+      <Section title="Mode">
+        <View style={{ flexDirection: 'row', gap: 10, marginVertical: 10 }}>
+          {(['personal', 'work'] as const).map(item => (
+            <Button key={item} label={item === 'personal' ? 'Personal' : 'Work'}
+              variant={mode === item ? 'primary' : 'secondary'} style={{ flex: 1 }}
+              onPress={() => { setMode(item); router.replace('/'); }} />
+          ))}
+        </View>
+        <Quiet>Work mode shows a sample manager view.</Quiet>
+      </Section>
       {me && api ? (
         <>
           <View style={styles.identity}><Avatar name={me.first_name} size={53} /><View style={{ flex: 1, gap: 3 }}>

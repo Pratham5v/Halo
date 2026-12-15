@@ -27,7 +27,6 @@ const CORAL = '#FF8C7C';
 const PAPER = '#FFF9F6';
 const SECONDS = 5;
 const HOLD_DURATION_MS = 2000;
-const HOLD_MAX_MOVEMENT = 10;
 const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -321,7 +320,7 @@ export default function SOS() {
         </View>
       </View>
     </View>
-    <SOSHold size={holdSize} disabled={!api} onComplete={start} />
+    <SOSHold size={holdSize} retentionOffset={Math.max(width, height)} disabled={!api} onComplete={start} />
     <View style={[styles.readyBand, styles.readyBottom, { minHeight: readyBandHeight }]}>
       <View style={styles.actions} onLayout={event => setReadyBottomHeight(event.nativeEvent.layout.height)}>
         <View style={[styles.card, styles.audience]}>
@@ -345,13 +344,17 @@ export default function SOS() {
   </SOSPage>;
 }
 
-function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boolean; onComplete: () => void }) {
+function SOSHold({ size, retentionOffset, disabled, onComplete }: {
+  size: number; retentionOffset: number; disabled: boolean; onComplete: () => void;
+}) {
+  const targetSize = size * 0.65;
+  const radius = targetSize / 2;
   const progress = useSharedValue(0);
   const buttonScale = useSharedValue(1);
   const [holding, setHolding] = useState(false);
   const sequence = useRef(0);
   const attempt = useRef<{
-    id: number; pressedAt: number; releasedAt?: number; x: number; y: number; holding: boolean;
+    id: number; pressedAt: number; releasedAt?: number; centerX: number; centerY: number; holding: boolean;
   } | null>(null);
   const ring = useAnimatedProps(() => {
     const fraction = progress.get();
@@ -388,8 +391,12 @@ function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boole
 
   function begin(event: GestureResponderEvent) {
     const id = ++sequence.current;
-    const { pageX, pageY, timestamp } = event.nativeEvent;
-    attempt.current = { id, pressedAt: timestamp ?? event.timeStamp, x: pageX, y: pageY, holding: true };
+    const { pageX, pageY, locationX, locationY, timestamp } = event.nativeEvent;
+    if (Math.hypot(locationX - radius, locationY - radius) > radius) return;
+    attempt.current = {
+      id, pressedAt: timestamp ?? event.timeStamp, centerX: pageX - locationX + radius,
+      centerY: pageY - locationY + radius, holding: true,
+    };
     setHolding(true);
     const pressInDuration = 115;
     buttonScale.set(withSequence(
@@ -406,7 +413,9 @@ function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boole
     if (!current) return;
     // A valid release can reach JS before the animation's completion callback.
     const releasedAt = current.releasedAt ?? event.nativeEvent.timestamp ?? event.timeStamp;
-    if (releasedAt - current.pressedAt >= HOLD_DURATION_MS) {
+    const { pageX, pageY } = event.nativeEvent;
+    const outside = Math.hypot(pageX - current.centerX, pageY - current.centerY) > radius;
+    if (!outside && releasedAt - current.pressedAt >= HOLD_DURATION_MS) {
       complete(current.id);
     } else {
       attempt.current = null;
@@ -429,7 +438,7 @@ function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boole
     const current = attempt.current;
     if (!current?.holding) return;
     const { pageX, pageY } = event.nativeEvent;
-    if (Math.hypot(pageX - current.x, pageY - current.y) > HOLD_MAX_MOVEMENT) {
+    if (Math.hypot(pageX - current.centerX, pageY - current.centerY) > radius) {
       attempt.current = null;
       stop();
     }
@@ -449,7 +458,9 @@ function SOSHold({ size, disabled, onComplete }: { size: number; disabled: boole
         if (!disabled && event.nativeEvent.actionName === 'activate') { attempt.current = null; onComplete(); }
       }}
       onPressIn={begin} onPressMove={move} onPressOut={stop} onPress={release} disabled={disabled}
-      style={styles.holdTarget}>
+      // Keep the responder until release so coming back inside cannot start another hold.
+      cancelable={false} pressRetentionOffset={retentionOffset}
+      style={[styles.holdTarget, { width: targetSize, height: targetSize }]}>
       <Animated.View pointerEvents="none" style={[styles.holdButton, holding && styles.holdPressed, compression]}>
         <Strong style={styles.holdTitle}>{holding ? 'Keep holding' : 'Hold'}</Strong>
         <Strong style={styles.holdDetail}>2 seconds</Strong>
@@ -560,7 +571,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingHorizontal: 8 },
   centerText: { textAlign: 'center' },
   hold: { flexShrink: 0, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  holdTarget: { width: '65%', height: '65%', alignSelf: 'center', borderRadius: 1000 },
+  holdTarget: { alignSelf: 'center', borderRadius: 1000 },
   holdButton: { flex: 1, borderRadius: 1000, borderWidth: 5, borderColor: '#D6614C', backgroundColor: BRICK, alignItems: 'center', justifyContent: 'center' },
   holdPressed: { backgroundColor: '#8D2315', borderColor: '#F4A192' },
   holdTitle: { color: color.white, fontSize: 23, lineHeight: 30, textAlign: 'center' },
