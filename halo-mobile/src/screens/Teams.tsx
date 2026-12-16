@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -15,40 +15,17 @@ import { directoryKey, hour, profileRoute, shiftKey, shifts, type Directory, typ
 
 type Sheet = 'shift' | 'invite' | 'call' | 'message';
 
-// Use the same demo clock as the Work journey dashboard.
-function Duty({ shift }: { shift: Shift }) {
+const filters = ['Members', 'Travelling', 'Safe', 'Overdue'] as const;
+type Filter = typeof filters[number];
+const tones = { Members: color.ink, Travelling: color.violet, Safe: '#116859', Overdue: '#AC321F' };
+
+function ShiftHours({ shift }: { shift: Shift }) {
+  // Match the Work dashboard's demo time.
   const now = 20 * 60 + 26;
   const upcoming = now < shift.start * 60;
   const minutes = (upcoming ? shift.start : shift.end) * 60 - now;
-  const progress = Math.max(0, (now - shift.start * 60) / ((shift.end - shift.start) * 60));
-  const x = 30 + 330 * progress;
-  const y = (at: number) => 45 - 11 * Math.sin(at * Math.PI * 3);
-  const wave = Array.from({ length: 101 }, (_, i) => `${i ? 'L' : 'M'}${30 + i * 3.3} ${y(i / 100)}`).join(' ');
-  return <>
-    <View style={styles.duty}>
-      <Avatar name="Prathmesh" size={42} />
-      <View style={styles.flex}>
-        <Strong>{upcoming ? 'Your next shift' : 'You’re on duty'}</Strong>
-        <Quiet style={styles.small}>Shift {upcoming ? 'starts' : 'ends'} in {minutes >= 60 ? Math.floor(minutes / 60) + ' hr ' : ''}{minutes % 60} min</Quiet>
-      </View>
-    </View>
-    <View style={styles.graph}>
-      <Svg width="100%" height="100%" viewBox="0 0 390 84" aria-hidden>
-        <Path d="M-10 24 Q98 102 188 57T400 16" stroke="#E3D9FC" strokeWidth={2} fill="none" />
-        <Path d="M-10 38 Q97 118 205 58T400 25" fill="none" stroke="#F8F3FF" strokeWidth={2} />
-        <Path d={wave} stroke="white" strokeWidth={8} fill="none" />
-        <Path d={wave} stroke="#A691EF" strokeDasharray="1 8" strokeLinecap="round" strokeWidth={4} fill="none" />
-        {!upcoming && <Path d={wave} stroke={color.violet} strokeWidth={4} strokeDasharray={`${progress * 338} 400`} fill="none" />}
-        {[30, 360].map(cx => <Circle key={cx} cx={cx} cy={45} r={5} fill="white" stroke="#9278E5" strokeWidth={3} />)}
-        {!upcoming && <>
-          <Circle cx={x} cy={y(progress)} r={15} fill="#5633ED22" />
-          <Circle cx={x} cy={y(progress)} r={8} fill={color.violet} stroke="white" strokeWidth={3} />
-        </>}
-      </Svg>
-      {!upcoming && <Strong style={{ ...styles.clock, left: `${Math.min(86, x / 3.9)}%` }}>8:26 PM</Strong>}
-      <View style={styles.hours}><Quiet style={styles.small}>{hour(shift.start)}</Quiet><Quiet style={styles.small}>{hour(shift.end)}</Quiet></View>
-    </View>
-  </>;
+  return <Quiet style={styles.hours}>{hour(shift.start)} – {hour(shift.end)}  ·  {upcoming ? 'Starts in ' : ''}
+    {Math.floor(minutes / 60)}h {minutes % 60}m{upcoming ? '' : ' remaining'}</Quiet>;
 }
 
 export default function Teams() {
@@ -62,6 +39,10 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
   const [ready, setReady] = useState(false);
   const [shift, setShift] = useState(shifts[0]);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('Members');
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 370;
+  const wrap = width / fontScale < 315;
   const [byName, setByName] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [name, setName] = useState('');
@@ -73,7 +54,16 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
   const { complete, mayaSafe } = useWorkMode();
   const members = directory[key] ?? shift.members;
   const arrived = (m: Member) => complete && shift === shifts[0] && demoReport.records.find(r => r.name === m.name);
-  const visible = members.filter(member => member.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const status = (member: Member) => {
+    if (arrived(member) || (member.overdue && mayaSafe)) return 'Safe';
+    if (member.overdue) return 'Overdue';
+    return member.eta ? 'Travelling' : 'Idle';
+  };
+  const counts = { Members: members.length, Travelling: 0, Safe: 0, Overdue: 0, Idle: 0 };
+  for (const member of members) counts[status(member)]++;
+  const search = query.trim().toLowerCase();
+  const visible = members.filter(member => (filter === 'Members' || status(member) === filter)
+    && member.name.toLowerCase().includes(search));
   if (byName) visible.sort((a, b) => a.name.localeCompare(b.name));
 
   useEffect(() => {
@@ -124,6 +114,7 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
       setDirectory(next);
       setSheet(null);
       setQuery('');
+      if (invite) setFilter('Members');
       setNotice(invite ? recipient + ' added locally. Send the invitation in Messages.' : '');
       await launch(sheet, number, recipient);
     } catch {
@@ -160,11 +151,26 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
         <Pressable accessibilityRole="button" onPress={() => open('shift')} style={styles.selector}>
           <Strong>{shift.team}</Strong><Quiet>· {shift.label}</Quiet><Icon name="chevron-down" size={14} />
         </Pressable>
-        <Duty shift={shift} />
+        <ShiftHours shift={shift} />
+        <View style={styles.overview}>
+          {filters.map((label, index) => {
+            const selected = label === filter;
+            const tone = counts[label] ? tones[label] : color.muted;
+            return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected }}
+              accessibilityLabel={counts[label] + ' ' + (label === 'Safe' ? 'Reached' : label)} onPress={() => setFilter(selected ? 'Members' : label)}
+              style={({ pressed }) => [styles.stat, wrap ? { width: '50%' } : { flex: label === 'Travelling' ? 1.19 : 1 },
+                selected && styles.selected, pressed && { opacity: 0.65 }]}>
+              {!wrap && index > 0 && !selected && filters[index - 1] !== filter && <View style={styles.divider} />}
+              <Text style={[styles.count, { color: tone }]}>{counts[label]}</Text>
+              <Text style={[styles.caption, { color: selected ? tone : color.muted, fontSize: compact ? 12 : 13 },
+                selected && { fontFamily: 'DMSans_700Bold' }]}>{label === 'Safe' ? 'Reached' : label}</Text>
+            </Pressable>;
+          })}
+        </View>
       </View>
       <View style={styles.sheet}>
         <View style={styles.row}>
-          <View style={styles.line}><Strong style={styles.section}>Team members</Strong><Quiet>{members.length}</Quiet></View>
+          <View style={styles.line}><Strong style={styles.section}>{filter === 'Members' ? 'Team members' : filter === 'Safe' ? 'Reached' : filter}</Strong><Quiet>{visible.length}</Quiet></View>
           <Pressable accessibilityRole="button" onPress={() => setByName(!byName)} style={styles.link}>
             <Strong style={styles.sort}>{byName ? 'By name' : 'By arrival'}</Strong>
             <Icon name="chevron-down" size={13} tint={color.violet} />
@@ -180,12 +186,13 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
           {!!query && <Pressable accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery('')}><Strong>×</Strong></Pressable>}
         </View>
         {!!notice && <Quiet>{notice}</Quiet>}
-        {!visible.length && <Quiet>No matching teammates on this shift.</Quiet>}
+        {!visible.length && <Quiet>{search ? 'No matching teammates.' : filter === 'Overdue' ? 'No overdue check-ins.' :
+          filter === 'Travelling' ? 'No one is travelling right now.' : filter === 'Safe' ? 'No safe arrivals or check-ins yet.' : 'No members on this shift.'}</Quiet>}
         {visible.map(member => <View key={member.name} style={styles.member}>
           <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + member.name}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48 }}
             onPress={() => router.push(profileRoute(member.name, shift))}>
-          <View style={[styles.frame, member.overdue && !arrived(member) && !mayaSafe && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
+          <View style={[styles.frame, status(member) === 'Overdue' && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
           <View style={styles.flex}>
             <Strong>{member.name}</Strong>
             {arrived(member) ? <Quiet style={styles.small}>Arrived safely · {clock(demoReport.records.find(r => r.name === member.name)!.arrived)}</Quiet> : member.overdue && mayaSafe ? <Quiet style={styles.small}>Marked safe · Demo</Quiet> : member.overdue ? <Strong style={styles.overdue}>Overdue by 6 min</Strong>
@@ -214,6 +221,7 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
             {sheet === 'shift' ? shifts.map(item =>
               <Pressable accessibilityRole="button" key={shiftKey(item)} style={styles.member} onPress={() => {
                 setShift(item);
+                setFilter('Members');
                 setQuery('');
                 setNotice('');
                 setSheet(null);
@@ -247,11 +255,14 @@ const styles = StyleSheet.create({
   heading: { marginHorizontal: 23, marginTop: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 39, lineHeight: 48, color: color.ink, letterSpacing: -1.6 },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  selector: { marginHorizontal: 23, flexDirection: 'row', gap: 7, alignItems: 'center', minHeight: 40 },
-  duty: { marginHorizontal: 23, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 11 },
-  graph: { width: '100%', aspectRatio: 390 / 84, marginTop: 9, marginBottom: 11 },
-  clock: { position: 'absolute', top: 0, width: 68, marginLeft: -34, backgroundColor: color.violet, color: 'white', fontSize: 12, textAlign: 'center', borderRadius: 14, overflow: 'hidden', paddingVertical: 2 },
-  hours: { position: 'absolute', bottom: 0, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
+  selector: { marginHorizontal: 23, flexDirection: 'row', gap: 7, alignItems: 'center', minHeight: 44 },
+  hours: { marginHorizontal: 23, fontSize: 13, lineHeight: 18 },
+  overview: { flexDirection: 'row', marginHorizontal: 14, marginTop: 17, marginBottom: 21, flexWrap: 'wrap', rowGap: 8 },
+  stat: { alignItems: 'center', justifyContent: 'center', minHeight: 78, borderRadius: 19, paddingVertical: 6 },
+  selected: { backgroundColor: 'white', boxShadow: '0 3px 10px #4123830A' },
+  divider: { position: 'absolute', left: 0, height: 39, width: 1, backgroundColor: '#D4C8EB' },
+  count: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 31, lineHeight: 41, letterSpacing: -1 },
+  caption: { fontSize: 13, lineHeight: 20, textAlign: 'center', fontFamily: 'DMSans_400Regular' },
   sheet: { flexGrow: 1, marginTop: -30, backgroundColor: color.paper, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 8, paddingHorizontal: 20, paddingBottom: 20 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   section: { fontSize: 18, letterSpacing: -0.6, flexShrink: 1 },
