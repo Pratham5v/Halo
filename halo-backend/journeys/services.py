@@ -190,6 +190,9 @@ def close_journey(journey, status, actor):
     journey.save(update_fields=["status", "closed_at", "updated_at"])
     journey.follow_ups.exclude(status=FollowUp.Status.RESOLVED).update(status=FollowUp.Status.RESOLVED)
     record_event(journey, JourneyEvent.Kind(status), actor)
+    if status == Journey.Status.ARRIVED:
+        from .reports import on_arrival
+        on_arrival(journey)
 
 
 @transaction.atomic

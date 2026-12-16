@@ -95,6 +95,9 @@ def push_payload(job, device):
     if not device.push_token or not device.user.is_active:
         return None
     has_halo_sounds = device.notification_sound_version == 1
+    if job.shift_id:
+        from journeys.reports import notification
+        return notification(job.shift, device.user_id, has_halo_sounds)
     if job.sos_alert_id:
         alert = job.sos_alert
         if alert.recipient_id != device.user_id or not visible_alerts(device.user).filter(pk=alert.pk).exists():

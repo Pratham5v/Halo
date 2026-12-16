@@ -82,6 +82,30 @@ class Journey(models.Model):
         ]
 
 
+class WorkShift(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    label = models.CharField(max_length=100)
+    day = models.DateField()
+    completed_at = models.DateTimeField(null=True)
+
+
+class ShiftMember(models.Model):
+    class Duty(models.TextChoices):
+        TRAVEL = "travel"
+        REMOTE = "remote"
+        LEAVE = "leave"
+        OPT_OUT = "opt_out"
+
+    shift = models.ForeignKey(WorkShift, related_name="members", on_delete=models.CASCADE)
+    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    duty = models.CharField(max_length=10, choices=Duty.choices)
+    journey = models.OneToOneField(Journey, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["shift", "employee"], name="one_member_per_shift")]
+
+
 class JourneyRecipient(models.Model):
     journey = models.ForeignKey(Journey, on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

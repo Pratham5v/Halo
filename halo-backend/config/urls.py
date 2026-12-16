@@ -11,6 +11,7 @@ from journeys.api import (
 )
 from journeys.places import PlaceSearchView
 from journeys.models import Journey
+from journeys.reports import ReportView
 from notifications.api import InboxView
 from sos.api import (
     EmergencyContactDetailView, EmergencyContactListView, SOSAlertListView,
@@ -23,6 +24,8 @@ def health(_request):
 
 
 api = [
+    path("work/reports/", ReportView.as_view()),
+    path("work/reports/<uuid:shift_id>/", ReportView.as_view()),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("me/", MeView.as_view()),
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
@@ -37,13 +40,13 @@ api = [
     path("journeys/", JourneyListView.as_view()),
     path("journeys/history/", JourneyHistoryView.as_view()),
     path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),
+    path("journeys/<uuid:journey_id>/location/", JourneyLocationView.as_view()),
     path("journeys/<uuid:journey_id>/save/", SaveRecentJourneyView.as_view()),
     path("journeys/<uuid:journey_id>/eta/", EtaView.as_view()),
     path("journeys/<uuid:journey_id>/arrive/", CloseJourneyView.as_view(final_status=Journey.Status.ARRIVED), name="arrive"),
     path("journeys/<uuid:journey_id>/cancel/", CloseJourneyView.as_view(final_status=Journey.Status.CANCELLED), name="cancel"),
     path("journeys/<uuid:journey_id>/contact-attempts/", ContactAttemptView.as_view()),
     path("journeys/<uuid:journey_id>/follow-ups/", FollowUpRequestView.as_view()),
-    path("journeys/<uuid:journey_id>/location/", JourneyLocationView.as_view()),
     path("follow-ups/<uuid:follow_up_id>/accept/", FollowUpAcceptView.as_view()),
     path("inbox/", InboxView.as_view()),
     path("emergency-contacts/", EmergencyContactListView.as_view()),
