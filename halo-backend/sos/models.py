@@ -29,6 +29,7 @@ class SOSIncident(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sos_incidents")
+    work_member = models.ForeignKey("journeys.ShiftMember", null=True, blank=True, on_delete=models.SET_NULL)
     journey = models.ForeignKey("journeys.Journey", on_delete=models.SET_NULL, null=True, blank=True)
     circle = models.ForeignKey("circles.Circle", on_delete=models.SET_NULL, null=True, blank=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.ACTIVE)

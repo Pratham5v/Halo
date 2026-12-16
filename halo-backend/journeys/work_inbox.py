@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from sos.models import ManagerUpdate
+from sos.models import ManagerUpdate, SOSIncident
 from sos.services import visible_alerts
 from .models import Journey, JourneyEvent, ShiftMember, WorkMessage, WorkShift
 from .services import idempotent, visible_journeys
@@ -59,14 +59,37 @@ def feeds(user, shifts, open_shift=None, thread=None):
             )
 
     acknowledgements = ManagerUpdate.objects.filter(manager=user, incident_id=OuterRef("incident_id"), kind="ack")
-    alerts = visible_alerts(user).filter(incident__journey_id__in=by_trip).annotate(responding=Exists(acknowledgements))
-    for item in alerts.select_related("incident"):
-        row, name = by_trip[item.incident.journey_id]
+    alerts = visible_alerts(user).filter(
+        Q(incident__journey_id__in=by_trip) | Q(incident__work_member__in=roster)
+    ).annotate(responding=Exists(acknowledgements))
+    for item in alerts.select_related("incident__work_member", "incident__sender"):
+        if item.incident.work_member_id:
+            if item.incident.work_member.shift_id not in result:
+                continue
+            row = result[item.incident.work_member.shift_id]
+            name = item.incident.sender.get_full_name()
+        else:
+            row, name = by_trip[item.incident.journey_id]
         event = dict(kind=item.kind, at=item.created_at, name=name, incident=str(item.incident_id))
         row["activity"].append(event)
         if item.kind == "sos_raised" and item.incident.status == "active":
             event["responding"] = item.responding
             row["alerts"].append(event)
+    own_incidents = SOSIncident.objects.filter(sender=user, work_member__in=roster).select_related(
+        "work_member"
+    ).annotate(acknowledged=Exists(ManagerUpdate.objects.filter(
+        incident_id=OuterRef("pk"), manager_id=OuterRef("work_member__shift__manager_id"), kind="ack"
+    )))
+    for incident in own_incidents:
+        row = result[incident.work_member.shift_id]
+        event = dict(name="You", kind="sos_raised", at=incident.started_at, incident=str(incident.pk),
+                     responding=incident.acknowledged)
+        row["activity"].append(event)
+        if incident.status == "active":
+            row["alerts"].append(event)
+        else:
+            row["activity"].append(dict(name="You", kind="sos_resolved", at=incident.resolved_at,
+                                        incident=str(incident.pk)))
     events = JourneyEvent.objects.filter(journey_id__in=by_trip).annotate(
         rank=Window(RowNumber(), partition_by=["journey__shiftmember__shift_id"], order_by="-id")
     ).filter(rank__lte=100).order_by("-id").defer("data")

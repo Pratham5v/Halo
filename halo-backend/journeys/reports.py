@@ -46,7 +46,8 @@ def report(shift):
 @transaction.atomic
 def complete(shift_id):
     shift = WorkShift.objects.select_for_update().get(pk=shift_id)
-    if shift.completed_at or not report(shift):
+    from sos.models import SOSIncident
+    if shift.completed_at or SOSIncident.objects.filter(work_member__shift=shift, status="active").exists() or not report(shift):
         return
     shift.completed_at = timezone.now()
     shift.save(update_fields=["completed_at"])

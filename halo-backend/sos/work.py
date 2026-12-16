@@ -3,7 +3,7 @@ from math import asin, cos, radians, sin, sqrt
 
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.shortcuts import get_object_or_404
@@ -27,8 +27,11 @@ def managed_incident(user, pk, lock=False):
     trips = visible_journeys(user).filter(shiftmember__shift__manager=user,
                                          shiftmember__employee_id=F("sender_id"))
     alerts = visible_alerts(user).filter(kind="sos_raised")
-    incidents = SOSIncident.objects.filter(pk__in=alerts.values("incident_id"),
-                                           journey__in=trips, sender_id=F("journey__sender_id"))
+    assigned = SOSIncident.objects.filter(
+        Q(journey__in=trips, sender_id=F("journey__sender_id"), work_member=None)
+        | Q(work_member__shift__manager=user, work_member__employee_id=F("sender_id"))
+    )
+    incidents = SOSIncident.objects.filter(pk__in=alerts.values("incident_id")).filter(pk__in=assigned.values("pk"))
     if lock:
         return get_object_or_404(incidents.select_for_update(), pk=pk)
     return get_object_or_404(incidents.select_related("sender", "journey__shiftmember"), pk=pk)
@@ -40,7 +43,7 @@ def nearby_teammates(user, incident):
         return []
     now = timezone.now()
     trips = visible_journeys(user).filter(
-        shiftmember__shift_id=incident.journey.shiftmember.shift_id, shiftmember__duty="travel",
+        shiftmember__shift_id=(incident.work_member or incident.journey.shiftmember).shift_id, shiftmember__duty="travel",
         shiftmember__employee_id=F("sender_id"), sender__is_active=True, status="active",
         live_session__isnull=False, live_point__isnull=False, alert_at__gt=now,
         live_recipients__contains=[user.pk],
@@ -68,12 +71,12 @@ class WorkIncidentView(APIView):
     @extend_schema(exclude=True)
     def get(self, request, pk):
         incident = managed_incident(request.user, pk)
-        member = incident.journey.shiftmember
+        member = incident.work_member or incident.journey.shiftmember
         updates = incident.manager_updates.filter(manager=request.user).order_by("-pk")
         return Response(dict(
             incident=SOSIncidentSerializer(incident, context={"request": request}).data,
             name=incident.sender.get_full_name() or "Team member",
-            shift=str(member.shift_id), thread=str(member.pk), journey=str(incident.journey_id),
+            shift=str(member.shift_id), thread=str(member.pk), journey=str(incident.journey_id) if incident.journey_id else None,
             nearby=nearby_teammates(request.user, incident) if request.query_params.get("nearby") == "1" else [],
             updates=list(updates.values("kind", "body", "created_at")),
         ))

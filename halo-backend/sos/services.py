@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from accounts.models import DeviceInstallation
 from circles.models import Circle, Membership
-from journeys.models import Journey
+from journeys.models import Journey, ShiftMember
 from journeys.services import Conflict, OPEN_STATUSES
 from notifications.models import NotificationOutbox
 
@@ -25,7 +25,8 @@ def shared_memberships(sender_id):
 
 def visible_alerts(user):
     return SOSAlert.objects.filter(recipient=user, recipient__is_active=True).filter(
-        Q(incident__circle__memberships__user=user, incident__circle__memberships__active=True)
+        Q(incident__work_member__shift__manager=user, incident__work_member__employee_id=F("incident__sender_id"))
+        | Q(incident__circle__memberships__user=user, incident__circle__memberships__active=True)
         | (Q(contact__halo_user=user) & Q(Exists(shared_memberships(OuterRef("incident__sender_id")).filter(user=user))))
     )
 
@@ -44,7 +45,7 @@ def record_alerts(alerts):
 
 
 @transaction.atomic
-def start_incident(sender, *, journey_id=None, circle_id=None, notify_contacts=False):
+def start_incident(sender, *, journey_id=None, circle_id=None, notify_contacts=False, work_shift_id=None):
     if circle_id and notify_contacts:
         raise ValidationError("Choose one alert audience.")
     get_user_model().objects.select_for_update().get(pk=sender.pk)
@@ -65,14 +66,22 @@ def start_incident(sender, *, journey_id=None, circle_id=None, notify_contacts=F
         recipients = list(Membership.objects.filter(circle=circle, active=True, user__is_active=True)
                           .exclude(user=sender).values_list("user_id", flat=True))
 
-    incident = SOSIncident.objects.create(sender=sender, circle=circle, journey=journey)
+    member = None
+    if work_shift_id:
+        member = get_object_or_404(ShiftMember.objects.select_related("shift"), employee=sender,
+                                   shift_id=work_shift_id, shift__manager__is_active=True)
+        if member.shift.manager_id == sender.pk or (journey and member.journey_id != journey.pk):
+            raise ValidationError("Use the assigned work journey.")
+        if member.shift.manager_id not in recipients:
+            recipients.append(member.shift.manager_id)
+    incident = SOSIncident.objects.create(sender=sender, circle=circle, journey=journey, work_member=member)
     alerts = [SOSAlert(incident=incident, recipient_id=user_id, kind=SOSAlert.Kind.RAISED) for user_id in recipients]
     if notify_contacts:
         eligible = shared_memberships(sender.pk).exclude(user=sender).values("user_id")
         contacts = EmergencyContact.objects.filter(owner=sender, halo_user_id__in=eligible)
         alerts.extend(
             SOSAlert(incident=incident, recipient_id=contact.halo_user_id, contact=contact, kind=SOSAlert.Kind.RAISED)
-            for contact in contacts
+            for contact in contacts if contact.halo_user_id not in recipients
         )
     record_alerts(alerts)
     return incident
@@ -113,11 +122,15 @@ def resolve_incident(sender, incident_id):
     members = Membership.objects.filter(circle_id=incident.circle_id, active=True, user__is_active=True)
     eligible = shared_memberships(sender.pk).values("user_id")
     recipients = incident.alerts.filter(kind=SOSAlert.Kind.RAISED).filter(
-        Q(recipient_id__in=members.values("user_id"))
+        Q(recipient_id=F("incident__work_member__shift__manager_id"))
+        | Q(recipient_id__in=members.values("user_id"))
         | Q(recipient_id__in=eligible, contact__halo_user_id=F("recipient_id"))
     ).values_list("recipient_id", "contact_id")
     record_alerts([
         SOSAlert(incident=incident, recipient_id=user_id, contact_id=contact_id, kind=SOSAlert.Kind.RESOLVED)
         for user_id, contact_id in recipients
     ])
+    if incident.work_member_id:
+        from journeys.reports import complete
+        complete(incident.work_member.shift_id)
     return incident

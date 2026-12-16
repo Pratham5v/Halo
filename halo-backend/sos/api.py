@@ -67,6 +67,7 @@ class EmergencyContactDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class SOSIncidentInput(serializers.Serializer):
+    work_shift_id = serializers.UUIDField(required=False)
     journey_id = serializers.UUIDField(required=False)
     circle_id = serializers.UUIDField(required=False)
     notify_contacts = serializers.BooleanField(required=False, default=False)
