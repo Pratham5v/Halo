@@ -9,6 +9,9 @@ import { SessionNotice } from '../components/SessionNotice';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
 
+import { PreviewMap } from '../components/RealJourneyMap';
+import { directions, type Route } from '../directions';
+
 type Editor = 'eta' | 'grace' | 'sharing';
 const alertOptions = [5, 10, 15, 20, 30, 45, 60];
 
@@ -52,6 +55,9 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   const showPlate = mode === 'transit' || mode === 'cab';
   const normalizedPlate = plate.trim().toUpperCase();
   const validPlate = !showPlate || /^[A-Z0-9 -]*$/.test(normalizedPlate);
+  const origin = trip?.origin_current ? from?.place : trip?.origin_place ?? from?.place;
+  const destination = trip?.destination_place ?? to?.place;
+  const routeKey = JSON.stringify([origin, destination, mode]);
   const alertAt = eta + grace * 60_000;
   const etaChoice = parseClockTime(etaDraft);
   const canDemoRoute = Boolean(isDemo && trip && !trip.origin_current && !trip.origin_place && !trip.destination_place);
@@ -135,6 +141,9 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
       </View>
 
       <View style={styles.group}>
+        {mode === 'transit' ? <Quiet>Set your arrival time manually for public transit.</Quiet> :
+          origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} setEta={setEta} /> :
+          ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
         <View style={styles.timing}>
           <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
           <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
@@ -230,3 +239,33 @@ const styles = StyleSheet.create({
   sharingText: { flex: 1, gap: 1 },
   change: { minHeight: 44, paddingHorizontal: 2 },
 });
+
+function PlanPreview({ from, to, walking, setEta }: {
+  from: { latitude: number; longitude: number }; to: { latitude: number; longitude: number };
+  walking: boolean; setEta: (value: number) => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<(Route & { eta: number }) | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (!attempt) return;
+    const controller = new AbortController();
+    let current = true;
+    const timer = setTimeout(() => controller.abort(), 12000);
+    void directions([from.longitude, from.latitude], [to.longitude, to.latitude], walking, controller.signal)
+      .then(route => { if (current) setResult({ ...route, eta: estimateArrival(route.minutes) }); })
+      .catch(() => { if (current) setError(true); }).finally(() => clearTimeout(timer));
+    return () => { current = false; clearTimeout(timer); controller.abort(); };
+  }, [attempt, from.latitude, from.longitude, to.latitude, to.longitude, walking]);
+  const busy = !!attempt && !error && !result;
+  return <View style={{ gap: 8 }}>
+    {result && <>
+      <PreviewMap points={result.points} />
+      <Strong>{result.km.toFixed(1)} km · {result.minutes} min · Mapbox</Strong>
+      <Button variant="secondary" label={'Use ETA · ' + formatTime(new Date(result.eta).toISOString())} onPress={() => setEta(result.eta)} />
+    </>}
+    {!result && <Quiet>{error ? 'Route unavailable. You can still set an arrival time.' : 'Preview sends these two places to Mapbox.'}</Quiet>}
+    <Button label={result ? 'Refresh estimate' : error ? 'Retry route' : 'Preview route'} variant={result ? 'link' : 'secondary'}
+      busy={busy} onPress={() => { setResult(null); setError(false); setAttempt(attempt + 1); }} />
+  </View>;
+}

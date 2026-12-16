@@ -33,7 +33,8 @@ async function savePlacement(placement: Placement) {
   else await SecureStore.setItemAsync(preferenceKey, json);
 }
 
-export function FloatingSOS({ mapHeight, bottomClearance, onPress, onHoldChange }: {
+export function FloatingSOS({ mapHeight, bottomClearance, onPress, onEdgeChange, onHoldChange }: {
+  onEdgeChange?: (edge: Placement['edge']) => void;
   mapHeight: number; bottomClearance: number; onPress: () => void; onHoldChange: (held: boolean) => void;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -50,6 +51,7 @@ export function FloatingSOS({ mapHeight, bottomClearance, onPress, onHoldChange 
   const x = placement.edge === 'left' ? sideInset : right;
   const y = topInset + placement.vertical * (bottom - topInset);
   const hasLayout = width > 0;
+  useEffect(() => { onEdgeChange?.(placement.edge); }, [placement.edge, onEdgeChange]);
 
   useEffect(() => {
     let current = true;

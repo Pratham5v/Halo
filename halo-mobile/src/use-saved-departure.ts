@@ -26,7 +26,7 @@ export function useSavedDeparture(fromSheet = false) {
       return;
     }
     const circle = journeyCircle(eligibleCircles(data.circles, data.me.id), trip.default_circle_id);
-    if (!circle || trip.origin_current) {
+    if (!circle || trip.origin_current || (trip.origin_place && trip.destination_place)) {
       plan(trip);
       return;
     }

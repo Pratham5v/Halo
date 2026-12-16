@@ -6,6 +6,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import type { Journey } from '../api';
 import { FloatingSOS } from '../components/FloatingSOS';
 import { JourneyMap } from '../components/RouteArt';
+import { RealJourneyMap } from '../components/RealJourneyMap';
 import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
 import { formatTime } from '../session';
 
@@ -21,12 +22,13 @@ export function LiveJourney({
 }) {
   const { height } = useWindowDimensions();
   const [holdingSOS, setHoldingSOS] = useState(false);
+  const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');
   const compact = height < 720;
   const mapHeight = Math.min(432, Math.max(225, Math.round(height * (compact ? 0.39 : 0.47))));
   const due = Date.parse(trip.expected_arrival_at);
   const left = Date.parse(trip.started_at);
   const minutes = Math.max(0, Math.ceil((due - clock) / 60_000));
-  const status = minutes > 0 ? 'On time' : clock < Date.parse(trip.alert_at) ? 'Grace period' : 'Check-in due';
+  const status = minutes > 0 ? (trip.uses_real_places ? 'In progress' : 'On time') : clock < Date.parse(trip.alert_at) ? 'Grace period' : 'Check-in due';
   const elapsed = Math.min(1, Math.max(0, (clock - left) / Math.max(1, due - left)));
   const origin = trip.saved_trip?.origin_label ?? 'Start';
   const destination = trip.saved_trip?.destination_label ?? 'Destination';
@@ -36,7 +38,9 @@ export function LiveJourney({
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} scrollEnabled={!holdingSOS}
         refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={color.violet} />}>
         <View>
-          <JourneyMap origin={origin} destination={destination} progress={simulated ? progress : 0} height={mapHeight} />
+          {trip.uses_real_places
+            ? <RealJourneyMap sosEdge={sosEdge} trip={trip} height={mapHeight} />
+            : <JourneyMap origin={origin} destination={destination} progress={simulated ? progress : 0} height={mapHeight} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Icon name="chevron-back" size={21} tint={ink} />
@@ -44,7 +48,7 @@ export function LiveJourney({
           {simulated ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel="Demo battery, 72 percent">
             <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>72%</Strong>
           </View> : null}
-          <FloatingSOS mapHeight={mapHeight} bottomClearance={sheetOverlap + 12} onPress={onSos} onHoldChange={setHoldingSOS} />
+          <FloatingSOS onEdgeChange={setSosEdge} mapHeight={mapHeight} bottomClearance={sheetOverlap + (trip.uses_real_places ? 36 : 12)} onPress={onSos} onHoldChange={setHoldingSOS} />
         </View>
 
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
@@ -59,7 +63,7 @@ export function LiveJourney({
           </View>
           <View style={styles.eta}>
             <Text accessibilityRole="header" style={[styles.etaValue, compact && styles.etaCompact]}>{minutes ? `${minutes} min` : 'Check in now'}</Text>
-            {minutes ? <Quiet style={styles.destination}>{goingHome ? 'to home' : `to ${destination}`}</Quiet> : null}
+            {minutes ? <Quiet style={styles.destination}>{trip.uses_real_places ? 'to check-in' : goingHome ? 'to home' : `to ${destination}`}</Quiet> : null}
           </View>
 
           <JourneyTimeline started={trip.started_at} expected={trip.expected_arrival_at} alert={trip.alert_at} elapsed={elapsed} />

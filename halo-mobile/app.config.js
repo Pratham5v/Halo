@@ -25,13 +25,14 @@ module.exports = {
   },
   web: { favicon: "./assets/favicon.png", bundler: "metro" },
   plugins: [
+    "@rnmapbox/maps",
     "expo-router",
     "expo-font",
     "expo-web-browser",
     ["expo-location", {
       locationWhenInUsePermission: "Allow Halo to use your location to fill in a place you choose.",
-      isAndroidBackgroundLocationEnabled: false,
-      isAndroidForegroundServiceEnabled: false,
+      isAndroidBackgroundLocationEnabled: true,
+      isAndroidForegroundServiceEnabled: true,
     }],
     ["expo-notifications", {
       defaultChannel: "journey-updates",
