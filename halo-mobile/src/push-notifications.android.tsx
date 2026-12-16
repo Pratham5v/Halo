@@ -25,7 +25,7 @@ export function PushNotifications() {
 }
 
 function AndroidNotifications() {
-  const { account, api } = useSession();
+  const { account, api, employee } = useSession();
   const { mode } = useWorkMode();
   const router = useRouter();
   const pathname = usePathname();
@@ -59,14 +59,14 @@ function AndroidNotifications() {
     const shift = data?.shift_id;
     if (typeof shift === 'string' && data?.kind === 'shift_complete') {
       if (uuid.test(shift) || (shift === 'demo' && data.demoKey === 'halo.work.evening.v1.' + encodeURIComponent(account ?? '').replaceAll('%', '_'))) {
-        if (mode !== 'work') return;
+        if (mode !== 'work' || employee) return;
         router.navigate({ pathname: '/shift-report', params: { id: shift } });
       }
       return;
     }
     const incidentId = data?.incident_id;
     if (typeof incidentId === 'string' && uuid.test(incidentId)) {
-      if (mode === 'work' && data?.kind === 'sos_raised') {
+      if (!employee && mode === 'work' && data?.kind === 'sos_raised') {
         router.navigate({ pathname: '/work-sos', params: { id: incidentId } });
       } else if (pathname !== `/sos-alert/${incidentId}`) {
         router.navigate({ pathname: '/sos-alert/[id]', params: { id: incidentId } });
@@ -77,7 +77,7 @@ function AndroidNotifications() {
     if (typeof journeyId === 'string' && uuid.test(journeyId) && pathname !== `/journey/${journeyId}`) {
       router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
     }
-  }, [account, api, navigationKey, pathname, response, router, mode]);
+  }, [account, api, navigationKey, pathname, response, router, mode, employee]);
 
   return null;
 }

@@ -22,9 +22,9 @@ function openSOSAlert(item: SOSAlert) {
 }
 
 export default function Inbox() {
-  const { account } = useSession();
+  const { account, employee } = useSession();
   const { mode } = useWorkMode();
-  if (mode === 'work') return <WorkInbox key={account ?? 'local'} />;
+  if (mode === 'work') return <WorkInbox key={(account ?? 'local')+employee} />;
   return <InboxContent key={account ?? 'local'} />;
 }
 

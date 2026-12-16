@@ -33,7 +33,7 @@ export default function Layout() {
 }
 
 function Navigator() {
-  const { ready, account } = useSession();
+  const { ready, account, employee } = useSession();
   if (!ready) return null;
 
   return (
@@ -56,7 +56,10 @@ function Navigator() {
           <Stack.Screen name="trip-sharing" />
           <Stack.Screen name="quick-checkin" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen name="sos-alert/[id]" /><Stack.Screen name="work-journey" /><Stack.Screen name="employee" /><Stack.Screen name="work-sos" /><Stack.Screen name="shift-report" />
+          <Stack.Screen name="sos-alert/[id]" />
+          <Stack.Protected guard={!employee}>
+            <Stack.Screen name="work-journey" /><Stack.Screen name="employee" /><Stack.Screen name="work-sos" /><Stack.Screen name="shift-report" />
+          </Stack.Protected>
         </Stack.Protected>
       </Stack>
       {account ? <PushNotifications /> : null}

@@ -17,7 +17,7 @@ export default function Daybook() {
 }
 
 function DaybookContent() {
-  const { api, data, refresh, refreshing } = useSession();
+  const { api, data, refresh, refreshing, employee, account } = useSession();
   const [menu, setMenu] = useState<SavedTrip>();
   const [deleting, setDeleting] = useState(false);
   const manage = useAction();
@@ -39,16 +39,29 @@ function DaybookContent() {
     return () => clearInterval(interval);
   }, []);
   const trips = data?.trips.filter(item => item.quick_access !== false) ?? [];
+  if (employee) trips.sort((a,b)=>Number(b.destination_label==='Home')-Number(a.destination_label==='Home'));
   const trip = trips.find(item => item.id === selectedId) ?? trips.find(item => item.is_pinned) ?? trips[0];
   const circles = data ? eligibleCircles(data.circles, data.me.id) : [];
   const circle = journeyCircle(circles, trip?.default_circle_id);
   const names = circle?.members.filter(member => member.user_id !== data?.me.id).map(member => member.name || 'Circle member') ?? [];
   const eta = trip ? estimateArrival(trip.estimated_minutes, now) : undefined;
   const goingHome = trip?.destination_label.toLowerCase() === 'home';
-  const origin = trip?.origin_label === 'Work' ? 'work' : trip?.origin_label;
+  const origin = employee && trip?.origin_label === 'Office' ? 'the office' : employee && trip?.origin_label === 'Home' ? 'home' : trip?.origin_label === 'Work' ? 'work' : trip?.origin_label;
   const arrival = goingHome ? 'Home' : trip && trip.destination_label.length <= 16 ? trip.destination_label : 'Arriving';
   const departure = origin && origin.length <= 24 && !trip?.origin_current ? `Leaving ${origin}.\n` : '';
   const active = depart.active;
+  const shift = data?.shift;
+  const blocked = employee && data && !active && (!shift || shift.duty!=='travel' ||
+    ((shift.completed || shift.trip_status==='arrived') && account!=='WorkMaya') || !circle);
+  if (blocked) return <Page onSos={()=>router.push('/sos')} onRefresh={refresh} refreshing={refreshing}>
+    <Title compact>{!shift?'No shift yet.':shift.completed || shift.trip_status==='arrived'?'Shift complete.':'My commute'}</Title>
+    <SessionNotice/>
+    <Copy>{!shift?'Your commute will appear here once your manager assigns a shift.':
+      shift.completed || shift.trip_status==='arrived'?'Your arrival is recorded. You can review your journey history below.':
+      shift.duty!=='travel'?'No travel is scheduled for this shift.':'You need a private circle with your shift manager to share this commute.'}</Copy>
+    <Button label="View my shift" onPress={()=>router.navigate('/circles')}/>
+    <Button variant="secondary" label="All journeys" onPress={()=>router.push('/all-journeys')}/>
+  </Page>;
   const activeTripIndex = trips.findIndex(item => item.id === active?.saved_trip_id);
   const activeVariant = active?.route?.origin_label.toLowerCase() === 'work' &&
     active.route.destination_label.toLowerCase() === 'home' ? 0 : 1 + Math.max(0, activeTripIndex) % 3;
@@ -62,7 +75,7 @@ function DaybookContent() {
 
   return <Page onSos={() => router.push('/sos')} onRefresh={() => void refresh()} refreshing={refreshing}
     footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
-    {!data ? <><Title>Daybook</Title><SessionNotice /></> : active ?
+    {!data ? <><Title>{employee?'Commute':'Daybook'}</Title><SessionNotice /></> : active ?
       <ActiveDaybook key={active.id} journey={active} now={now} viewportHeight={viewportHeight} variant={activeVariant}
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
@@ -74,7 +87,7 @@ function DaybookContent() {
           depart.action.clear();
         }} onAdd={() => depart.plan()} />}>
         {trip && eta ? <>
-          <Strong style={styles.eyebrow}>{goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
+          <Strong style={styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
           <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
         </> : <>
           <Title compact>Where are you headed?</Title>
@@ -87,9 +100,9 @@ function DaybookContent() {
             <Icon name="people-outline" tint={color.violet} size={22} />}
           <View style={styles.sharingCopy}>
             <Strong>{names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}</Strong>
-            <Quiet style={styles.sharingDetail}>{circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
+            <Quiet style={styles.sharingDetail}>{employee ? 'Shift manager · Updates only' : circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
           </View>
-          <Button label="Edit" variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, true)} />
+          <Button label={employee?'Plan':'Edit'} variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, !employee)} />
         </View> : null}
         <View style={styles.shortcuts}>
           <Shortcut icon="time-outline" label="Quick check-in" onPress={() => router.push('/quick-checkin')} />

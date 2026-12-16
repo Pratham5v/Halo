@@ -36,7 +36,7 @@ export default function PlanJourney() {
 function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
 }) {
-  const { api, isDemo, refresh } = useSession();
+  const { api, isDemo, refresh, data } = useSession();
   const action = useAction();
   const [mode, setMode] = useState<TravelMode>(trip?.default_mode ?? 'cab');
   const [plate, setPlate] = useState('');
@@ -82,6 +82,7 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
     void action.run(async () => {
       if (eta <= Date.now()) throw new Error('Set an arrival time in the future.');
       const result = await api.start({
+        work_shift_id: data?.shift?.id,
         circle_id: circle.id,
         ...(trip ? { saved_trip_id: trip.id, ...(trip.origin_current && from ? { origin_label: from.label } : {}) }
           : from && to ? { route: {

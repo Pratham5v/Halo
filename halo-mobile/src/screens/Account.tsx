@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useWorkMode } from '../work-mode';
 import { StyleSheet, View } from 'react-native';
@@ -14,7 +15,7 @@ export default function Account() {
 
 function AccountContent() {
   const { mode } = useWorkMode();
-  const { account, data, api, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const action = useAction();
   const switchAction = useAction();
   const [editing, setEditing] = useState(false);
@@ -52,13 +53,26 @@ function AccountContent() {
           }} />}
         </>
       ) : null}
+      {mode === 'work' && <Section title="Work perspective" panel>
+        <Row title={employee?'Return to manager view':'Use employee view'}
+          detail={isDemo ? (employee?'Switch back to Prathmesh':'Try a shift as Maya Rao') :
+            (employee?'Open the manager dashboard':'Your shift, commute and manager')}
+          leading={<Icon name={employee?'briefcase-outline':'route-outline'} tint={color.violet}/>}
+          onPress={switchAction.busy ? undefined : ()=>void switchAction.run(async()=>{
+            await switchPerspective();
+            setEditing(false);
+            if (employee && isDemo && data?.shift) {
+              router.replace({pathname:'/inbox',params:{workShift:data.shift.id}});
+            } else router.replace('/');
+          })}/>
+      </Section>}
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
         <Notice text={switchAction.error} />
         <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => void switchAction.run(resetDemoSignIn)} />
       </View> : isDemo ? (
         <Section title="Local demo accounts" panel>
           <Copy style={styles.accountIntro}>Switch roles to see the other side of a trip.</Copy>
-          {demoAccounts.filter(person => person.name !== 'Prathmesh').map(person => (
+          {demoAccounts.filter(person => !['Prathmesh','WorkMaya'].includes(person.name)).map(person => (
             <Row key={person.name} title={person.name} detail={person.name === account ? 'Current account' : undefined}
               leading={<Avatar name={person.name} />}
               trailing={person.name === account ? <Icon name="checkmark-circle" tint={color.violet} /> : undefined}

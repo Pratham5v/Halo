@@ -8,13 +8,18 @@ import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, sav
 import { demoCode, readDemoSignIn, saveDemoSignIn } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
 
-type Data = { me: Me; circles: Circle[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[] };
+import type { WorkFeed } from './work-inbox';
+
+type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[] };
 type Account =
   | ({ kind: 'demo' } & (typeof demoAccounts)[number])
   | { kind: 'cognito'; name: string; session: CognitoSession };
 export type Mode = 'personal' | 'work';
 type Session = {
   mode: Mode;
+  employee: boolean;
+  switchPerspective: () => Promise<void>;
+  selectShift: (id:string) => void;
   ready: boolean;
   api: ReturnType<typeof createApi> | null;
   account: string | null;
@@ -78,23 +83,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
-  const work = account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh';
+  const [employeeKey,setEmployeeKey] = useState('');
+  const [choice,setChoice] = useState('');
+  const employee = account?.kind === 'demo' ? account.name === 'WorkMaya' :
+    !!account?.session.work && employeeKey === account.name;
+  const work = account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh' || employee;
   const pathname = usePathname();
-  const personal = !work || pathname === '/sos' || pathname.startsWith('/sos-alert/');
+  const personal = employee || !work || pathname === '/sos' || pathname.startsWith('/sos-alert/');
   const refresh = useCallback(async (quiet = false) => {
     if (!api || !account) return;
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
-      const [me, circles, trips, journeys, inbox] = await Promise.all([
-        api.me(), personal ? api.circles() : [], !work ? api.savedTrips() : [],
+      const [me, allCircles, trips, journeys, inbox, feeds] = await Promise.all([
+        api.me(), personal ? api.circles() : [], employee || !work ? api.savedTrips() : [],
         personal ? api.journeys() : [], !work ? api.inbox() : [],
+        employee ? api.workInbox('', '') : [],
       ]);
+      const assignments = feeds.filter(f=>!f.manager);
+      const shift = assignments.find(f=>['active','overdue'].includes(f.trip_status ?? '')) ??
+        assignments.find(f=>f.id===choice && !f.completed) ?? assignments.find(f=>!f.completed) ?? assignments[0];
+      // Work journeys may only use a private audience with this shift's manager.
+      const circles = employee ? allCircles.filter(c=>c.members.length===2 &&
+        c.members.some(m=>m.user_id===shift?.manager_id)) : allCircles;
       if (sequence.current === attempt) {
         setSnapshot(previous => {
           if (!personal && previous?.account === account.name && !previous.data.circles.length &&
               !previous.data.journeys.length && JSON.stringify(previous.data.me) === JSON.stringify(me)) return previous;
-          return { account: account.name, data: { me, circles, trips, journeys, inbox } };
+          return { account: account.name, data: { me, circles, trips, journeys, inbox, assignments, shift } };
         });
         setFailure(null);
       }
@@ -103,7 +119,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       if (sequence.current === attempt) setRefreshing(false);
     }
-  }, [api, account, personal, work]);
+  }, [api, account, personal, work, employee, choice]);
 
   useEffect(() => {
     const initial = setTimeout(() => void refresh(true), 0);
@@ -124,6 +140,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const data = snapshot && snapshot.account === account?.name ? snapshot.data : null;
   const value: Session = {
     ready,
+    employee,
+    selectShift: setChoice,
+    switchPerspective: async () => {
+      if (!work || !account) return;
+      if (account.kind === 'demo') {
+        const next = demoAccounts.find(a=>a.name===(employee?'Prathmesh':'WorkMaya'));
+        if (!next) throw new Error('Employee demo is not configured. Reload Expo with the employee demo token.');
+        if (data?.journeys.some(j=>j.sender_id===data.me.id && j.location_active)) {
+          throw new Error('Stop live sharing before changing demo accounts.');
+        }
+        await leaveAccount(account.name,api);
+        if (usesAndroidPush) await changePushAccount(next.name,api);
+        await saveDemoSignIn(next.name);
+        setAccount({kind:'demo', ...next});
+      } else setEmployeeKey(employee?'':account.name);
+      sequence.current++;
+      setChoice('');
+      setSnapshot(null);
+      setFailure(null);
+    },
     mode: work ? 'work' : 'personal',
     api,
     account: account?.name ?? null,
@@ -148,6 +184,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(null, api).catch(() => undefined);
       await account.session.clear();
+      setEmployeeKey('');
       setSnapshot(null);
       setFailure(null);
       setAccount(null);
@@ -176,7 +213,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount(null);
     },
     switchAccount: async (name: string) => {
-      if (account?.kind !== 'demo' || account.name === 'Prathmesh' || name === 'Prathmesh') return;
+      if (account?.kind !== 'demo' || work || ['Prathmesh','WorkMaya'].includes(name)) return;
       const next = demoAccounts.find(item => item.name === name);
       if (!next || next.name === account.name) return;
       await leaveAccount(account.name, api);

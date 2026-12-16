@@ -31,7 +31,7 @@ const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
-  const { api, data, isDemo } = useSession();
+  const { api, data, isDemo, employee } = useSession();
   const action = useAction();
   const run = action.run;
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
@@ -48,7 +48,11 @@ export default function SOS() {
   const [clock, setClock] = useState(0);
   const sent = useRef(false);
   const userId = data?.me.id;
-  const journeyId = data?.journeys.find(journey => journey.sender_id === userId &&
+  const shift = employee && (isDemo || !data?.shift?.completed) ? data?.shift : undefined;
+  const manager = shift?.contacts[0]?.name;
+  const acknowledged = shift?.alerts.some(event=>event.incident===incident?.id && event.responding);
+  const shiftId = shift?.id;
+  const journeyId = employee ? (['active','overdue'].includes(shift?.trip_status ?? '') ? shift?.trip_id : undefined) : data?.journeys.find(journey => journey.sender_id === userId &&
     (journey.status === 'active' || journey.status === 'overdue'))?.id;
   const { width, height } = useWindowDimensions();
   const holdSize = Math.min(width - 40, height * 0.39, 328);
@@ -87,8 +91,8 @@ export default function SOS() {
     await run(async () => {
       let active;
       try {
-        active = await api.startSOS(journeyId).catch(error => {
-          if (journeyId && error instanceof ApiError && error.status === 404) return api.startSOS();
+        active = await api.startSOS(journeyId,shiftId).catch(error => {
+          if (journeyId && error instanceof ApiError && error.status === 404) return api.startSOS(undefined,shiftId);
           throw error;
         });
       } catch (error) {
@@ -111,7 +115,7 @@ export default function SOS() {
         setLocationPending(false);
       }
     });
-  }, [api, journeyId, run]);
+  }, [api, journeyId, run, shiftId]);
 
   useEffect(() => {
     if (mode !== 'sending') return;
@@ -257,7 +261,7 @@ export default function SOS() {
         {closing ? <Text accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text> :
           <Countdown remaining={remaining} fraction={(deadline - clock) / (SECONDS * 1000)} busy={action.busy} failed={failed} />}
         <Copy style={styles.darkCopy}>{closing ? 'Confirm you’re safe to close this alert.' :
-          available.length ? 'Emergency contacts linked to Halo will get an in-app alert.' : 'Halo will record your SOS. No linked emergency contacts yet.'}</Copy>
+          manager ? manager+' and linked emergency contacts will be alerted.' : available.length ? 'Emergency contacts linked to Halo will get an in-app alert.' : 'Halo will record your SOS. No linked emergency contacts yet.'}</Copy>
         {pin && canCancel ? <Keypad digits={digits} error={pinError} onDigit={pressDigit}
           prompt={closing ? 'Enter your PIN to confirm.' : 'Accidental? Enter your PIN to cancel.'} /> :
           !pin && canCancel && !closing ? <Button label="Cancel countdown" variant="secondary" style={styles.lightButton}
@@ -290,11 +294,12 @@ export default function SOS() {
         <LocationPanel label={locationPending ? 'Getting last known location…' : 'Location unavailable'} />}
       <View style={styles.card}>
         <Strong style={styles.cardHeading}>Emergency contacts</Strong>
+        {manager && <Strong>{manager} · {acknowledged?'Responding':'Shift manager'}</Strong>}
         {contacts.length ? contacts.slice(0, 2).map(contact => <View key={contact.id} style={styles.contactRow}>
           <Avatar name={contact.name} size={34} />
           <Strong style={styles.fill}>{contact.name}</Strong>
           <Quiet style={styles.contactBadge}>{contact.halo_user_id ? 'Linked to Halo' : 'Phone only'}</Quiet>
-        </View>) : <Quiet>No contacts saved.</Quiet>}
+        </View>) : !manager && <Quiet>No contacts saved.</Quiet>}
         {contacts.length > 2 ? <Quiet style={styles.small}>+{contacts.length - 2} more</Quiet> : null}
       </View>
       {contacts.length ? <Button label="Alert my contacts" variant="secondary" icon="people-outline"
@@ -316,7 +321,7 @@ export default function SOS() {
         <View style={styles.readyHeader}><Close onPress={leave} /><Strong style={styles.lightLabel}>SOS</Strong></View>
         <View style={[styles.intro, styles.center, styles.readyIntro]}>
           <Title compact>Need help?</Title>
-          <Copy style={styles.centerText}>Hold to alert your emergency contacts and share your location.</Copy>
+          <Copy style={styles.centerText}>{manager ? 'Hold to alert your manager and emergency contacts with your location.' : 'Hold to alert your emergency contacts and share your location.'}</Copy>
         </View>
       </View>
     </View>
@@ -327,8 +332,8 @@ export default function SOS() {
           {available.length ? <AvatarStack names={available.slice(0, 2).map(contact => contact.name)} size={28} /> :
             <Icon name="people-outline" tint={color.violet} />}
           <View style={styles.fill}>
-            <Strong style={styles.cardHeading}>Emergency contacts</Strong>
-            <Quiet style={styles.small}>{available.length ? `${available.length} linked to receive in-app alerts` : 'Link contacts to receive in-app alerts'}</Quiet>
+            <Strong style={styles.cardHeading}>{manager ? manager+' · Manager' : 'Emergency contacts'}</Strong>
+            <Quiet style={styles.small}>{manager ? 'Shift manager + '+available.length+' linked contacts' : available.length ? `${available.length} linked to receive in-app alerts` : 'Link contacts to receive in-app alerts'}</Quiet>
           </View>
           <Button label="Edit" variant="link" onPress={() => setPanel('contacts')} />
         </View>

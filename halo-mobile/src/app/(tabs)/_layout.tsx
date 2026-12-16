@@ -3,6 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName, color } from '../../components/ui';
+import { useSession } from '../../session';
 import { useWorkMode } from '../../work-mode';
 
 const tabs = [
@@ -13,11 +14,14 @@ const tabs = [
 ] as const satisfies { name: string; title: string; icon: IconName }[];
 
 export default function TabLayout() {
+  const { employee } = useSession();
   const { mode } = useWorkMode();
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const visibleTabs = tabs.map(tab => {
     if (mode !== 'work') return tab;
+    if (employee && tab.name === 'index') return { ...tab, title:'Commute', icon:'route-outline' as const };
+    if (employee && tab.name === 'circles') return { ...tab, title:'My shift', icon:'briefcase-outline' as const };
     if (tab.name === 'index') return { ...tab, title: 'Journeys', icon: 'route-outline' as const };
     if (tab.name === 'circles') return { ...tab, title: 'Teams' };
     return tab;

@@ -17,14 +17,15 @@ const isDemo = (feed:WorkFeed) => feed.id.startsWith('demo-');
 const shiftOf = (feed:WorkFeed) => shifts[Number(feed.id.slice(5))];
 
 export function WorkInbox() {
-  const { api, account } = useSession();
+  const { api, account, employee, data } = useSession();
   const { complete, ready, checking, acknowledge, mayaSafe } = useWorkMode();
   const { workContact, workShift, workThread } = useLocalSearchParams<{workContact?:string; workShift?:string; workThread?:string}>();
-  const [tab,setTab] = useState<typeof tabs[number]>('Alerts');
+  const [tab,setTab] = useState<typeof tabs[number]>(employee?'Messages':'Alerts');
   const [choice,setChoice] = useState('');
   const [picker,setPicker] = useState(false);
   const [thread,setThread] = useState('');
   const [feeds,setFeeds] = useState<WorkFeed[]>([]);
+  const [loaded,setLoaded] = useState(false);
   const [problem,setProblem] = useState('');
   const [refreshing,setRefreshing] = useState(false);
   const [query,setQuery] = useState('');
@@ -42,17 +43,18 @@ export function WorkInbox() {
     pending.current = seq;
     const [real,demo] = await Promise.allSettled([
       cached ? Promise.resolve(null) : api.workInbox(openShift,target),
-      reason === 'poll' ? Promise.resolve(null) : demoFeeds(account,complete,checking,mayaSafe),
+      employee ? Promise.resolve([]) : reason === 'poll' ? Promise.resolve(null) : demoFeeds(account,complete,checking,mayaSafe),
     ]);
     if (seq !== serial.current) return;
     pending.current = 0;
+    setLoaded(true);
     const denied = real.status === 'rejected' && real.reason instanceof ApiError && [401,403].includes(real.reason.status ?? 0);
     if (real.status === 'fulfilled' && real.value) last.current = {key,time:Date.now()};
     if (real.status === 'rejected') last.current.time = 0;
     setFeeds(previous => {
       const assigned = real.status === 'fulfilled' ? real.value : null;
       const samples = demo.status === 'fulfilled' ? demo.value : null;
-      const next = [...(assigned ?? (denied ? [] : previous.filter(f => !isDemo(f)))),
+      const next = employee ? (assigned ?? (denied?[]:previous)).filter(f=>!f.manager) : [...(assigned ?? (denied ? [] : previous.filter(f => !isDemo(f)))),
         ...(samples ?? previous.filter(isDemo))];
       return JSON.stringify(next) === JSON.stringify(previous) ? previous : next;
     });
@@ -61,7 +63,7 @@ export function WorkInbox() {
       if (demo.status === 'rejected') return 'Could not load demo shifts.';
       return demo.value === null && previous === 'Could not load demo shifts.' ? previous : '';
     });
-  },[account,api,ready,complete,checking,mayaSafe,openShift,target]);
+  },[account,api,ready,complete,checking,mayaSafe,openShift,target,employee]);
   useFocusEffect(useCallback(() => {
     void reload('focus');
     const tick = setInterval(() => { if (AppState.currentState === 'active') void reload('poll'); },15000);
@@ -69,6 +71,13 @@ export function WorkInbox() {
     return () => { serial.current++; pending.current=0; clearInterval(tick); listener.remove(); };
   },[reload]));
   useFocusEffect(useCallback(() => {
+    if (workShift && !workThread && !employee) {
+      setChoice(workShift);
+      setThread('');
+      setTab('Alerts');
+      router.setParams({workShift:undefined});
+      return;
+    }
     if (workShift && workThread) {
       setChoice(workShift);
       setTab('Messages');
@@ -81,8 +90,10 @@ export function WorkInbox() {
     setTab('Messages');
     setThread('person-' + workContact);
     router.setParams({workContact:undefined});
-  },[workContact,workShift,workThread]));
-  const feed = feeds.find(f => f.id === choice) ?? (!choice ? feeds[0] : undefined);
+  },[workContact,workShift,workThread,employee]));
+  const feed = feeds.find(f => f.id === choice) ?? (!choice ?
+    (employee ? feeds.find(f=>f.id===data?.shift?.id) : feeds.find(f=>f.alerts.some(e=>e.incident)) ??
+      feeds.find(f=>!isDemo(f) && (f.messages.length || f.activity.length)) ?? feeds.find(isDemo)) ?? feeds[0] : undefined);
   const events = useMemo(() => feed ? [...feed.activity].sort((a,b) => newest(a,b) || Number(!!b.report)-Number(!!a.report)) : [], [feed]);
   const previews = useMemo(() => new Map(feed?.messages.map(m => [m.thread,m])), [feed]);
   const chat = (id:string) => {
@@ -96,10 +107,15 @@ export function WorkInbox() {
     return <Conversation key={feed.id + thread} feed={feed} thread={thread} close={close} reload={reload} problem={problem}/>;
   }
   const sample = feed && isDemo(feed);
-  const avatar = (name:string) => <Avatar name={name.split(' ')[0]} size={39}/>;
+  const avatar = (name:string) => <Avatar name={employee && name==='You'?data?.me.first_name:name.split(' ')[0]} size={39}/>;
 
   function open(e:WorkEvent) {
     if (!feed) return;
+    if (employee && e.incident) {
+      if (feed.alerts.some(alert=>alert.incident===e.incident)) router.push('/sos');
+      else router.navigate('/circles');
+      return;
+    }
     if (e.report) router.push({pathname:'/shift-report',params:{id:e.report}});
     else if (feed.manager && e.incident && e.kind === 'sos_raised') {
       last.current.time = 0;
@@ -132,9 +148,11 @@ export function WorkInbox() {
       {t==='Alerts' && !!feed?.alerts.length && <View style={s.dot}/>}
     </Pressable>)}</View>
     {!!problem && <Notice text={problem} onRetry={() => void reload()}/>}
-    {!feed && !problem && <Quiet>{feeds.length ? 'Select a shift to continue.' : 'Loading shifts…'}</Quiet>}
+    {!feed && !problem && <Quiet>{feeds.length ? 'Select a shift to continue.' : employee && loaded ? 'No assigned shifts yet.' : 'Loading shifts…'}</Quiet>}
     {tab==='Alerts' && external.map(f => <Row key={f.id} title={f.label} detail={f.alerts.length + ' open alerts · ' + f.day} onPress={() => {setChoice(f.id);setThread('');setQuery('');}}/>)}
     {feed && tab==='Alerts' && <>
+      {feed.commutes?.map(t=><Row key={t.journey} title={t.name} detail={'Travelling · ETA '+clock(t.due)}
+        leading={avatar(t.name)} onPress={()=>router.push({pathname:'/journey/[id]',params:{id:t.journey}})}/>)}
       {feed.alerts.length ? <>
         <Strong>Needs attention · {feed.alerts.length}</Strong>
         {[...feed.alerts].sort((a,b) => Number(!!b.incident)-Number(!!a.incident) || newest(a,b)).map(e => {
@@ -142,7 +160,7 @@ export function WorkInbox() {
           return <View key={e.incident ?? e.journey} style={[s.card,sos && s.urgent]}>
             <View style={s.line}>{avatar(e.name)}<View style={s.flex}>
               <Strong style={{color:sos?'white':color.ink,fontSize:17}}>{e.name}</Strong>
-              <Strong style={{color:sos?'white':color.red,fontSize:13}}>{sos?(e.responding?'SOS active · You’re responding':'SOS active'):'Missed check-in'}</Strong>
+              <Strong style={{color:sos?'white':color.red,fontSize:13}}>{sos?(e.responding?(employee?'Manager responding':'SOS active · You’re responding'):'SOS active'):'Missed check-in'}</Strong>
             </View><Quiet style={{color:sos?'white':color.muted}}>{clock(e.at)}</Quiet></View>
             {!!e.due && <Quiet>Expected {clock(e.due)}{sample ? ' · Location 8:06 PM' : ''}</Quiet>}
             <Button label={sos?'Open SOS':'View journey'} variant={sos?'secondary':'primary'} style={sos?{backgroundColor:'white',borderWidth:0}:undefined} onPress={() => open(e)}/>

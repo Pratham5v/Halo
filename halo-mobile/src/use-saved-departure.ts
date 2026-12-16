@@ -37,6 +37,7 @@ export function useSavedDeparture(fromSheet = false) {
       let id: string;
       try {
         const journey = await api.start({
+          work_shift_id: data.shift?.id,
           saved_trip_id: trip.id, circle_id: circle.id, expected_arrival_at: retry.current.eta,
           is_checkin: false, note: '', grace_minutes: trip.default_grace_minutes ?? 10,
           travel_mode: trip.default_mode ?? 'cab', vehicle_plate: '', sharing_mode: 'updates_only',

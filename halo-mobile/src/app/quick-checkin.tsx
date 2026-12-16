@@ -6,7 +6,7 @@ import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Row, Section, St
 import { formatTime, useAction, useSession } from '../session';
 
 export default function QuickCheckin() {
-  const { api, data, refresh } = useSession();
+  const { api, data, refresh, employee } = useSession();
   const action = useAction();
   const [minutes, setMinutes] = useState('30');
   const [circleId, setCircleId] = useState('');
@@ -42,13 +42,13 @@ export default function QuickCheckin() {
           {[30, 60].map(value => <Pressable key={value} accessibilityRole="button" aria-selected={duration === value} onPress={() => setMinutes(String(value))} style={[styles.option, duration === value && styles.selected]}><Strong style={{ color: duration === value ? color.white : color.ink }}>{value === 30 ? '30 minutes' : '1 hour'}</Strong></Pressable>)}
         </View>
         <Field label="Custom time in minutes" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
-        <Quiet>{valid ? `Check in by ${formatTime(new Date(now + duration * 60000).toISOString())}. Your circle receives an overdue update 10 minutes later.` : 'Enter a whole number from 1 to 1439 minutes.'}</Quiet>
+        <Quiet>{valid ? `Check in by ${formatTime(new Date(now + duration * 60000).toISOString())}. ${employee?'Your manager':'Your circle'} receives an overdue update 10 minutes later.` : 'Enter a whole number from 1 to 1439 minutes.'}</Quiet>
       </Section>
       <Section title="Share with" panel>
         {circles.length ? circles.map(item => <Row key={item.id} title={item.name} detail={item.members.filter(member => member.user_id !== data?.me.id).map(member => member.name).join(', ')} selected={circle?.id === item.id} onPress={() => setCircleId(item.id)} />) : <Quiet>Add someone to a circle before starting a check-in.</Quiet>}
       </Section>
       <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Walking home from the metro" />
-      <Quiet>Your circle can see this note. Live location is off.</Quiet>
+      <Quiet>{employee?'Your manager':'Your circle'} can see this note. Live location is off.</Quiet>
     </Page>
   );
 }
