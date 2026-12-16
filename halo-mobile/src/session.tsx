@@ -1,3 +1,4 @@
+import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -47,6 +48,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     }, 'Bearer');
   }, [account]);
+  useEffect(() => {
+    bindLocationAccount(account?.name, api);
+    return () => bindLocationAccount();
+  }, [account, api]);
   const [snapshot, setSnapshot] = useState<{ account: string; data: Data } | null>(null);
   const [failure, setFailure] = useState<{ account: string; message: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -128,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signOutCognito: async () => {
       if (account?.kind !== 'cognito') return;
+      await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(null, api).catch(() => undefined);
       await account.session.clear();
       setSnapshot(null);
@@ -149,6 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount({ kind: 'demo', ...maya });
     },
     resetDemoSignIn: async () => {
+      if (account) await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(null, api);
       await saveDemoSignIn(false);
       setSnapshot(null);
@@ -159,6 +166,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (account?.kind !== 'demo') return;
       const next = demoAccounts.find(item => item.name === name);
       if (!next || next.name === account.name) return;
+      await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(name, api);
       setAccount({ kind: 'demo', ...next });
     },

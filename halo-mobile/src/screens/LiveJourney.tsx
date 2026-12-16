@@ -73,8 +73,8 @@ export function LiveJourney({
             <View style={styles.sharingCopy}>
               <Strong style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
               <View style={styles.privacy}>
-                <Icon name="lock-closed-outline" size={13} tint={color.muted} />
-                <Quiet style={styles.privacyText}>{trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
+                <Icon name={trip.live_recipients.length ? 'locate-outline' : 'lock-closed-outline'} size={13} tint={color.muted} />
+                <Quiet style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
               </View>
             </View>
           </View>

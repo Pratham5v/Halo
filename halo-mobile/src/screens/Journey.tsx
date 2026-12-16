@@ -6,6 +6,8 @@ import { ApiError, type Journey as TripJourney } from '../api';
 import { JourneyMap, Milestones } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
+import { PreviewMap } from '../components/RealJourneyMap';
+import { reconcileLocation, startSharing, stopSharing } from '../live-location';
 import { HomeSafe } from './HomeSafe';
 import { LiveJourney } from './LiveJourney';
 
@@ -24,7 +26,7 @@ export default function JourneyScreen() {
 }
 
 function JourneyContent({ id }: { id?: string }) {
-  const { api, data, isDemo, profileName, refresh, error: sessionError } = useSession();
+  const { account, api, data, isDemo, profileName, refresh, error: sessionError } = useSession();
   const action = useAction();
   const [journey, setJourney] = useState<TripJourney | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -38,6 +40,7 @@ function JourneyContent({ id }: { id?: string }) {
   const sequence = useRef(0);
   const openSOS = useCallback(() => router.push('/sos'), []);
 
+  const viewerId = data?.me.id;
   const load = useCallback(async () => {
     if (!id || !api) return;
     const current = ++sequence.current;
@@ -45,6 +48,7 @@ function JourneyContent({ id }: { id?: string }) {
       const next = await api.journey(id);
       if (current === sequence.current) {
         setJourney(next);
+        if (account && next.sender_id === viewerId) void reconcileLocation(account, next).catch(() => undefined);
         setLastSyncedAt(new Date().toISOString());
         setFailure(null);
       }
@@ -57,7 +61,7 @@ function JourneyContent({ id }: { id?: string }) {
         }
       }
     }
-  }, [api, id]);
+  }, [api, id, account, viewerId]);
 
   useEffect(() => {
     const initial = setTimeout(() => void load(), 0);
@@ -174,7 +178,8 @@ function JourneyContent({ id }: { id?: string }) {
     return (
       <Page {...pageProps} footer={<Dock><Button label="Back to my journey" onPress={() => changeMode('trip')} /></Dock>}>
         <Quiet>Circle preview · {trip.circle_name}</Quiet>
-        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+        {!!trip.live_recipients.length && <Quiet>Only {trip.recipients.filter(p => trip.live_recipients.includes(p.id)).map(p => p.name).join(', ')} can see the live position.</Quiet>}
+        <CircleTripView clock={clock} trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
       </Page>
     );
   }
@@ -241,6 +246,7 @@ function JourneyContent({ id }: { id?: string }) {
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')} onArrive={() => handler(() => api.arrive(trip.id))} onRefresh={() => void load()} error={error}>
         {syncNotice}
+        <SharingControl trip={trip} reload={load} />
         {tripDetails}
       </LiveJourney>
     );
@@ -301,7 +307,7 @@ function JourneyContent({ id }: { id?: string }) {
             <View style={styles.arrivalCheck}><Icon name="checkmark" tint={color.violet} size={24} /></View>
             <View style={styles.personCopy}>
               <Strong>{quick ? 'Check-in confirmed' : 'Arrival confirmed'}</Strong>
-              <Quiet>{routeShared ? 'Demo route sharing ended.' : 'Live location stayed off.'}</Quiet>
+              <Quiet>{trip.had_live_sharing ? 'Live sharing ended.' : routeShared ? 'Demo route sharing ended.' : 'Live location stayed off.'}</Quiet>
             </View>
           </View>
           {owner && recipients.length ? <View style={styles.people}>
@@ -354,7 +360,7 @@ function JourneyContent({ id }: { id?: string }) {
           {!footer ? error : null}
         </>
       ) : (
-        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+        <CircleTripView clock={clock} trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
       )}
       {activity.length && !(owner && open) && !overdue ? (
         <Disclosure title={arrival ? 'Earlier on this trip' : 'Activity'} icon="time-outline">
@@ -365,8 +371,8 @@ function JourneyContent({ id }: { id?: string }) {
   );
 }
 
-function CircleTripView({ trip, sender, expected, lastUpdated, progress }: {
-  trip: TripJourney; sender: string; expected: string; lastUpdated: string; progress: number;
+function CircleTripView({ clock, trip, sender, expected, lastUpdated, progress }: {
+  clock: number; trip: TripJourney; sender: string; expected: string; lastUpdated: string; progress: number;
 }) {
   const first = sender.split(' ')[0];
   const quick = Boolean(trip.is_checkin);
@@ -378,7 +384,7 @@ function CircleTripView({ trip, sender, expected, lastUpdated, progress }: {
     </View></View>
     <Copy>{quick ? 'Checking in by ' : 'Expected by '}<Strong style={{ fontSize: 17 }}>{expected}</Strong></Copy>
     {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
-    {route ? <>
+    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} /> : route ? <>
       <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={progress} />
       <Quiet>Demo route · Shared by {first}</Quiet>
     </> : <>
@@ -406,3 +412,56 @@ const styles = StyleSheet.create({
   option: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: '#BCA9CC', paddingHorizontal: 5 },
   optionSelected: { backgroundColor: color.violet, borderColor: color.violet },
 });
+
+function LivePosition({ clock, trip }: { clock: number; trip: TripJourney }) {
+  const point = trip.live_point;
+  if (!point) return <Quiet>Live sharing on · Waiting for a location</Quiet>;
+  const fresh = clock - Date.parse(point.captured_at) < 60000;
+  return <View style={{ gap: 10 }}>
+    <Strong>{fresh ? 'Live location' : 'Last known location'} · {formatTime(point.captured_at)}</Strong>
+    <PreviewMap points={[[point.longitude, point.latitude]]} />
+    <Button variant="secondary" label="Open in Google Maps" onPress={() => void Linking.openURL(
+      `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`
+    )} />
+  </View>;
+}
+
+function SharingControl({ trip, reload }: { trip: TripJourney; reload: () => Promise<void> }) {
+  const { account, api, refresh } = useSession();
+  const action = useAction();
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState<number[]>([]);
+  const people = trip.recipients.filter(p => p.id !== trip.sender_id);
+  const sharing = trip.live_recipients.length > 0;
+  const names = people.filter(p => trip.live_recipients.includes(p.id)).map(p => p.name).join(', ');
+  if (!account || !api || (!people.length && !sharing)) return null;
+  const submit = (stop: boolean) => void action.run(async () => {
+    try {
+      if (stop) await stopSharing(api, trip.id);
+      else await startSharing(account, api, trip, selected);
+      setEditing(false);
+    } finally {
+      await reload();
+      void refresh();
+    }
+  });
+  return <View style={{ gap: 8 }}>
+    {sharing && <>
+      <Strong>Live location · {names}</Strong>
+      <Quiet>{trip.live_point ? 'Last sent at ' + formatTime(trip.live_point.captured_at) : 'Waiting for a location update'}</Quiet>
+      <Button variant="secondary" label="Stop sharing" busy={action.busy} onPress={() => submit(true)} />
+    </>}
+    {!editing && <Button variant="link" disabled={action.busy} label={sharing ? 'Change people' : 'Share live location'}
+      onPress={() => { setSelected(trip.live_recipients); setEditing(true); action.clear(); }} />}
+    {editing && <>
+      <Strong>Who can follow you?</Strong>
+      <Quiet>Halo shares your location even while locked until you stop, the trip ends or your alert time passes. Choose “Allow all the time” on Android.</Quiet>
+      {people.map(p => <Row key={p.id} title={p.name} selected={selected.includes(p.id)}
+        trailing={selected.includes(p.id) ? <Icon name="checkmark-circle" tint={color.violet} /> : <Quiet>Select</Quiet>}
+        onPress={() => !action.busy && setSelected(ids => ids.includes(p.id) ? ids.filter(i => i !== p.id) : [...ids, p.id])} />)}
+      <Button label={sharing ? 'Update sharing' : 'Start sharing'} disabled={!selected.length} busy={action.busy} onPress={() => submit(false)} />
+      <Button variant="link" label="Cancel" disabled={action.busy} onPress={() => { setEditing(false); action.clear(); }} />
+    </>}
+    <Notice text={action.error} />
+  </View>;
+}

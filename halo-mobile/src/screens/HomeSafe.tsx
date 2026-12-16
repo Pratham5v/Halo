@@ -59,8 +59,8 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
               <Icon name={routeShared ? 'checkmark' : 'lock-closed-outline'} size={17} tint={violet} />
             </View>
             <View style={styles.copy}>
-              <Text style={styles.cardTitle}>{routeShared ? 'Demo route sharing ended' : 'Your live location stayed private'}</Text>
-              <Text style={styles.cardBody}>{routeShared ? 'Your Circle can no longer view the demo route.'
+              <Text style={styles.cardTitle}>{trip.had_live_sharing ? 'Live sharing ended' : routeShared ? 'Demo route sharing ended' : 'Your live location stayed private'}</Text>
+              <Text style={styles.cardBody}>{trip.had_live_sharing ? 'Your contacts can no longer see your location.' : routeShared ? 'Your Circle can no longer view the demo route.'
                 : extraUpdates || !sharedWith ? 'Live location was off for the entire trip.' : 'Only your departure and arrival were shared.'}</Text>
             </View>
           </View>

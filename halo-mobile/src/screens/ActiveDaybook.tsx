@@ -32,7 +32,7 @@ export function ActiveDaybook({ journey, now, viewportHeight, variant, onEditSha
     : route ? `On your way to ${route.destination_label}.` : 'On your way.';
   const summary = overdue ? `Check-in deadline was ${deadline}` : due ? 'Open your journey to check in.' :
     grace ? `Check in by ${deadline}` : quick ? null : `Expected by ${expected}`;
-  const sharing = journey.sharing_mode === 'demo_route' ? 'Demo route shared' :
+  const sharing = journey.location_active ? 'Live sharing on' : journey.sharing_mode === 'demo_route' ? 'Demo route shared' :
     journey.sharing_mode === 'updates_only' ? 'Updates only · Location private' : null;
   const heroLimit = viewportHeight && detailsHeight ? viewportHeight - detailsHeight - 16 : undefined;
   const intro = <>

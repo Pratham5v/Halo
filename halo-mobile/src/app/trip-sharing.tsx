@@ -29,10 +29,11 @@ export default function TripSharing() {
         <View style={[styles.option, styles.selected]}>
           <Icon name="lock-closed-outline" tint={color.violet} />
           <View style={styles.copy}>
-            <Strong>{journey.sharing_mode === 'demo_route' && journey.status === 'active' ? 'Trip updates and demo route' : 'Trip updates only'}</Strong>
-            <Quiet>Your live location stays private.</Quiet>
+            <Strong>{journey.location_active ? 'Live sharing on' : journey.sharing_mode === 'demo_route' && journey.status === 'active' ? 'Trip updates and demo route' : 'Trip updates only'}</Strong>
+            <Quiet>{journey.location_active ? 'Only selected contacts see your location.' : 'Live location is off.'}</Quiet>
           </View>
         </View>
+        {!journey.is_checkin && journey.status === 'active' && <Button label="Manage live sharing" onPress={() => router.push({ pathname: '/journey/[id]', params: { id: journey.id } })} />}
         <Copy>{savedTrip ? 'You can change the default Circle for future trips.' : 'Choose a different Circle when planning your next journey.'}</Copy>
         {savedTrip ? <Button label="Edit saved journey" variant="secondary" icon="pencil-outline"
           onPress={() => router.push({ pathname: '/save-journey', params: { tripId: savedTrip.id } })} /> : null}

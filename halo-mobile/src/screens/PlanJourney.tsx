@@ -177,6 +177,7 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
         <View style={styles.editor}>
           {circles.length ? <>
             <Strong>Who gets updates</Strong>
+            <Quiet>After starting, you can share live location with individual people in this circle.</Quiet>
             {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
               onPress={() => { setSelectedCircle(item.id); setShareRoute(false); }} />)}
           </> : null}
