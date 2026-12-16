@@ -56,7 +56,7 @@ function Navigator() {
           <Stack.Screen name="trip-sharing" />
           <Stack.Screen name="quick-checkin" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen name="sos-alert/[id]" /><Stack.Screen name="work-journey" />
+          <Stack.Screen name="sos-alert/[id]" /><Stack.Screen name="work-journey" /><Stack.Screen name="employee" /><Stack.Screen name="shift-report" />
         </Stack.Protected>
       </Stack>
       {account ? <PushNotifications /> : null}

@@ -15,6 +15,8 @@ export const color = {
 };
 
 const paths = {
+  'radio-wave': 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4 M8 8q-3 4 0 8 M16 8q3 4 0 8 M5 5q-6 7 0 14 M19 5q6 7 0 14',
+  'calendar': 'M4 20V5h16v15H4 M8 3v4m8-4v4M4 10h16',
   'arrow-forward': 'M4 12h15m-6-6 6 6-6 6',
   'route-outline': 'M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM21 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   'chevron-back': 'm15 5-7 7 7 7',

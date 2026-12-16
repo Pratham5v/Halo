@@ -1,1 +1,48 @@
-export { useSession as useWorkMode } from './session';
+import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { useSession } from './session';
+import { demoReport, stats } from './shift-report';
+
+type Mode = 'personal' | 'work';
+const Context = createContext({ mode: 'personal' as Mode,
+  checking: false, acknowledge: () => {}, complete: false, ready: false, finish: async (_value: boolean) => {} });
+
+export function WorkModeProvider({ children }: { children: ReactNode }) {
+  const { account, mode } = useSession();
+  const key = 'halo.work.evening.v1.' + encodeURIComponent(account ?? '').replaceAll('%', '_');
+  const [state, setState] = useState({ key: '', complete: false });
+  const [checkingKey, setCheckingKey] = useState('');
+  const busy = useRef(false);
+  const ready = state.key === key;
+  const complete = ready && state.complete;
+  useEffect(() => {
+    let current = true;
+    const read = async () => Platform.OS === 'web' ? localStorage.getItem(key) : SecureStore.getItemAsync(key);
+    void read().then(value => { if (current) setState({ key, complete: value === '1' }); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [key]);
+
+  async function finish(value: boolean) {
+    if (busy.current || !ready || value === complete) return;
+    busy.current = true;
+    try {
+      if (Platform.OS === 'web') localStorage.setItem(key, value ? '1' : '0');
+      else await SecureStore.setItemAsync(key, value ? '1' : '0');
+      setCheckingKey('');
+      setState({ key, complete: value });
+      if (value && Platform.OS === 'android') {
+        const notifications = await import('expo-notifications');
+        if ((await notifications.getPermissionsAsync()).granted) {
+          await notifications.scheduleNotificationAsync({
+            content: { title: 'Demo · Everyone’s home safe.', body: stats(demoReport).summary,
+              data: { kind: 'shift_complete', shift_id: 'demo', demoKey: key } },
+            trigger: { channelId: 'halo-safe-v1' },
+          });
+        }
+      }
+    } finally { busy.current = false; }
+  }
+  return <Context.Provider value={{ mode, complete, ready, finish, checking: checkingKey === key, acknowledge: () => setCheckingKey(key) }}>{children}</Context.Provider>;
+}
+export const useWorkMode = () => useContext(Context);

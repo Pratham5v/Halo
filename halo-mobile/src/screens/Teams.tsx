@@ -9,26 +9,11 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 
 import { Avatar, Button, color, Field, Icon, Quiet, Strong } from '../components/ui';
 import { useSession } from '../session';
-import { arrivals, mayaPhone } from '../work-roster';
+import { useWorkMode } from '../work-mode';
+import { clock, demoReport } from '../shift-report';
+import { directoryKey, hour, profileRoute, shiftKey, shifts, type Directory, type Member, type Shift } from '../work-roster';
 
-type Member = { name: string; eta?: string; overdue?: boolean; phone?: string };
-type Shift = { team: string; label: string; start: number; end: number; members: Member[] };
-const shifts: Shift[] = [
-  { team: 'Operations', label: 'Evening shift', start: 18, end: 22, members: [
-    { name: 'Maya Rao', overdue: true, phone: mayaPhone },
-    ...arrivals.map(([name, eta]) => ({ name, eta })),
-  ] },
-  { team: 'Operations', label: 'Night shift', start: 22, end: 30, members: [
-    { name: 'Priya' }, { name: 'Sam' }, { name: 'Ira' },
-  ] },
-  { team: 'Field services', label: 'Evening shift', start: 16, end: 21, members: [
-    { name: 'Nisha' }, { name: 'Arjun' }, { name: 'Karan' },
-  ] },
-];
-type Directory = Record<string, Member[]>;
 type Sheet = 'shift' | 'invite' | 'call' | 'message';
-const shiftKey = (shift: Shift) => shift.team + ' · ' + shift.label;
-const hour = (value: number) => (value % 12 || 12) + (value % 24 >= 12 ? ' PM' : ' AM');
 
 // Use the same demo clock as the Work journey dashboard.
 function Duty({ shift }: { shift: Shift }) {
@@ -68,7 +53,7 @@ function Duty({ shift }: { shift: Shift }) {
 
 export default function Teams() {
   const { account } = useSession();
-  const storageKey = 'halo.teams.' + encodeURIComponent(account ?? 'local').replaceAll('%', '_');
+  const storageKey = directoryKey(account);
   return <TeamDirectory key={storageKey} storageKey={storageKey} />;
 }
 
@@ -85,7 +70,9 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const key = shiftKey(shift);
+  const { complete } = useWorkMode();
   const members = directory[key] ?? shift.members;
+  const arrived = (m: Member) => complete && shift === shifts[0] && demoReport.records.find(r => r.name === m.name);
   const visible = members.filter(member => member.name.toLowerCase().includes(query.trim().toLowerCase()));
   if (byName) visible.sort((a, b) => a.name.localeCompare(b.name));
 
@@ -197,12 +184,16 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
         {!!notice && <Quiet>{notice}</Quiet>}
         {!visible.length && <Quiet>No matching teammates on this shift.</Quiet>}
         {visible.map(member => <View key={member.name} style={styles.member}>
-          <View style={[styles.frame, member.overdue && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + member.name}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48 }}
+            onPress={() => router.push(profileRoute(member.name, shift))}>
+          <View style={[styles.frame, member.overdue && !arrived(member) && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
           <View style={styles.flex}>
             <Strong>{member.name}</Strong>
-            {member.overdue ? <Strong style={styles.overdue}>Overdue by 6 min</Strong>
+            {arrived(member) ? <Quiet style={styles.small}>Arrived safely · {clock(demoReport.records.find(r => r.name === member.name)!.arrived)}</Quiet> : member.overdue ? <Strong style={styles.overdue}>Overdue by 6 min</Strong>
               : <Quiet style={styles.small}>{member.eta ? 'Expected ' + member.eta : 'No active journey'}</Quiet>}
           </View>
+          </Pressable>
           <View style={styles.line}>
             {(['message', 'call'] as const).map(type =>
               <Pressable key={type} accessibilityRole="button" accessibilityLabel={`${type === 'call' ? 'Call' : 'Message'} ${member.name}`}

@@ -7,7 +7,9 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { roads, surroundingRoads } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Icon, Quiet, Strong } from '../components/ui';
 
-import { arrivals, mayaPhone } from '../work-roster';
+import { useWorkMode } from '../work-mode';
+import { clock, demoReport, stats } from '../shift-report';
+import { arrivals, mayaPhone, profileRoute } from '../work-roster';
 
 const streets = [...roads, ...surroundingRoads].join(' ');
 const mayaTimeline = [
@@ -103,6 +105,7 @@ function Status({ children }: { children: string }) {
 }
 
 export function WorkHome() {
+  const { complete } = useWorkMode();
   const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState<string[] | null>(null);
   const { width, height } = useWindowDimensions();
@@ -135,6 +138,22 @@ export function WorkHome() {
     });
   }, [expanded, progress, snap, travel]);
 
+  if (complete) return <SafeAreaView edges={['top']} style={styles.page}>
+    <ScrollView contentContainerStyle={{ padding: 22, gap: 20 }}>
+      <View style={styles.row}>
+        <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+      </View>
+      <Text style={styles.title}>Evening shift</Text>
+      <View accessibilityLiveRegion="polite" style={{ padding: 20, borderRadius: 24, backgroundColor: '#F0EAFD', gap: 12 }}>
+        <Icon name="checkmark-circle" size={40} tint={color.violet} />
+        <Strong style={styles.link}>Shift complete · Demo</Strong>
+        <Text style={styles.headline}>Everyone’s home safe.</Text>
+        <Quiet>{stats(demoReport).summary}</Quiet>
+        <Button label="View shift summary" onPress={() => router.push('/shift-report?id=demo')} />
+      </View>
+      <Button label="Shift reports" variant="secondary" onPress={() => router.push('/shift-report')} />
+    </ScrollView>
+  </SafeAreaView>;
   const rows = group ? arrivals.filter(([name]) => group.includes(name.split(' ')[0])) : arrivals;
   return <SafeAreaView edges={['top']} style={styles.page}>
     <View style={styles.page} onLayout={e => setAvailable(e.nativeEvent.layout.height)}>
@@ -146,7 +165,12 @@ export function WorkHome() {
           </View>
           <View style={[styles.heading, compact && { marginTop: 5 }]}>
             <Text style={styles.title}>Evening shift</Text>
-            <Quiet>8 sharing location · 2 updates only</Quiet>
+            <View style={styles.row}>
+              <Quiet style={{ fontSize: 13 }}>10 journeys · Demo</Quiet>
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.push('/shift-report')}>
+                <Strong style={styles.link}>Shift reports</Strong>
+              </Pressable>
+            </View>
           </View>
           <ShiftMap group={group} compact={compact} onSelect={names => {
             setGroup(group?.[0] === names[0] ? null : names);
@@ -199,9 +223,9 @@ export function WorkJourney() {
   const timeline = trip ? [
     ['Expected home', eta],
     ...(shared ? [['Location updated', updated]] : []),
-    ['Left the office', '8:00 PM'],
+    ['Left the office', clock(demoReport.records.find(row => row.name === name)!.left)],
   ] : mayaTimeline;
-  const [checking, setChecking] = useState(false);
+  const { checking, acknowledge } = useWorkMode();
   const { width, height } = useWindowDimensions();
   const compact = height < 735;
   return <SafeAreaView style={styles.page}>
@@ -226,7 +250,11 @@ export function WorkJourney() {
       </View>
       <View style={[styles.sheet, styles.details, compact && { paddingVertical: 10 }]}>
         {trip ? <Strong style={styles.link}>On the way · Expected {eta}</Strong> : <Status>Check-in overdue by 6 min</Status>}
-        <Text style={styles.title}>{name}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + name}
+          style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 }}
+          onPress={() => router.navigate(profileRoute(name))}>
+          <Text style={styles.title}>{name}</Text><Icon name="chevron-forward" tint={color.violet} />
+        </Pressable>
         <Quiet style={{ fontSize: width < 360 ? 13 : 15 }}>Office → Home{!trip && '  ·  Cab  ·  HR 26 AB 4217'}</Quiet>
         {trip ? <Button label="Back to shift" style={styles.call} onPress={() => router.back()} /> : <>
           <Button label="Call Maya" icon="call-outline" style={compact ? { ...styles.call, marginTop: 10 } : styles.call} onPress={callMaya} />
@@ -234,7 +262,7 @@ export function WorkJourney() {
             <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => Alert.alert('Message', 'Messaging will be available in a future update.')}>
               <Icon name="message-outline" tint={color.violet} size={18} /><Strong style={styles.actionText}>Message</Strong>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: checking }} style={[styles.secondary, checking && styles.selected]} onPress={() => setChecking(true)}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: checking }} style={[styles.secondary, checking && styles.selected]} onPress={acknowledge}>
               <Icon name="checkmark" tint={color.violet} size={18} /><Strong style={styles.actionText}>{checking ? 'You’re checking' : 'I’m checking'}</Strong>
             </Pressable>
           </View>
@@ -269,6 +297,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: serif, color: color.ink, fontSize: 38, lineHeight: 48, letterSpacing: -1.6 },
   markers: { flexGrow: 1, minHeight: 182, marginTop: 6 },
   sector: { position: 'absolute', color: '#746584', fontSize: 10, fontFamily: 'DMSans_400Regular', letterSpacing: 1 },
+  selectionRing: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 3, borderRadius: 28, borderColor: color.violet },
+  chosenPin: { backgroundColor: '#F5F1FF', boxShadow: '0 0 0 8px #643BF12B' },
   pin: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 26, padding: 3, boxShadow: shadow },
   tail: { position: 'absolute', left: '46%', bottom: -4, width: 11, height: 11, backgroundColor: 'white', transform: [{ rotate: '45deg' }] },
   count: { fontSize: 12, color: color.violet, paddingHorizontal: 5 },
@@ -291,8 +321,6 @@ const styles = StyleSheet.create({
   grip: { height: 38, justifyContent: 'center' },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#DDD1E5', marginTop: 14, marginBottom: 17 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  selectionRing: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 3, borderRadius: 28, borderColor: color.violet },
-  chosenPin: { backgroundColor: '#F5F1FF', boxShadow: '0 0 0 8px #643BF12B' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#B8321F' },
   warning: { color: red, fontSize: 13 },
   headline: { fontFamily: serif, color: color.ink, letterSpacing: -1.1, marginTop: 6, marginBottom: 4, lineHeight: 36 },

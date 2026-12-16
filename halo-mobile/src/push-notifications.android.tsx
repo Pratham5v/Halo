@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { syncPushDevice, usesAndroidPush } from './push-device.android';
+import { useWorkMode } from './work-mode';
 import { useSession } from './session';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +26,7 @@ export function PushNotifications() {
 
 function AndroidNotifications() {
   const { account, api } = useSession();
+  const { mode } = useWorkMode();
   const router = useRouter();
   const pathname = usePathname();
   const navigationKey = useRootNavigationState()?.key;
@@ -54,6 +56,14 @@ function AndroidNotifications() {
     const data = response.notification.request.content.data;
     Notifications.clearLastNotificationResponse();
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const shift = data?.shift_id;
+    if (typeof shift === 'string' && data?.kind === 'shift_complete') {
+      if (uuid.test(shift) || (shift === 'demo' && data.demoKey === 'halo.work.evening.v1.' + encodeURIComponent(account ?? '').replaceAll('%', '_'))) {
+        if (mode !== 'work') return;
+        router.navigate({ pathname: '/shift-report', params: { id: shift } });
+      }
+      return;
+    }
     const incidentId = data?.incident_id;
     if (typeof incidentId === 'string' && uuid.test(incidentId)) {
       if (pathname !== `/sos-alert/${incidentId}`) {
@@ -65,7 +75,7 @@ function AndroidNotifications() {
     if (typeof journeyId === 'string' && uuid.test(journeyId) && pathname !== `/journey/${journeyId}`) {
       router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
     }
-  }, [api, navigationKey, pathname, response, router]);
+  }, [account, api, navigationKey, pathname, response, router, mode]);
 
   return null;
 }

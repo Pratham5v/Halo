@@ -1,3 +1,4 @@
+import type { ShiftReport } from './shift-report';
 import { Platform } from 'react-native';
 
 import type { components } from './api-schema';
@@ -110,6 +111,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),
     publishLive: (id: string, session: string, point: Schema['LivePoint']) => request<void>(`/journeys/${id}/location/`, 'PUT', { session, ...point }),
     stopLive: (id: string) => request<void>(`/journeys/${id}/location/`, 'DELETE'),
+    reports: () => request<ShiftReport[]>('/work/reports/'),
+    report: (id: string) => request<ShiftReport>('/work/reports/' + encodeURIComponent(id) + '/'),
     journey: (id: string) => request<Journey>(`/journeys/${id}/`),
     saveRecentJourney: (id: string) => request<SavedTrip>(`/journeys/${id}/save/`, 'POST'),
     start: (body: Schema['StartInput']) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
