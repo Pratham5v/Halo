@@ -31,10 +31,12 @@ def feeds(user, shifts, open_shift=None, thread=None):
     roster = ShiftMember.objects.filter(shift_id__in=result).filter(Q(shift__manager=user) | Q(employee=user))
     expected = defaultdict(int)
     managers = {s.pk: s.manager for s in shifts}
-    for member in roster.select_related("employee").order_by("pk"):
+    for member in roster.select_related("employee", "shift").order_by("pk"):
         row = result[member.shift_id]
         person = member.employee if row["manager"] else managers[member.shift_id]
         row["contacts"].append(dict(id=str(member.pk), name=person.get_full_name() or "Team member"))
+        if not row["manager"]:
+            row.update(manager_id=person.pk, duty=member.duty, completed=bool(member.shift.completed_at))
         expected[member.shift_id] += member.duty == "travel"
 
     trips = visible_journeys(user).filter(shiftmember__in=roster, sender_id=F("shiftmember__employee_id"))
@@ -43,12 +45,18 @@ def feeds(user, shifts, open_shift=None, thread=None):
     now = timezone.now()
     for trip in trips.select_related("sender", "shiftmember").defer("trip_snapshot", "live_point"):
         sid = trip.shiftmember.shift_id
+        if not result[sid]["manager"]:
+            result[sid].update(trip_id=str(trip.pk), trip_status=trip.status)
         name = trip.sender.get_full_name()
         by_trip[trip.pk] = (result[sid], name)
         counts[sid] += 1
         if trip.status == Journey.Status.OVERDUE or (trip.status == Journey.Status.ACTIVE and trip.alert_at <= now):
             result[sid]["alerts"].append(dict(kind="overdue", at=trip.alert_at, name=name,
                                              journey=str(trip.pk), due=trip.expected_arrival_at))
+        elif trip.status == Journey.Status.ACTIVE and result[sid]["manager"]:
+            result[sid].setdefault("commutes", []).append(
+                dict(name=name, journey=str(trip.pk), due=trip.expected_arrival_at)
+            )
 
     acknowledgements = ManagerUpdate.objects.filter(manager=user, incident_id=OuterRef("incident_id"), kind="ack")
     alerts = visible_alerts(user).filter(incident__journey_id__in=by_trip).annotate(responding=Exists(acknowledgements))
@@ -97,7 +105,7 @@ class WorkInbox(APIView):
     @extend_schema(exclude=True)
     def get(self, request):
         shifts = accessible(request.user).select_related("manager")
-        ongoing = shifts.filter(completed_at=None).order_by("-day")
+        ongoing = shifts.filter(completed_at=None).order_by("-day", "-pk")
         past = shifts.exclude(completed_at=None).order_by("-completed_at")[:20]
         return Response(feeds(request.user, [*ongoing, *past], request.query_params.get("open"),
                               request.query_params.get("thread")))
@@ -116,3 +124,20 @@ class SendMessage(APIView):
             raise PermissionDenied()
         WorkMessage.objects.create(shift=shift, member=member, sender=request.user, body=data.validated_data["body"])
         return Response({}, status=201)
+
+
+def assign_commute(user, journey, shift_id):
+    # Runs inside the idempotent start transaction. A rejected assignment
+    # rolls back the departure, its recipients and its notification outbox.
+    from django.conf import settings
+    shift = get_object_or_404(WorkShift.objects.select_for_update(), pk=shift_id)
+    member = get_object_or_404(ShiftMember, shift=shift, employee=user, duty="travel")
+    if journey.is_checkin or set(journey.recipients.values_list("pk", flat=True)) != {shift.manager_id}:
+        raise serializers.ValidationError("Choose a private circle with your shift manager.")
+    if shift.completed_at or (member.journey_id and member.journey.status != "cancelled"):
+        if not (settings.DEMO_AUTH and user.username == "demo-work-maya" and shift.completed_at):
+            raise serializers.ValidationError("This shift already has a commute.")
+        shift = WorkShift.objects.create(manager_id=shift.manager_id, label=shift.label, day=timezone.localdate())
+        member = ShiftMember(shift=shift, employee=user, duty="travel")
+    member.journey = journey
+    member.save()

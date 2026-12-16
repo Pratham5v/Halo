@@ -125,6 +125,7 @@ class PlannedRouteSerializer(serializers.Serializer):
 
 
 class StartInput(EtaInput):
+    work_shift_id = serializers.UUIDField(required=False)
     circle_id = serializers.UUIDField()
     saved_trip_id = serializers.UUIDField(required=False)
     origin_label = serializers.CharField(max_length=120, required=False)
@@ -425,6 +426,9 @@ class JourneyListView(generics.ListAPIView):
             travel_mode=data.get("travel_mode", ""), vehicle_plate=data["vehicle_plate"], sharing_mode=data["sharing_mode"],
             origin_label=data.get("origin_label"), route=data.get("route"),
         )
+        if data.get("work_shift_id"):
+            from .work_inbox import assign_commute
+            assign_commute(request.user, journey, data["work_shift_id"])
         return Response(JourneyStateSerializer(journey).data, status=201)
 
 
