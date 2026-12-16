@@ -12,6 +12,7 @@ from journeys.api import (
 from journeys.places import PlaceSearchView
 from journeys.models import Journey
 from journeys.reports import ReportView
+from journeys.work_inbox import SendMessage, WorkInbox
 from notifications.api import InboxView
 from sos.api import (
     EmergencyContactDetailView, EmergencyContactListView, SOSAlertListView,
@@ -24,6 +25,8 @@ def health(_request):
 
 
 api = [
+    path("work/inbox/", WorkInbox.as_view()),
+    path("work/shifts/<uuid:shift_id>/messages/", SendMessage.as_view()),
     path("work/reports/", ReportView.as_view()),
     path("work/reports/<uuid:shift_id>/", ReportView.as_view()),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),

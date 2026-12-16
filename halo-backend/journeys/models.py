@@ -106,6 +106,18 @@ class ShiftMember(models.Model):
         constraints = [models.UniqueConstraint(fields=["shift", "employee"], name="one_member_per_shift")]
 
 
+class WorkMessage(models.Model):
+    shift = models.ForeignKey(WorkShift, on_delete=models.CASCADE, related_name="messages")
+    # No member means a manager announcement to the entire roster.
+    member = models.ForeignKey(ShiftMember, null=True, on_delete=models.CASCADE)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    body = models.CharField(max_length=1000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["shift", "member", "-id"], name="work_thread_latest")]
+
+
 class JourneyRecipient(models.Model):
     journey = models.ForeignKey(Journey, on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
