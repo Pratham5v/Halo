@@ -70,7 +70,7 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const key = shiftKey(shift);
-  const { complete } = useWorkMode();
+  const { complete, mayaSafe } = useWorkMode();
   const members = directory[key] ?? shift.members;
   const arrived = (m: Member) => complete && shift === shifts[0] && demoReport.records.find(r => r.name === m.name);
   const visible = members.filter(member => member.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -149,9 +149,7 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
         </Svg>
         <View style={styles.bar}>
           <Text style={styles.brand}>halo<Text style={styles.violet}>.</Text></Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/account')} style={styles.mode}>
-            <Icon name="briefcase-outline" size={16} tint={color.lilacText} /><Strong>Work</Strong><Icon name="chevron-down" size={14} />
-          </Pressable>
+
         </View>
         <View style={styles.heading}>
           <Text style={styles.title}>Teams</Text>
@@ -187,10 +185,10 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
           <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + member.name}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48 }}
             onPress={() => router.push(profileRoute(member.name, shift))}>
-          <View style={[styles.frame, member.overdue && !arrived(member) && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
+          <View style={[styles.frame, member.overdue && !arrived(member) && !mayaSafe && styles.urgent]}><Avatar name={member.name.split(' ')[0]} size={38} /></View>
           <View style={styles.flex}>
             <Strong>{member.name}</Strong>
-            {arrived(member) ? <Quiet style={styles.small}>Arrived safely · {clock(demoReport.records.find(r => r.name === member.name)!.arrived)}</Quiet> : member.overdue ? <Strong style={styles.overdue}>Overdue by 6 min</Strong>
+            {arrived(member) ? <Quiet style={styles.small}>Arrived safely · {clock(demoReport.records.find(r => r.name === member.name)!.arrived)}</Quiet> : member.overdue && mayaSafe ? <Quiet style={styles.small}>Marked safe · Demo</Quiet> : member.overdue ? <Strong style={styles.overdue}>Overdue by 6 min</Strong>
               : <Quiet style={styles.small}>{member.eta ? 'Expected ' + member.eta : 'No active journey'}</Quiet>}
           </View>
           </Pressable>
@@ -246,7 +244,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 23, paddingTop: 6 },
   brand: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, letterSpacing: -1.7, color: color.ink, lineHeight: 44 },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#E9DEF4', borderRadius: 24, backgroundColor: '#FFFFFFCC', minHeight: 40, paddingHorizontal: 14 },
   heading: { marginHorizontal: 23, marginTop: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 39, lineHeight: 48, color: color.ink, letterSpacing: -1.6 },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },

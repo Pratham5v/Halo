@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Alert, Animated, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { Alert, Animated, Linking, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
@@ -24,7 +24,7 @@ const dragStyle = Platform.OS === 'web' ? { touchAction: 'none' as const } : {};
 type SelectCluster = (names: string[]) => void;
 const callMaya = () => Linking.openURL('tel:' + mayaPhone).catch(() => Alert.alert('Unable to open the dialer'));
 
-function MapBackground({ detail = false }: { detail?: boolean }) {
+const MapBackground = memo(function MapBackground({ detail = false }: { detail?: boolean }) {
   const [height, setHeight] = useState(390);
   const top = (detail ? 295 : 275) - height;
   const fade = detail ? 'detailFade' : 'shiftFade';
@@ -46,7 +46,7 @@ function MapBackground({ detail = false }: { detail?: boolean }) {
       <Rect width={390} height={height} y={top} fill={`url(#${fade})`} />
     </Svg>
   </View>;
-}
+});
 
 function Cluster({ names, onSelect, group }: { group: string[] | null; names: string[]; onSelect: SelectCluster }) {
   const selected = group?.[0] === names[0];
@@ -59,7 +59,7 @@ function Cluster({ names, onSelect, group }: { group: string[] | null; names: st
   </Pressable>;
 }
 
-function ShiftMap({ compact, onSelect, group }: { group: string[] | null; compact: boolean; onSelect: SelectCluster }) {
+const ShiftMap = memo(function ShiftMap({ compact, onSelect, group, mayaSafe }: { group: string[] | null; compact: boolean; onSelect: SelectCluster; mayaSafe: boolean }) {
   return <View style={[styles.markers, compact && { minHeight: 162 }]}>
     <Text style={[styles.sector, { left: '41%', top: 5 }]}>SECTOR 47</Text>
     <Text style={[styles.sector, { left: '9%', top: '58%' }]}>SECTOR 49</Text>
@@ -72,17 +72,17 @@ function ShiftMap({ compact, onSelect, group }: { group: string[] | null; compac
     <View style={{ position: 'absolute', right: '7%', bottom: 29 }}>
       <Cluster group={group} onSelect={onSelect} names={['Aarav', 'Ishaan']} />
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="View Maya’s overdue journey" onPress={() => openJourney()}
-      style={styles.maya}>
-      <View style={[styles.pin, styles.outline]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={mayaSafe ? "View Maya journey" : "View Maya overdue journey"} onPress={() => openJourney()}
+      style={[styles.maya, mayaSafe && { backgroundColor: '#21665318' }]}>
+      <View style={[styles.pin, !mayaSafe && styles.outline]}>
         <Avatar name="Maya" size={33} />
-        <Text maxFontSizeMultiplier={1.15} style={styles.pinText}>Maya · 8:06 PM</Text>
+        <Text maxFontSizeMultiplier={1.15} style={[styles.pinText, mayaSafe && { color: '#216653' }]}>{mayaSafe ? 'Maya · Safe' : 'Maya · 8:06 PM'}</Text>
       </View>
     </Pressable>
   </View>;
-}
+});
 
-function JourneyMap({ name, updated }: { name: string; updated: string }) {
+const JourneyMap = memo(function JourneyMap({ name, updated }: { name: string; updated: string }) {
   const route = 'M57 90C102 85 112 49 155 52S207 39 230 14';
   return <View style={styles.routeArea}>
     <Text style={[styles.sector, { left: '8%', top: 12 }]}>SECTOR 47</Text>
@@ -98,14 +98,14 @@ function JourneyMap({ name, updated }: { name: string; updated: string }) {
       <View style={[styles.bubble, styles.office]}><Strong style={styles.caption}>Office</Strong></View>
     </View>
   </View>;
-}
+});
 
 function Status({ children }: { children: string }) {
   return <View style={styles.status}><View style={styles.dot} /><Strong style={styles.warning}>{children}</Strong></View>;
 }
 
 export function WorkHome() {
-  const { complete } = useWorkMode();
+  const { complete, mayaSafe } = useWorkMode();
   const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState<string[] | null>(null);
   const { width, height } = useWindowDimensions();
@@ -115,6 +115,9 @@ export function WorkHome() {
   const travel = Math.max(0, available - resting - 66);
   const [progress] = useState(() => new Animated.Value(0));
 
+  const selectGroup = useCallback((names: string[]) => {
+    setGroup(previous => previous?.[0] === names[0] ? null : names);
+  }, []);
   const snap = useCallback((open: boolean) => {
     setExpanded(open);
     if (!open) {
@@ -172,9 +175,7 @@ export function WorkHome() {
               </Pressable>
             </View>
           </View>
-          <ShiftMap group={group} compact={compact} onSelect={names => {
-            setGroup(group?.[0] === names[0] ? null : names);
-          }} />
+          <ShiftMap group={group} compact={compact} onSelect={selectGroup} mayaSafe={mayaSafe} />
         </View>
       </View>
       <Animated.View style={[styles.sheet, styles.dock, {
@@ -187,10 +188,10 @@ export function WorkHome() {
         </View>
         <ScrollView key={group?.join() ?? (expanded ? 'expanded' : 'preview')} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
           {!group && <>
-          <Status>Overdue by 6 min</Status>
-          <Text style={[styles.headline, { fontSize: Math.min(28, width * 0.073) }]}>Maya hasn’t checked in.</Text>
-          <Quiet>Last known location · 8:06 PM</Quiet>
-          <Button label="Check on Maya" icon="arrow-forward" onPress={() => openJourney()} style={styles.primary} />
+          {mayaSafe ? <Strong style={{ color: '#216653' }}>Maya marked safe · Demo</Strong> : <Status>Overdue by 6 min</Status>}
+          <Text style={[styles.headline, { fontSize: Math.min(28, width * 0.073) }]}>{mayaSafe ? 'Maya is safe.' : 'Maya has not checked in.'}</Text>
+          <Quiet>{mayaSafe ? 'Marked safe by you' : 'Last known location · 8:06 PM'}</Quiet>
+          <Button label={mayaSafe ? 'View journey' : 'Check on Maya'} icon="arrow-forward" onPress={() => openJourney()} style={styles.primary} />
           <View style={[styles.divider, compact && { marginVertical: 9 }]} />
           </>}
           <View style={styles.row}>
@@ -225,7 +226,9 @@ export function WorkJourney() {
     ...(shared ? [['Location updated', updated]] : []),
     ['Left the office', clock(demoReport.records.find(row => row.name === name)!.left)],
   ] : mayaTimeline;
-  const { checking, acknowledge } = useWorkMode();
+  const { checking, acknowledge, mayaSafe, markMayaSafe, complete } = useWorkMode();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const escalated = !trip && !mayaSafe && !complete;
   const { width, height } = useWindowDimensions();
   const compact = height < 735;
   return <SafeAreaView style={styles.page}>
@@ -236,11 +239,28 @@ export function WorkJourney() {
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" style={styles.round} onPress={() => router.back()}>
             <Icon name="chevron-back" />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Trip details" style={styles.round}
-            onPress={() => Alert.alert('Journey details', trip ? `${name} · Expected home by ${eta}` : 'Sample journey · Office → Home\nCab · HR 26 AB 4217\nLast location recorded at 8:06 PM.')}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Journey options"
+            accessibilityState={{ expanded: menuOpen }} style={styles.round} onPress={() => setMenuOpen(!menuOpen)}>
             <Svg width={22} height={22} viewBox="0 0 22 22">{[5, 11, 17].map(y => <Circle key={y} cx={11} cy={y} r={1.6} fill={color.ink} />)}</Svg>
           </Pressable>
         </View>
+        {menuOpen && <View style={styles.options}>
+          <Pressable accessibilityRole="button" style={styles.option} onPress={() => {
+            setMenuOpen(false);
+            const message = ['Halo Work - Demo journey', name, 'Office to Home', 'Expected home ' + eta,
+              escalated ? 'Check-in overdue by 6 min' : mayaSafe && !trip ? 'Marked safe by manager' : 'On the way',
+              shared ? 'Last known location updated at ' + updated : 'Location: updates only'].join('\n');
+            void Share.share({ message }).catch(() => Alert.alert('Unable to share journey details.'));
+          }}>
+            <Icon name="arrow-forward" tint={color.violet} size={19} /><Strong>Share details</Strong>
+          </Pressable>
+          {escalated && <Pressable accessibilityRole="button" style={styles.option} onPress={() => {
+            setMenuOpen(false);
+            void markMayaSafe().catch(() => Alert.alert('Could not update the demo journey. Please try again.'));
+          }}>
+            <Icon name="checkmark-circle-outline" tint="#216653" size={19} /><Strong>Mark as safe</Strong>
+          </Pressable>}
+        </View>}
         {shared ? <JourneyMap name={first} updated={updated} /> : (
           <View style={styles.routeArea}>
             <Avatar name={first} size={88} />
@@ -249,14 +269,14 @@ export function WorkJourney() {
         )}
       </View>
       <View style={[styles.sheet, styles.details, compact && { paddingVertical: 10 }]}>
-        {trip ? <Strong style={styles.link}>On the way · Expected {eta}</Strong> : <Status>Check-in overdue by 6 min</Status>}
+        {trip ? <Strong style={styles.link}>On the way · Expected {eta}</Strong> : mayaSafe ? <Strong style={{ color: '#216653' }}>Marked safe · Demo</Strong> : <Status>Check-in overdue by 6 min</Status>}
         <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + name}
           style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 }}
           onPress={() => router.navigate(profileRoute(name))}>
           <Text style={styles.title}>{name}</Text><Icon name="chevron-forward" tint={color.violet} />
         </Pressable>
         <Quiet style={{ fontSize: width < 360 ? 13 : 15 }}>Office → Home{!trip && '  ·  Cab  ·  HR 26 AB 4217'}</Quiet>
-        {trip ? <Button label="Back to shift" style={styles.call} onPress={() => router.back()} /> : <>
+        {trip || mayaSafe ? <Button label="Back to shift" style={styles.call} onPress={() => router.back()} /> : <>
           <Button label="Call Maya" icon="call-outline" style={compact ? { ...styles.call, marginTop: 10 } : styles.call} onPress={callMaya} />
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.push({ pathname: '/inbox', params: { workContact: name } })}>
@@ -306,6 +326,8 @@ const styles = StyleSheet.create({
   outline: { borderColor: '#B8321F', borderWidth: 2, gap: 4, paddingRight: 9 },
   pinText: { color: red, fontSize: 12, fontFamily: 'DMSans_700Bold' },
   round: { height: 44, width: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white', boxShadow: shadow },
+  options: { position: 'absolute', zIndex: 10, right: 23, top: 57, minWidth: 190, padding: 5, backgroundColor: 'white', borderRadius: 16, borderWidth: 1, borderColor: color.line, boxShadow: shadow },
+  option: { minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 11 },
   routeArea: { flexGrow: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 31, paddingBottom: 10 },
   track: { width: '100%', maxWidth: 430, aspectRatio: 390 / 110 },
   halo: { position: 'absolute', left: `${230 / 390 * 100}%`, top: `${14 / 110 * 100}%`, marginLeft: -57, marginTop: -57, height: 114, width: 114, borderRadius: 57, alignItems: 'center', justifyContent: 'center', backgroundColor: '#C8402512' },

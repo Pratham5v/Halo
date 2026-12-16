@@ -67,7 +67,7 @@ export default function Employee() {
 
 function Profile({ member, shift }: { member: Member; shift: Shift }) {
   const { name, phone } = member;
-  const { complete } = useWorkMode();
+  const { complete, mayaSafe } = useWorkMode();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const small = width < 365;
@@ -78,7 +78,7 @@ function Profile({ member, shift }: { member: Member; shift: Shift }) {
   const record = shift === shifts[0] ? demoReport.records.find(r => r.name === name) : undefined;
   const arrived = !!record && complete;
   const active = !!record && !arrived;
-  const overdue = active && !!member.overdue;
+  const overdue = active && !!member.overdue && !mayaSafe;
   const map = active && !['Ananya','Vikram'].includes(name);
   const eta = member.eta ?? '8:10 PM';
   const role = shift.team === 'Operations' ? 'Operations Executive' : 'Field Executive';
@@ -99,7 +99,7 @@ function Profile({ member, shift }: { member: Member; shift: Shift }) {
   }
   const openTrip = () => router.navigate({ pathname: '/work-journey', params: { employee: name } });
   const tone = overdue ? '#A52D1C' : arrived ? '#126450' : color.violet;
-  const title = overdue ? (small ? '6 min overdue' : 'Check-in overdue by 6 min') : arrived ? 'Home safe' : active ? 'On the way home' : 'No active journey';
+  const title = mayaSafe && active && member.overdue ? 'Marked safe · Demo' : overdue ? (small ? '6 min overdue' : 'Check-in overdue by 6 min') : arrived ? 'Home safe' : active ? 'On the way home' : 'No active journey';
   const subtitle = active ? 'Expected home at ' + eta : arrived && record ? 'Arrived at ' + clock(record.arrived) : shift.label + ' · ' + shift.team;
   return <ScrollView style={{ backgroundColor: color.paper }} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
     <View style={{ backgroundColor: '#EFEAFB', paddingTop: insets.top, height: insets.top + (map ? 290 : 150) }}>
