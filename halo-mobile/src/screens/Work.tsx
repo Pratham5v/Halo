@@ -46,27 +46,29 @@ function MapBackground({ detail = false }: { detail?: boolean }) {
   </View>;
 }
 
-function Cluster({ names, onSelect }: { names: string[]; onSelect: SelectCluster }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={`View journeys for ${names.join(', ')}`}
-    onPress={() => onSelect(names)} hitSlop={4} style={styles.pin}>
+function Cluster({ names, onSelect, group }: { group: string[] | null; names: string[]; onSelect: SelectCluster }) {
+  const selected = group?.[0] === names[0];
+  return <Pressable accessibilityRole="button" aria-selected={selected} accessibilityState={{ selected }} accessibilityLabel={`View journeys for ${names.join(', ')}`}
+    onPress={() => onSelect(names)} hitSlop={4} style={[styles.pin, selected && styles.chosenPin]}>
+    {selected && <View pointerEvents="none" style={styles.selectionRing}/>}
     <View style={styles.tail} />
     <AvatarStack names={names} size={30} />
     <Strong style={styles.count}>{names.length}</Strong>
   </Pressable>;
 }
 
-function ShiftMap({ compact, onSelect }: { compact: boolean; onSelect: SelectCluster }) {
+function ShiftMap({ compact, onSelect, group }: { group: string[] | null; compact: boolean; onSelect: SelectCluster }) {
   return <View style={[styles.markers, compact && { minHeight: 162 }]}>
     <Text style={[styles.sector, { left: '41%', top: 5 }]}>SECTOR 47</Text>
     <Text style={[styles.sector, { left: '9%', top: '58%' }]}>SECTOR 49</Text>
     <View style={{ position: 'absolute', left: '9%', top: '15%' }}>
-      <Cluster onSelect={onSelect} names={['Riya', 'Neha', 'Meera']} />
+      <Cluster group={group} onSelect={onSelect} names={['Riya', 'Neha', 'Meera']} />
     </View>
     <View style={{ position: 'absolute', left: '30%', bottom: 16 }}>
-      <Cluster onSelect={onSelect} names={['Dev', 'Kabir']} />
+      <Cluster group={group} onSelect={onSelect} names={['Dev', 'Kabir']} />
     </View>
     <View style={{ position: 'absolute', right: '7%', bottom: 29 }}>
-      <Cluster onSelect={onSelect} names={['Aarav', 'Ishaan']} />
+      <Cluster group={group} onSelect={onSelect} names={['Aarav', 'Ishaan']} />
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="View Maya’s overdue journey" onPress={() => openJourney()}
       style={styles.maya}>
@@ -151,8 +153,8 @@ export function WorkHome() {
             <Text style={styles.title}>Evening shift</Text>
             <Quiet>8 sharing location · 2 updates only</Quiet>
           </View>
-          <ShiftMap compact={compact} onSelect={names => {
-            setGroup(names);
+          <ShiftMap group={group} compact={compact} onSelect={names => {
+            setGroup(group?.[0] === names[0] ? null : names);
           }} />
         </View>
       </View>
@@ -295,6 +297,8 @@ const styles = StyleSheet.create({
   grip: { height: 38, justifyContent: 'center' },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#DDD1E5', marginTop: 14, marginBottom: 17 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  selectionRing: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 3, borderRadius: 28, borderColor: color.violet },
+  chosenPin: { backgroundColor: '#F5F1FF', boxShadow: '0 0 0 8px #643BF12B' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#B8321F' },
   warning: { color: red, fontSize: 13 },
   headline: { fontFamily: serif, color: color.ink, letterSpacing: -1.1, marginTop: 6, marginBottom: 4, lineHeight: 36 },
