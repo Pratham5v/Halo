@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from django.db.models import F, Q, Window
 from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
@@ -9,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from sos.services import visible_alerts
-from .models import Journey, JourneyEvent, WorkMessage, WorkShift
+from .models import Journey, JourneyEvent, ShiftMember, WorkMessage, WorkShift
 from .services import idempotent, visible_journeys
 
 
@@ -17,44 +19,69 @@ def accessible(user):
     return WorkShift.objects.filter(Q(manager=user) | Q(members__employee=user)).distinct()
 
 
-def feed(user, shift):
-    manager = shift.manager_id == user.pk
-    members = shift.members.select_related("employee")
-    if not manager:
-        members = members.filter(employee=user)
-    contacts = []
-    for member in members:
-        person = member.employee if manager else shift.manager
-        contacts.append(dict(id=str(member.pk), name=person.get_full_name() or "Team member"))
+def feeds(user, shifts, open_shift=None, thread=None):
+    result = {
+        s.pk: dict(id=str(s.pk), label=s.label, day=s.day, manager=s.manager_id == user.pk,
+                   contacts=[], alerts=[], activity=[], messages=[])
+        for s in shifts
+    }
+    if not result:
+        return []
+    roster = ShiftMember.objects.filter(shift_id__in=result).filter(Q(shift__manager=user) | Q(employee=user))
+    expected = defaultdict(int)
+    managers = {s.pk: s.manager for s in shifts}
+    for member in roster.select_related("employee").order_by("pk"):
+        row = result[member.shift_id]
+        person = member.employee if row["manager"] else managers[member.shift_id]
+        row["contacts"].append(dict(id=str(member.pk), name=person.get_full_name() or "Team member"))
+        expected[member.shift_id] += member.duty == "travel"
 
-    trips = visible_journeys(user).filter(shiftmember__in=members, sender_id=F("shiftmember__employee_id"))
-    alerts, activity = [], []
-    for trip in trips.select_related("sender"):
-        if trip.status == Journey.Status.OVERDUE or (
-            trip.status == Journey.Status.ACTIVE and trip.alert_at <= timezone.now()
-        ):
-            alerts.append(dict(kind="overdue", at=trip.alert_at, name=trip.sender.get_full_name(),
-                               journey=str(trip.pk), due=trip.expected_arrival_at))
-    for item in visible_alerts(user).filter(incident__journey__in=trips).select_related("incident__sender"):
-        event = dict(kind=item.kind, at=item.created_at, name=item.incident.sender.get_full_name(),
-                     incident=str(item.incident_id))
-        activity.append(event)
+    trips = visible_journeys(user).filter(shiftmember__in=roster, sender_id=F("shiftmember__employee_id"))
+    by_trip = {}
+    counts = defaultdict(int)
+    now = timezone.now()
+    for trip in trips.select_related("sender", "shiftmember").defer("trip_snapshot", "live_point"):
+        sid = trip.shiftmember.shift_id
+        name = trip.sender.get_full_name()
+        by_trip[trip.pk] = (result[sid], name)
+        counts[sid] += 1
+        if trip.status == Journey.Status.OVERDUE or (trip.status == Journey.Status.ACTIVE and trip.alert_at <= now):
+            result[sid]["alerts"].append(dict(kind="overdue", at=trip.alert_at, name=name,
+                                             journey=str(trip.pk), due=trip.expected_arrival_at))
+
+    for item in visible_alerts(user).filter(incident__journey_id__in=by_trip).select_related("incident"):
+        row, name = by_trip[item.incident.journey_id]
+        event = dict(kind=item.kind, at=item.created_at, name=name, incident=str(item.incident_id))
+        row["activity"].append(event)
         if item.kind == "sos_raised" and item.incident.status == "active":
-            alerts.append(event)
-    for event in JourneyEvent.objects.filter(journey__in=trips).select_related("journey__sender").order_by("-recorded_at")[:100]:
-        activity.append(dict(kind=event.kind, name=event.journey.sender.get_full_name(),
-                             at=event.recorded_at, journey=str(event.journey_id)))
-    if manager and shift.completed_at and trips.count() == members.filter(duty="travel").count():
-        activity.append(dict(kind="report", name=shift.label, at=shift.completed_at, report=str(shift.pk)))
+            row["alerts"].append(event)
+    events = JourneyEvent.objects.filter(journey_id__in=by_trip).annotate(
+        rank=Window(RowNumber(), partition_by=["journey__shiftmember__shift_id"], order_by="-id")
+    ).filter(rank__lte=100).order_by("-id").defer("data")
+    for event in events:
+        row, name = by_trip[event.journey_id]
+        row["activity"].append(dict(kind=event.kind, name=name, at=event.recorded_at, journey=str(event.journey_id)))
+    for shift in shifts:
+        row = result[shift.pk]
+        if row["manager"] and shift.completed_at and counts[shift.pk] == expected[shift.pk]:
+            row["activity"].append(dict(kind="report", name=shift.label, at=shift.completed_at, report=str(shift.pk)))
 
-    messages = shift.messages.filter(Q(member__in=members) | Q(member=None)).annotate(
-        rank=Window(RowNumber(), partition_by=["member_id"], order_by="-id")
-    ).filter(rank__lte=50).order_by("id")
-    return dict(id=str(shift.pk), label=shift.label, day=shift.day, manager=manager, contacts=contacts,
-                alerts=alerts, activity=activity, messages=[
-                    dict(thread=str(m.member_id) if m.member_id else "team", mine=m.sender_id == user.pk,
-                         body=m.body, at=m.sent_at) for m in messages
-                ])
+    messages = WorkMessage.objects.filter(shift_id__in=result).filter(Q(member__in=roster) | Q(member=None)).annotate(
+        rank=Window(RowNumber(), partition_by=["shift_id", "member_id"], order_by="-id")
+    )
+    # Older app builds expect the full history for every thread.
+    if open_shift is None:
+        messages = messages.filter(rank__lte=50)
+    else:
+        full = Q(pk__in=[])
+        if open_shift in {str(key) for key in result} and thread:
+            if thread == "team" or (thread.isascii() and thread.isdigit() and len(thread) <= 18):
+                full = Q(shift_id=open_shift, member_id=None if thread == "team" else int(thread), rank__lte=50)
+        messages = messages.filter(Q(rank=1) | full)
+    for msg in messages.order_by("id"):
+        result[msg.shift_id]["messages"].append(dict(thread=str(msg.member_id) if msg.member_id else "team",
+                                                    mine=msg.sender_id == user.pk, body=msg.body, at=msg.sent_at))
+    return list(result.values())
 
 
 class MessageInput(serializers.Serializer):
@@ -68,7 +95,8 @@ class WorkInbox(APIView):
         shifts = accessible(request.user).select_related("manager")
         ongoing = shifts.filter(completed_at=None).order_by("-day")
         past = shifts.exclude(completed_at=None).order_by("-completed_at")[:20]
-        return Response([feed(request.user, shift) for shift in [*ongoing, *past]])
+        return Response(feeds(request.user, [*ongoing, *past], request.query_params.get("open"),
+                              request.query_params.get("thread")))
 
 
 class SendMessage(APIView):

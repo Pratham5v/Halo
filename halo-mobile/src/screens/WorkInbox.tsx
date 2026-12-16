@@ -1,9 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar, Button, color, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { ApiError } from '../api';
 import { useAction, useSession } from '../session';
 import { clock } from '../shift-report';
 import { demoFeeds, eventNames, newest, saveDemo, type WorkEvent, type WorkFeed } from '../work-inbox';
@@ -17,7 +18,7 @@ const shiftOf = (feed:WorkFeed) => shifts[Number(feed.id.slice(5))];
 
 export function WorkInbox() {
   const { api, account } = useSession();
-  const { complete, ready, checking, acknowledge } = useWorkMode();
+  const { complete, ready, checking, acknowledge, mayaSafe } = useWorkMode();
   const { workContact } = useLocalSearchParams<{workContact?:string}>();
   const [tab,setTab] = useState<typeof tabs[number]>('Alerts');
   const [choice,setChoice] = useState('');
@@ -28,20 +29,44 @@ export function WorkInbox() {
   const [refreshing,setRefreshing] = useState(false);
   const [query,setQuery] = useState('');
   const serial = useRef(0);
-  const reload = useCallback(async () => {
+  const last = useRef({ key:'', time:0 });
+  const pending = useRef(0);
+  const openShift = thread && !choice.startsWith('demo-') ? choice : '';
+  const target = openShift ? thread : '';
+  const reload = useCallback(async (reason: 'force'|'focus'|'poll' = 'force') => {
     if (!api || !account || !ready) return;
+    const key = openShift + '/' + target;
+    const cached = reason === 'focus' && last.current.key === key && Date.now() - last.current.time < 8000;
+    if (reason === 'poll' && pending.current) return;
     const seq = ++serial.current;
-    const [real,demo] = await Promise.allSettled([api.workInbox(),demoFeeds(account,complete,checking)]);
+    pending.current = seq;
+    const [real,demo] = await Promise.allSettled([
+      cached ? Promise.resolve(null) : api.workInbox(openShift,target),
+      reason === 'poll' ? Promise.resolve(null) : demoFeeds(account,complete,checking,mayaSafe),
+    ]);
     if (seq !== serial.current) return;
-    setFeeds([...(real.status === 'fulfilled' ? real.value : []), ...(demo.status === 'fulfilled' ? demo.value : [])]);
-    setProblem(real.status === 'rejected' ? 'Work updates unavailable. Retry to check assigned shifts.' :
-      demo.status === 'rejected' ? 'Could not load demo shifts.' : '');
-  },[account,api,ready,complete,checking]);
+    pending.current = 0;
+    const denied = real.status === 'rejected' && real.reason instanceof ApiError && [401,403].includes(real.reason.status ?? 0);
+    if (real.status === 'fulfilled' && real.value) last.current = {key,time:Date.now()};
+    if (real.status === 'rejected') last.current.time = 0;
+    setFeeds(previous => {
+      const assigned = real.status === 'fulfilled' ? real.value : null;
+      const samples = demo.status === 'fulfilled' ? demo.value : null;
+      const next = [...(assigned ?? (denied ? [] : previous.filter(f => !isDemo(f)))),
+        ...(samples ?? previous.filter(isDemo))];
+      return JSON.stringify(next) === JSON.stringify(previous) ? previous : next;
+    });
+    setProblem(previous => {
+      if (real.status === 'rejected') return 'Work updates unavailable. Saved updates may be out of date.';
+      if (demo.status === 'rejected') return 'Could not load demo shifts.';
+      return demo.value === null && previous === 'Could not load demo shifts.' ? previous : '';
+    });
+  },[account,api,ready,complete,checking,mayaSafe,openShift,target]);
   useFocusEffect(useCallback(() => {
-    void reload();
-    const tick = setInterval(() => { if (AppState.currentState === 'active') void reload(); },15000);
-    const listener = AppState.addEventListener('change', state => { if (state === 'active') void reload(); });
-    return () => { serial.current++; clearInterval(tick); listener.remove(); };
+    void reload('focus');
+    const tick = setInterval(() => { if (AppState.currentState === 'active') void reload('poll'); },15000);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void reload('focus'); });
+    return () => { serial.current++; pending.current=0; clearInterval(tick); listener.remove(); };
   },[reload]));
   useFocusEffect(useCallback(() => {
     if (!workContact) return;
@@ -51,6 +76,8 @@ export function WorkInbox() {
     router.setParams({workContact:undefined});
   },[workContact]));
   const feed = feeds.find(f => f.id === choice) ?? (!choice ? feeds[0] : undefined);
+  const events = useMemo(() => feed ? [...feed.activity].sort((a,b) => newest(a,b) || Number(!!b.report)-Number(!!a.report)) : [], [feed]);
+  const previews = useMemo(() => new Map(feed?.messages.map(m => [m.thread,m])), [feed]);
   const chat = (id:string) => {
     if (!feed) return;
     setChoice(feed.id);
@@ -59,11 +86,11 @@ export function WorkInbox() {
   };
   const close = useCallback(() => setThread(''),[]);
   if (feed && thread && (thread === team || feed.contacts.some(c => c.id === thread))) {
-    return <Conversation key={feed.id + thread} feed={feed} thread={thread} close={close} reload={reload}/>;
+    return <Conversation key={feed.id + thread} feed={feed} thread={thread} close={close} reload={reload} problem={problem}/>;
   }
   const sample = feed && isDemo(feed);
   const avatar = (name:string) => <Avatar name={name.split(' ')[0]} size={39}/>;
-  const events = feed ? [...feed.activity].sort((a,b) => newest(a,b) || Number(!!b.report)-Number(!!a.report)) : [];
+
   function open(e:WorkEvent) {
     if (!feed) return;
     if (e.report) router.push({pathname:'/shift-report',params:{id:e.report}});
@@ -72,9 +99,9 @@ export function WorkInbox() {
     else if (sample) router.push({pathname:'/work-journey',params:{employee:e.name}});
     else if (e.journey) router.push({pathname:'/journey/[id]',params:{id:e.journey}});
   }
-  const latest = (id:string) => feed?.messages.findLast(m => m.thread === id);
+  const latest = (id:string) => previews.get(id);
   const external = feeds.filter(f => !isDemo(f) && f.id !== feed?.id && f.alerts.length);
-  return <Page onSos={() => router.push('/sos')} refreshing={refreshing}
+  return <Page refreshing={refreshing}
     onRefresh={() => {setRefreshing(true); void reload().finally(() => setRefreshing(false));}}>
     <View>
       <Title>Inbox</Title>
@@ -114,7 +141,7 @@ export function WorkInbox() {
             </View>}
           </View>;
         })}
-      </> : <View style={s.card}><Icon name="checkmark-circle" tint="#16735F" size={32}/>
+      </> : problem && !sample ? <Quiet>Current alert status unavailable.</Quiet> : <View style={s.card}><Icon name="checkmark-circle" tint="#16735F" size={32}/>
         <Strong>No open alerts for this shift</Strong>
         <Quiet>{events.some(e => e.report) ? 'All expected travellers confirmed arrival.' : 'Missed check-ins and shared SOS alerts appear here.'}</Quiet>
         {events.some(e => e.report) && <Button label="View shift summary" onPress={() => open(events.find(e => e.report)!)}/>}
@@ -164,7 +191,7 @@ export function WorkInbox() {
   </Page>;
 }
 
-function Conversation({feed,thread,close,reload}:{feed:WorkFeed;thread:string;close:()=>void;reload:()=>Promise<void>}) {
+function Conversation({feed,thread,close,reload,problem}:{problem:string;feed:WorkFeed;thread:string;close:()=>void;reload:()=>Promise<void>}) {
   const {api,account} = useSession();
   const [body,setBody] = useState('');
   const action = useAction();
@@ -204,6 +231,7 @@ function Conversation({feed,thread,close,reload}:{feed:WorkFeed;thread:string;cl
           <Quiet style={{color:m.mine?'#EEE8FF':color.muted,fontSize:11}}>{clock(m.at)}</Quiet>
         </View>)}
       </ScrollView>
+      {!!problem && <Notice text={problem} onRetry={() => void reload()}/>}
       <Notice text={action.error}/>
       {(!broadcast || feed.manager) && <View style={{gap:8}}>
         <TextInput multiline maxLength={1000} editable={!action.busy} style={[s.input,{maxHeight:110}]} accessibilityLabel="Write message"

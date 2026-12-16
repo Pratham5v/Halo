@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -77,16 +78,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
+  const work = account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh';
+  const pathname = usePathname();
+  const personal = !work || pathname === '/sos' || pathname.startsWith('/sos-alert/');
   const refresh = useCallback(async (quiet = false) => {
     if (!api || !account) return;
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
       const [me, circles, trips, journeys, inbox] = await Promise.all([
-        api.me(), api.circles(), api.savedTrips(), api.journeys(), api.inbox(),
+        api.me(), personal ? api.circles() : [], !work ? api.savedTrips() : [],
+        personal ? api.journeys() : [], !work ? api.inbox() : [],
       ]);
       if (sequence.current === attempt) {
-        setSnapshot({ account: account.name, data: { me, circles, trips, journeys, inbox } });
+        setSnapshot(previous => {
+          if (!personal && previous?.account === account.name && !previous.data.circles.length &&
+              !previous.data.journeys.length && JSON.stringify(previous.data.me) === JSON.stringify(me)) return previous;
+          return { account: account.name, data: { me, circles, trips, journeys, inbox } };
+        });
         setFailure(null);
       }
     } catch (error) {
@@ -94,11 +103,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       if (sequence.current === attempt) setRefreshing(false);
     }
-  }, [api, account]);
+  }, [api, account, personal, work]);
 
   useEffect(() => {
     const initial = setTimeout(() => void refresh(true), 0);
-    const interval = setInterval(() => {
+    const interval = personal && setInterval(() => {
       if (AppState.currentState === 'active') void refresh(true);
     }, 12_000);
     const subscription = AppState.addEventListener('change', (state) => {
@@ -107,15 +116,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       sequence.current += 1;
       clearTimeout(initial);
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
       subscription.remove();
     };
-  }, [refresh]);
+  }, [refresh, personal]);
 
   const data = snapshot && snapshot.account === account?.name ? snapshot.data : null;
   const value: Session = {
     ready,
-    mode: (account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh') ? 'work' : 'personal',
+    mode: work ? 'work' : 'personal',
     api,
     account: account?.name ?? null,
     profileName: data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined),

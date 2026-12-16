@@ -17,7 +17,7 @@ export const eventNames: Record<string,string> = {
   departed:'Left the office', arrived:'Arrived safely', sos_raised:'Sent an SOS', sos_resolved:'SOS resolved',
   overdue:'Missed check-in', cancelled:'Journey cancelled', eta_updated:'Updated arrival time',
   follow_up_requested:'Follow-up requested', follow_up_accepted:'Follow-up accepted', contact_attempt:'Contact attempted',
-  report:'Shift complete', checking:'You started following up', location:'Location updated',
+  marked_safe:'Marked safe by manager', report:'Shift complete', checking:'You started following up', location:'Location updated',
 };
 export const newest = (a: {at:string}, b: {at:string}) => Date.parse(b.at) - Date.parse(a.at);
 
@@ -30,7 +30,7 @@ export async function saveDemo(account:string, feed:WorkFeed, msg:Message) {
   else await SecureStore.setItemAsync(key, json);
 }
 
-export async function demoFeeds(account:string, complete:boolean, checking:boolean) {
+export async function demoFeeds(account:string, complete:boolean, checking:boolean, mayaSafe:boolean) {
   const directory: Directory = JSON.parse(await read(directoryKey(account)) ?? '{}');
   return Promise.all(shifts.map(async (shift,index):Promise<WorkFeed> => {
     const id = 'demo-' + index;
@@ -46,7 +46,7 @@ export async function demoFeeds(account:string, complete:boolean, checking:boole
         if (r.incident) {
           const event = { ...person, kind:'overdue', at:'2026-12-15T20:20:00+05:30', due:r.due };
           activity.push(event, { ...person, kind:'location', at:'2026-12-15T20:06:00+05:30' });
-          if (!complete) alerts.push(event);
+          if (!complete && !mayaSafe) alerts.push(event);
           if (checking) activity.push({ ...person,kind:'checking',at:'2026-12-15T20:26:00+05:30' });
         }
       }

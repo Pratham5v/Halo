@@ -6,12 +6,12 @@ import { demoReport, stats } from './shift-report';
 
 type Mode = 'personal' | 'work';
 const Context = createContext({ mode: 'personal' as Mode,
-  checking: false, acknowledge: () => {}, complete: false, ready: false, finish: async (_value: boolean) => {} });
+  checking: false, acknowledge: () => {}, mayaSafe: false, markMayaSafe: async () => {}, complete: false, ready: false, finish: async (_value: boolean) => {} });
 
 export function WorkModeProvider({ children }: { children: ReactNode }) {
   const { account, mode } = useSession();
   const key = 'halo.work.evening.v1.' + encodeURIComponent(account ?? '').replaceAll('%', '_');
-  const [state, setState] = useState({ key: '', complete: false });
+  const [state, setState] = useState({ key: '', complete: false, mayaSafe: false });
   const [checkingKey, setCheckingKey] = useState('');
   const busy = useRef(false);
   const ready = state.key === key;
@@ -19,9 +19,22 @@ export function WorkModeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let current = true;
     const read = async () => Platform.OS === 'web' ? localStorage.getItem(key) : SecureStore.getItemAsync(key);
-    void read().then(value => { if (current) setState({ key, complete: value === '1' }); }).catch(() => undefined);
+    void read().then(value => { if (current) setState({ key, complete: value === '1', mayaSafe: value === 'safe' }); }).catch(() => undefined);
     return () => { current = false; };
   }, [key]);
+
+  async function markMayaSafe() {
+    if (!ready || busy.current) return;
+    busy.current = true;
+    try {
+      if (Platform.OS === 'web') localStorage.setItem(key, 'safe');
+      else await SecureStore.setItemAsync(key, 'safe');
+      setCheckingKey('');
+      setState({ key, complete: false, mayaSafe: true });
+    } finally {
+      busy.current = false;
+    }
+  }
 
   async function finish(value: boolean) {
     if (busy.current || !ready || value === complete) return;
@@ -30,7 +43,7 @@ export function WorkModeProvider({ children }: { children: ReactNode }) {
       if (Platform.OS === 'web') localStorage.setItem(key, value ? '1' : '0');
       else await SecureStore.setItemAsync(key, value ? '1' : '0');
       setCheckingKey('');
-      setState({ key, complete: value });
+      setState({ key, complete: value, mayaSafe: false });
       if (value && Platform.OS === 'android') {
         const notifications = await import('expo-notifications');
         if ((await notifications.getPermissionsAsync()).granted) {
@@ -43,6 +56,6 @@ export function WorkModeProvider({ children }: { children: ReactNode }) {
       }
     } finally { busy.current = false; }
   }
-  return <Context.Provider value={{ mode, complete, ready, finish, checking: checkingKey === key, acknowledge: () => setCheckingKey(key) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ mode, complete, ready, finish, mayaSafe: ready && state.mayaSafe, markMayaSafe, checking: checkingKey === key, acknowledge: () => setCheckingKey(key) }}>{children}</Context.Provider>;
 }
 export const useWorkMode = () => useContext(Context);

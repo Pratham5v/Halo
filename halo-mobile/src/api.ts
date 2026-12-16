@@ -112,7 +112,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),
     publishLive: (id: string, session: string, point: Schema['LivePoint']) => request<void>(`/journeys/${id}/location/`, 'PUT', { session, ...point }),
     stopLive: (id: string) => request<void>(`/journeys/${id}/location/`, 'DELETE'),
-    workInbox: () => request<WorkFeed[]>('/work/inbox/'),
+    workInbox: (shift: string, thread: string) =>
+      request<WorkFeed[]>('/work/inbox/?open=' + encodeURIComponent(shift) + '&thread=' + encodeURIComponent(thread)),
     sendWorkMessage: (id: string, thread: string, body: string) =>
       request<void>('/work/shifts/' + id + '/messages/', 'POST', { thread, body }, true),
     reports: () => request<ShiftReport[]>('/work/reports/'),
