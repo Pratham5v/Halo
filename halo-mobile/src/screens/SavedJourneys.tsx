@@ -80,6 +80,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
   const [duration, setDuration] = useState(trip ? String(trip.estimated_minutes) : '');
   const [grace, setGrace] = useState(String(trip?.default_grace_minutes ?? 10));
   const [circleId, setCircleId] = useState<string | null>(trip?.default_circle_id ?? null);
+  const [quickAccess, setQuickAccess] = useState(trip?.quick_access ?? true);
   const [pinned, setPinned] = useState(Boolean(trip?.is_pinned));
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -105,7 +106,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
         origin_label: from.label, origin_place: from.place, origin_current: Boolean(from.current),
         destination_label: to.label, destination_place: to.place,
         estimated_minutes: Number(duration), default_mode: mode, default_grace_minutes: Number(grace),
-        default_circle_id: circle?.id ?? null, is_pinned: pinned,
+        default_circle_id: circle?.id ?? null, quick_access: quickAccess, is_pinned: pinned,
       };
       if (trip) await api.updateTrip(trip.id, body);
       else await api.createTrip(body);
@@ -171,8 +172,13 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
           {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
             onPress={() => { setCircleId(item.id); setCirclePicker(false); }} />)}
         </View> : null}
+        <Pressable accessibilityRole="switch" accessibilityLabel="Quick access" accessibilityState={{ checked: quickAccess }}
+          onPress={() => { if (quickAccess) setPinned(false); setQuickAccess(!quickAccess); }} style={styles.pin}>
+          <View style={styles.rowText}><Strong>Quick access</Strong><Quiet>Show a shortcut on Daybook.</Quiet></View>
+          <View style={[styles.pinTrack, quickAccess && styles.pinTrackSelected]}><View style={styles.pinThumb} /></View>
+        </Pressable>
         <Pressable accessibilityRole="switch" accessibilityLabel="Pin to Daybook" accessibilityState={{ checked: pinned }}
-          onPress={() => setPinned(value => !value)} style={({ pressed }) => [styles.pin, pressed && styles.pressed]}>
+          onPress={() => { if (!pinned) setQuickAccess(true); setPinned(!pinned); }} style={({ pressed }) => [styles.pin, pressed && styles.pressed]}>
           <View style={styles.rowText}><Strong>Pin to Daybook</Strong><Quiet>Show this journey first.</Quiet></View>
           <View style={[styles.pinTrack, pinned && styles.pinTrackSelected]}>
             <View style={styles.pinThumb} />

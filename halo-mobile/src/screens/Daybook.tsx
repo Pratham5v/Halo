@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { SavedTrip } from '../api';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
-import { formatTime, useSession } from '../session';
+import { formatTime, useAction, useSession } from '../session';
 import { useSavedDeparture } from '../use-saved-departure';
 import { ActiveDaybook } from './ActiveDaybook';
 
@@ -17,7 +17,18 @@ export default function Daybook() {
 }
 
 function DaybookContent() {
-  const { data, refresh, refreshing } = useSession();
+  const { api, data, refresh, refreshing } = useSession();
+  const [menu, setMenu] = useState<SavedTrip>();
+  const [deleting, setDeleting] = useState(false);
+  const manage = useAction();
+  const close = () => { setMenu(undefined); setDeleting(false); manage.clear(); };
+  const remove = () => void manage.run(async () => {
+    if (!api || !menu) return;
+    if (deleting) await api.deleteTrip(menu.id);
+    else await api.updateTrip(menu.id, { quick_access: false, is_pinned: false });
+    await refresh();
+    close();
+  });
   const depart = useSavedDeparture();
   const [selectedId, setSelectedId] = useState<string>();
   const [now, setNow] = useState(Date.now);
@@ -27,7 +38,7 @@ function DaybookContent() {
     const interval = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(interval);
   }, []);
-  const trips = data?.trips ?? [];
+  const trips = data?.trips.filter(item => item.quick_access !== false) ?? [];
   const trip = trips.find(item => item.id === selectedId) ?? trips.find(item => item.is_pinned) ?? trips[0];
   const circles = data ? eligibleCircles(data.circles, data.me.id) : [];
   const circle = journeyCircle(circles, trip?.default_circle_id);
@@ -58,7 +69,7 @@ function DaybookContent() {
       </ActiveDaybook> : <>
       <RouteArt origin={trip?.origin_label} destination={trip?.destination_label} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
         heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
-        controls={<JourneyChips trips={trips} selected={trip?.id} onSelect={item => {
+        controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);
           depart.action.clear();
         }} onAdd={() => depart.plan()} />}>
@@ -87,11 +98,27 @@ function DaybookContent() {
         <SessionNotice />
       </View>
     </>}
+    {menu && <Modal transparent animationType="fade" onRequestClose={() => !manage.busy && close()}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' }}>
+        <Pressable style={{ flex: 1 }} accessibilityLabel="Close" disabled={manage.busy} onPress={close} />
+        <View style={{ padding: 24, paddingBottom: 40, gap: 12, backgroundColor: '#FFFCFA', borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+          <Title compact>{deleting ? 'Delete saved journey?' : journeyChipLabel(menu)}</Title>
+          <Quiet>{deleting ? 'This will remove the saved journey and its shortcut. Your trip history stays.' : 'Removing a shortcut keeps the journey in All journeys.'}</Quiet>
+          {manage.error && <Notice text={manage.error} />}
+          {deleting ? <Button label="Delete journey" variant="danger" busy={manage.busy} onPress={remove} /> : <>
+            <Button label="Edit journey" disabled={manage.busy} onPress={() => { close(); router.push({ pathname: '/save-journey', params: { tripId: menu.id } }); }} />
+            <Button variant="secondary" label="Remove from quick access" busy={manage.busy} onPress={remove} />
+            <Button variant="link" label="Delete journey" disabled={manage.busy} onPress={() => setDeleting(true)} />
+          </>}
+          <Button variant="link" label="Cancel" disabled={manage.busy} onPress={close} />
+        </View>
+      </View>
+    </Modal>}
   </Page>;
 }
 
-function JourneyChips({ trips, selected, onSelect, onAdd }: {
-  trips: SavedTrip[]; selected?: string; onSelect: (trip: SavedTrip) => void; onAdd: () => void;
+function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
+  onManage: (trip: SavedTrip) => void; trips: SavedTrip[]; selected?: string; onSelect: (trip: SavedTrip) => void; onAdd: () => void;
 }) {
   return <View style={styles.chips}>
     {trips.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipList}
@@ -100,7 +127,7 @@ function JourneyChips({ trips, selected, onSelect, onAdd }: {
         const current = trip.id === selected;
         const label = journeyChipLabel(trip);
         return <Pressable key={trip.id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: current }}
-          onPress={() => onSelect(trip)} style={styles.chipTarget}>
+          accessibilityHint="Hold to manage this shortcut" onLongPress={() => onManage(trip)} onPress={() => onSelect(trip)} style={styles.chipTarget}>
           <View style={[styles.chip, current && styles.selected]}>
             <Strong style={current ? styles.selectedText : styles.chipText}>{label}</Strong>
           </View>
