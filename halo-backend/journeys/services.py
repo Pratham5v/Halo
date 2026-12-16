@@ -172,11 +172,19 @@ def update_eta(journey, eta, actor):
     record_event(journey, JourneyEvent.Kind.ETA_UPDATED, actor, {"expected_arrival_at": eta.isoformat()})
 
 
+def clear_location(journey):
+    journey.live_session = None
+    journey.live_point = None
+    journey.live_recipients = []
+    journey.save(update_fields=["live_session", "live_point", "live_recipients"])
+
+
 def close_journey(journey, status, actor):
     if journey.status == status:
         return
     if journey.status not in OPEN_STATUSES:
         raise Conflict("This journey is already closed.")
+    clear_location(journey)
     journey.status = status
     journey.closed_at = timezone.now()
     journey.save(update_fields=["status", "closed_at", "updated_at"])
@@ -191,6 +199,7 @@ def mark_overdue(limit=100):
         .filter(status=Journey.Status.ACTIVE, alert_at__lte=timezone.now()).order_by("alert_at")[:limit]
     )
     for journey in due:
+        clear_location(journey)
         journey.status = Journey.Status.OVERDUE
         journey.save(update_fields=["status", "updated_at"])
         record_event(journey, JourneyEvent.Kind.OVERDUE)

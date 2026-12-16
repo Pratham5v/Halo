@@ -24,6 +24,7 @@ class SavedTrip(models.Model):
     default_mode = models.CharField(max_length=7, choices=TravelMode.choices, default=TravelMode.CAB)
     default_grace_minutes = models.PositiveSmallIntegerField(default=10)
     default_circle = models.ForeignKey("circles.Circle", null=True, blank=True, on_delete=models.SET_NULL)
+    quick_access = models.BooleanField(default=True)
     is_pinned = models.BooleanField(default=False)
 
     class Meta:
@@ -49,6 +50,10 @@ class Journey(models.Model):
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_journeys")
     circle = models.ForeignKey("circles.Circle", on_delete=models.PROTECT)
     saved_trip = models.ForeignKey(SavedTrip, null=True, on_delete=models.SET_NULL)
+    live_session = models.UUIDField(null=True, editable=False)
+    live_recipients = models.JSONField(default=list, blank=True)
+    live_point = models.JSONField(null=True, blank=True)
+    had_live_sharing = models.BooleanField(default=False)
     trip_snapshot = models.JSONField(default=dict, blank=True)
     is_checkin = models.BooleanField(default=False)
     note = models.CharField(max_length=200, blank=True, default="")

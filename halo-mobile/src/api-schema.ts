@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journeys/{journey_id}/location/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["journeys_location_update"];
+        post: operations["journeys_location_create"];
+        delete: operations["journeys_location_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys/{journey_id}/save/": {
         parameters: {
             query?: never;
@@ -589,6 +605,10 @@ export interface components {
             readonly vehicle_plate: string | null;
             readonly route_labels: components["schemas"]["RouteLabels"] | null;
             readonly uses_real_places: boolean;
+            readonly sender_destination: components["schemas"]["Place"] | null;
+            readonly live_point: components["schemas"]["LivePoint"] | null;
+            readonly live_recipients: number[];
+            readonly had_live_sharing: boolean;
         };
         JourneyHistory: {
             journeys: components["schemas"]["JourneySummary"][];
@@ -645,6 +665,32 @@ export interface components {
             readonly saved_trip_id: string | null;
             readonly sharing_mode: (components["schemas"]["SharingModeEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly circle_update_posted: boolean | null;
+            readonly location_active: boolean;
+        };
+        LivePoint: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: date-time */
+            captured_at: string;
+        };
+        LiveSelection: {
+            recipient_ids: number[];
+        };
+        LiveSession: {
+            /** Format: uuid */
+            session: string;
+        };
+        LiveUpdate: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: uuid */
+            session: string;
         };
         Me: {
             readonly id: number;
@@ -690,6 +736,7 @@ export interface components {
             /** Format: uuid */
             default_circle_id?: string | null;
             is_pinned?: boolean;
+            quick_access?: boolean;
         };
         PatchedSharePhoneInput: {
             share_phone?: boolean;
@@ -794,6 +841,7 @@ export interface components {
             /** Format: uuid */
             default_circle_id?: string | null;
             is_pinned?: boolean;
+            quick_access?: boolean;
         };
         SearchInput: {
             query: string;
@@ -1416,6 +1464,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUp"];
                 };
+            };
+        };
+    };
+    journeys_location_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                journey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["LiveUpdate"];
+                "multipart/form-data": components["schemas"]["LiveUpdate"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    journeys_location_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                journey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSelection"];
+                "application/x-www-form-urlencoded": components["schemas"]["LiveSelection"];
+                "multipart/form-data": components["schemas"]["LiveSelection"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSession"];
+                };
+            };
+        };
+    };
+    journeys_location_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                journey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

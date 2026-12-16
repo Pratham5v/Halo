@@ -6,7 +6,7 @@ from accounts.api import DeviceView, MeView
 from circles.api import CircleView, InviteAcceptView, InviteView, MemberRemovalView, MembershipView
 from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
 from journeys.api import (
-    CloseJourneyView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
+    CloseJourneyView, JourneyLocationView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
     SavedTripDetailView, SavedTripView, SaveRecentJourneyView,
 )
 from journeys.places import PlaceSearchView
@@ -43,6 +43,7 @@ api = [
     path("journeys/<uuid:journey_id>/cancel/", CloseJourneyView.as_view(final_status=Journey.Status.CANCELLED), name="cancel"),
     path("journeys/<uuid:journey_id>/contact-attempts/", ContactAttemptView.as_view()),
     path("journeys/<uuid:journey_id>/follow-ups/", FollowUpRequestView.as_view()),
+    path("journeys/<uuid:journey_id>/location/", JourneyLocationView.as_view()),
     path("follow-ups/<uuid:follow_up_id>/accept/", FollowUpAcceptView.as_view()),
     path("inbox/", InboxView.as_view()),
     path("emergency-contacts/", EmergencyContactListView.as_view()),

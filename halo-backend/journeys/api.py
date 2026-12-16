@@ -1,4 +1,8 @@
+from datetime import datetime, timedelta
 from math import isfinite
+from uuid import uuid4
+
+from django.utils import timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -51,7 +55,7 @@ class SavedTripSerializer(TripSummarySerializer):
     class Meta(TripSummarySerializer.Meta):
         fields = TripSummarySerializer.Meta.fields + [
             "origin_place", "destination_place", "origin_current", "default_mode",
-            "default_grace_minutes", "default_circle_id", "is_pinned",
+            "default_grace_minutes", "default_circle_id", "is_pinned", "quick_access",
         ]
 
     def validate_default_circle_id(self, value):
@@ -156,6 +160,12 @@ class JourneyStateSerializer(serializers.ModelSerializer):
 
 
 class JourneySummarySerializer(JourneyStateSerializer):
+    location_active = serializers.SerializerMethodField()
+
+    def get_location_active(self, journey) -> bool:
+        return bool(journey.sender_id == self.context["request"].user.pk and journey.live_session
+                    and journey.status == Journey.Status.ACTIVE and journey.alert_at > timezone.now())
+
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField(source="sender.first_name")
     circle_id = serializers.UUIDField()
@@ -168,7 +178,7 @@ class JourneySummarySerializer(JourneyStateSerializer):
     class Meta(JourneyStateSerializer.Meta):
         fields = JourneyStateSerializer.Meta.fields + [
             "sender_id", "sender_name", "circle_id", "circle_name", "route", "saved_trip_id",
-            "sharing_mode", "circle_update_posted",
+            "sharing_mode", "circle_update_posted", "location_active",
         ]
 
     @extend_schema_field(TripSummarySerializer(allow_null=True))
@@ -223,6 +233,77 @@ class RouteLabelsSerializer(serializers.Serializer):
     destination_label = serializers.CharField()
 
 
+class LivePoint(serializers.Serializer):
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    captured_at = serializers.DateTimeField()
+
+    def validate(self, attrs):
+        now = timezone.now()
+        if not all(isfinite(attrs[k]) for k in ("latitude", "longitude")):
+            raise serializers.ValidationError("Invalid coordinates.")
+        if not now - timedelta(minutes=2) <= attrs["captured_at"] <= now + timedelta(seconds=30):
+            raise serializers.ValidationError("Use a recent position.")
+        return attrs
+
+
+class LiveSelection(serializers.Serializer):
+    recipient_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False)
+
+
+class LiveUpdate(LivePoint):
+    session = serializers.UUIDField()
+
+
+class LiveSession(serializers.Serializer):
+    session = serializers.UUIDField()
+
+
+class JourneyLocationView(APIView):
+    def owned(self, request, journey_id):
+        return get_object_or_404(Journey.objects.select_for_update(), pk=journey_id, sender=request.user)
+
+    @extend_schema(request=LiveSelection, responses=LiveSession)
+    @transaction.atomic
+    def post(self, request, journey_id):
+        payload = LiveSelection(data=request.data)
+        payload.is_valid(raise_exception=True)
+        journey = self.owned(request, journey_id)
+        if journey.status != Journey.Status.ACTIVE or journey.is_checkin or journey.alert_at <= timezone.now():
+            raise services.Conflict("Only active journeys can share location.")
+        selected = set(payload.validated_data["recipient_ids"])
+        if not selected.issubset(set(services.recipient_ids(journey))):
+            raise serializers.ValidationError("Choose current journey recipients.")
+        journey.live_session = uuid4()
+        journey.live_recipients = sorted(selected)
+        journey.live_point = None
+        journey.had_live_sharing = True
+        journey.save(update_fields=["live_session", "live_recipients", "live_point", "had_live_sharing"])
+        return Response({"session": str(journey.live_session)})
+
+    @extend_schema(request=LiveUpdate, responses={204: None})
+    @transaction.atomic
+    def put(self, request, journey_id):
+        payload = LiveUpdate(data=request.data)
+        payload.is_valid(raise_exception=True)
+        journey = self.owned(request, journey_id)
+        point = payload.validated_data
+        if (journey.status != Journey.Status.ACTIVE or journey.alert_at <= timezone.now()
+                or journey.live_session != point.pop("session")
+                or not set(journey.live_recipients).intersection(services.recipient_ids(journey))):
+            raise services.Conflict("Location sharing ended.")
+        if not journey.live_point or point["captured_at"] > datetime.fromisoformat(journey.live_point["captured_at"]):
+            journey.live_point = LivePoint(point).data
+            journey.save(update_fields=["live_point"])
+        return Response(status=204)
+
+    @extend_schema(responses={204: None})
+    @transaction.atomic
+    def delete(self, request, journey_id):
+        services.clear_location(self.owned(request, journey_id))
+        return Response(status=204)
+
+
 class JourneyDetailSerializer(JourneyStateSerializer):
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField(source="sender.first_name")
@@ -236,11 +317,30 @@ class JourneyDetailSerializer(JourneyStateSerializer):
     recipients = serializers.SerializerMethodField()
     follow_up = serializers.SerializerMethodField()
     saved_trip = serializers.SerializerMethodField()
+    sender_destination = serializers.SerializerMethodField()
+    live_point = serializers.SerializerMethodField()
+    live_recipients = serializers.SerializerMethodField()
+    had_live_sharing = serializers.SerializerMethodField()
+
+    def get_had_live_sharing(self, journey) -> bool:
+        return journey.sender_id == self.context["request"].user.pk and journey.had_live_sharing
+
+    def get_live_recipients(self, journey) -> list[int]:
+        if not journey.live_session or journey.status != Journey.Status.ACTIVE or journey.alert_at <= timezone.now():
+            return []
+        user_id = self.context["request"].user.pk
+        return [uid for uid in journey.live_recipients if user_id in (uid, journey.sender_id)]
+
+    @extend_schema_field(LivePoint(allow_null=True))
+    def get_live_point(self, journey):
+        return journey.live_point if self.get_live_recipients(journey) else None
+
 
     class Meta(JourneyStateSerializer.Meta):
         fields = JourneyStateSerializer.Meta.fields + [
             "sender_id", "sender_name", "circle_id", "circle_name", "sharing_mode",
-            "recipients", "call_number", "events", "follow_up", "saved_trip", "travel_mode", "vehicle_plate", "route_labels", "uses_real_places",
+            "recipients", "call_number", "events", "follow_up", "saved_trip", "travel_mode", "vehicle_plate", "route_labels", "uses_real_places", "sender_destination",
+            "live_point", "live_recipients", "had_live_sharing",
         ]
 
     def get_call_number(self, journey) -> str | None:
@@ -270,6 +370,13 @@ class JourneyDetailSerializer(JourneyStateSerializer):
         if self.context["request"].user.id == journey.sender_id and (journey.trip_snapshot or journey.saved_trip):
             return TripSummarySerializer(journey.trip_snapshot or journey.saved_trip).data
         return None
+
+    @extend_schema_field(PlaceSerializer(allow_null=True))
+    def get_sender_destination(self, journey):
+        if self.context["request"].user.id != journey.sender_id:
+            return None
+        snapshot = journey.trip_snapshot or {}
+        return snapshot.get("destination_place")
 
     def get_vehicle_plate(self, journey) -> str | None:
         if self.context["request"].user.id == journey.sender_id:
