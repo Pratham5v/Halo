@@ -17,6 +17,11 @@ export type FollowUp = Schema['FollowUp'];
 export type ItemKind = Schema['Event']['kind'];
 export type EmergencyContact = Schema['EmergencyContact'];
 export type SOSIncident = Schema['SOSIncident'];
+export type WorkIncident = {
+  nearby?: {name:string; thread:string; metres:number; captured_at:string}[];
+  incident: SOSIncident; name: string; shift: string; thread: string; journey: string;
+  updates: {kind: 'ack'|'note'; body: string; created_at: string}[];
+};
 export type SOSLocation = Schema['SOSLocation'];
 export type SOSAlert = Schema['SOSAlert'];
 
@@ -133,6 +138,9 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     acceptFollowUp: (id: string) => request<FollowUp>(`/follow-ups/${id}/accept/`, 'POST', undefined, true),
     inbox: () => request<InboxItem[]>('/inbox/'),
     sosAlerts: () => request<SOSAlert[]>('/sos-alerts/'),
+    workIncident: (id: string, nearby=false) => request<WorkIncident>(`/work/incidents/${id}/${nearby?"?nearby=1":""}`),
+    respondToIncident: (id: string, kind: 'ack'|'note', body?: string) =>
+      request<object>(`/work/incidents/${id}/`, 'POST', {kind, body}, true),
     sosIncident: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/`),
     sosIncidents: () => request<SOSIncident[]>('/sos-incidents/'),
     startSOS: (journeyId?: string) => request<SOSIncident>('/sos-incidents/', 'POST',

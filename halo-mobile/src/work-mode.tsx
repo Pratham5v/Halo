@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { directoryKey } from './work-roster';
 import { useSession } from './session';
 import { demoReport, stats } from './shift-report';
 
@@ -40,6 +41,11 @@ export function WorkModeProvider({ children }: { children: ReactNode }) {
     if (busy.current || !ready || value === complete) return;
     busy.current = true;
     try {
+      if (!value) {
+        const sosKey = directoryKey(account)+'.sos';
+        if (Platform.OS === 'web') localStorage.removeItem(sosKey);
+        else await SecureStore.deleteItemAsync(sosKey);
+      }
       if (Platform.OS === 'web') localStorage.setItem(key, value ? '1' : '0');
       else await SecureStore.setItemAsync(key, value ? '1' : '0');
       setCheckingKey('');

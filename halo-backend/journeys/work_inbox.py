@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from django.db.models import F, Q, Window
+from django.db.models import Exists, F, OuterRef, Q, Window
 from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from sos.models import ManagerUpdate
 from sos.services import visible_alerts
 from .models import Journey, JourneyEvent, ShiftMember, WorkMessage, WorkShift
 from .services import idempotent, visible_journeys
@@ -49,11 +50,14 @@ def feeds(user, shifts, open_shift=None, thread=None):
             result[sid]["alerts"].append(dict(kind="overdue", at=trip.alert_at, name=name,
                                              journey=str(trip.pk), due=trip.expected_arrival_at))
 
-    for item in visible_alerts(user).filter(incident__journey_id__in=by_trip).select_related("incident"):
+    acknowledgements = ManagerUpdate.objects.filter(manager=user, incident_id=OuterRef("incident_id"), kind="ack")
+    alerts = visible_alerts(user).filter(incident__journey_id__in=by_trip).annotate(responding=Exists(acknowledgements))
+    for item in alerts.select_related("incident"):
         row, name = by_trip[item.incident.journey_id]
         event = dict(kind=item.kind, at=item.created_at, name=name, incident=str(item.incident_id))
         row["activity"].append(event)
         if item.kind == "sos_raised" and item.incident.status == "active":
+            event["responding"] = item.responding
             row["alerts"].append(event)
     events = JourneyEvent.objects.filter(journey_id__in=by_trip).annotate(
         rank=Window(RowNumber(), partition_by=["journey__shiftmember__shift_id"], order_by="-id")

@@ -5,7 +5,7 @@ import { directoryKey, shifts, shiftKey, type Directory } from './work-roster';
 
 export type WorkEvent = {
   kind: string; name: string; at: string; due?: string;
-  journey?: string; incident?: string; report?: string;
+  journey?: string; incident?: string; responding?: boolean; report?: string;
 };
 export type Message = { thread: string; body: string; at: string; mine: boolean };
 export type Contact = { id: string; name: string };
@@ -46,7 +46,16 @@ export async function demoFeeds(account:string, complete:boolean, checking:boole
         if (r.incident) {
           const event = { ...person, kind:'overdue', at:'2026-12-15T20:20:00+05:30', due:r.due };
           activity.push(event, { ...person, kind:'location', at:'2026-12-15T20:06:00+05:30' });
-          if (!complete && !mayaSafe) alerts.push(event);
+          if (!complete && !mayaSafe) {
+            const raw = await read(directoryKey(account)+'.sos');
+            if (raw) {
+              const {start,updates} = JSON.parse(raw);
+              const sos = {...person,kind:'sos_raised',incident:'demo',at:start,
+                responding:updates.some((u:{kind:string})=>u.kind==='ack')};
+              alerts.push(sos);
+              activity.push(sos);
+            } else alerts.push(event);
+          }
           if (checking) activity.push({ ...person,kind:'checking',at:'2026-12-15T20:26:00+05:30' });
         }
       }

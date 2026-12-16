@@ -19,7 +19,7 @@ const shiftOf = (feed:WorkFeed) => shifts[Number(feed.id.slice(5))];
 export function WorkInbox() {
   const { api, account } = useSession();
   const { complete, ready, checking, acknowledge, mayaSafe } = useWorkMode();
-  const { workContact } = useLocalSearchParams<{workContact?:string}>();
+  const { workContact, workShift, workThread } = useLocalSearchParams<{workContact?:string; workShift?:string; workThread?:string}>();
   const [tab,setTab] = useState<typeof tabs[number]>('Alerts');
   const [choice,setChoice] = useState('');
   const [picker,setPicker] = useState(false);
@@ -69,12 +69,19 @@ export function WorkInbox() {
     return () => { serial.current++; pending.current=0; clearInterval(tick); listener.remove(); };
   },[reload]));
   useFocusEffect(useCallback(() => {
+    if (workShift && workThread) {
+      setChoice(workShift);
+      setTab('Messages');
+      setThread(workThread);
+      router.setParams({workShift:undefined,workThread:undefined});
+      return;
+    }
     if (!workContact) return;
     setChoice('demo-0');
     setTab('Messages');
     setThread('person-' + workContact);
     router.setParams({workContact:undefined});
-  },[workContact]));
+  },[workContact,workShift,workThread]));
   const feed = feeds.find(f => f.id === choice) ?? (!choice ? feeds[0] : undefined);
   const events = useMemo(() => feed ? [...feed.activity].sort((a,b) => newest(a,b) || Number(!!b.report)-Number(!!a.report)) : [], [feed]);
   const previews = useMemo(() => new Map(feed?.messages.map(m => [m.thread,m])), [feed]);
@@ -94,6 +101,10 @@ export function WorkInbox() {
   function open(e:WorkEvent) {
     if (!feed) return;
     if (e.report) router.push({pathname:'/shift-report',params:{id:e.report}});
+    else if (feed.manager && e.incident && e.kind === 'sos_raised') {
+      last.current.time = 0;
+      router.push({pathname:'/work-sos',params:{id:e.incident}});
+    }
     else if (e.incident) router.push({pathname:'/sos-alert/[id]',params:{id:e.incident}});
     else if (sample && complete) router.push(profileRoute(e.name));
     else if (sample) router.push({pathname:'/work-journey',params:{employee:e.name}});
@@ -131,14 +142,16 @@ export function WorkInbox() {
           return <View key={e.incident ?? e.journey} style={[s.card,sos && s.urgent]}>
             <View style={s.line}>{avatar(e.name)}<View style={s.flex}>
               <Strong style={{color:sos?'white':color.ink,fontSize:17}}>{e.name}</Strong>
-              <Strong style={{color:sos?'white':color.red,fontSize:13}}>{sos?'SOS active':'Missed check-in'}</Strong>
+              <Strong style={{color:sos?'white':color.red,fontSize:13}}>{sos?(e.responding?'SOS active · You’re responding':'SOS active'):'Missed check-in'}</Strong>
             </View><Quiet style={{color:sos?'white':color.muted}}>{clock(e.at)}</Quiet></View>
             {!!e.due && <Quiet>Expected {clock(e.due)}{sample ? ' · Location 8:06 PM' : ''}</Quiet>}
-            <Button label={sos?'Open SOS':'View journey'} variant={sos?'secondary':'primary'} onPress={() => open(e)}/>
-            {sample && <View style={s.split}>
+            <Button label={sos?'Open SOS':'View journey'} variant={sos?'secondary':'primary'} style={sos?{backgroundColor:'white',borderWidth:0}:undefined} onPress={() => open(e)}/>
+            {sample && !sos && <View style={s.split}>
               <Button variant="link" label={checking?'You’re checking':'I’m checking'} disabled={checking} onPress={acknowledge}/>
               <Button variant="link" label="Message" onPress={() => {chat('person-'+e.name);}}/>
             </View>}
+            {sample && !sos && feed.id==='demo-0' && e.name==='Maya Rao' &&
+              <Button variant="secondary" label="Simulate SOS" onPress={() => router.push({pathname:'/work-sos',params:{id:'demo'}})}/>}
           </View>;
         })}
       </> : problem && !sample ? <Quiet>Current alert status unavailable.</Quiet> : <View style={s.card}><Icon name="checkmark-circle" tint="#16735F" size={32}/>

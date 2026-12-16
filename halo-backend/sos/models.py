@@ -65,3 +65,17 @@ class SOSAlert(models.Model):
             models.UniqueConstraint(fields=["incident", "recipient", "kind"], name="unique_sos_alert_recipient_kind"),
         ]
         indexes = [models.Index(fields=["recipient", "-created_at"], name="sos_alert_recipient_time")]
+
+
+class ManagerUpdate(models.Model):
+    incident = models.ForeignKey(SOSIncident, on_delete=models.CASCADE, related_name="manager_updates")
+    manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=12, choices=[("ack", "Acknowledgement"), ("note", "Note")])
+    body = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["incident", "manager"], condition=models.Q(kind="ack"),
+                                    name="sos_manager_ack_once"),
+        ]

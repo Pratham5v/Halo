@@ -66,7 +66,9 @@ function AndroidNotifications() {
     }
     const incidentId = data?.incident_id;
     if (typeof incidentId === 'string' && uuid.test(incidentId)) {
-      if (pathname !== `/sos-alert/${incidentId}`) {
+      if (mode === 'work' && data?.kind === 'sos_raised') {
+        router.navigate({ pathname: '/work-sos', params: { id: incidentId } });
+      } else if (pathname !== `/sos-alert/${incidentId}`) {
         router.navigate({ pathname: '/sos-alert/[id]', params: { id: incidentId } });
       }
       return;
