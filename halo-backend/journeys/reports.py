@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -9,24 +10,33 @@ from rest_framework.views import APIView
 
 from accounts.models import DeviceInstallation
 from notifications.models import NotificationOutbox
-from .models import Journey, WorkShift
+from .models import Journey, JourneyEvent, ShiftMember, WorkShift
 from .services import visible_journeys
+
+
+def report_members(manager):
+    return ShiftMember.objects.select_related("employee", "journey").annotate(
+        visible=Exists(visible_journeys(manager).filter(pk=OuterRef("journey_id"))),
+        overdue=Exists(JourneyEvent.objects.filter(journey_id=OuterRef("journey_id"), kind="overdue")),
+    )
 
 
 def report(shift):
     records, excluded = [], []
-    visible = set(visible_journeys(shift.manager).filter(shiftmember__shift=shift).values_list("id", flat=True))
-    for member in shift.members.select_related("employee", "journey"):
+    members = getattr(shift, "report_members", None)
+    if members is None:
+        members = report_members(shift.manager).filter(shift=shift)
+    for member in members:
         name = member.employee.get_full_name() or "Team member"
         if member.duty in ("remote", "leave", "opt_out"):
             excluded.append(dict(name=name, reason=member.duty))
             continue
         trip = member.journey
-        if (member.duty != "travel" or not trip or trip.sender_id != member.employee_id or trip.pk not in visible
+        if (member.duty != "travel" or not trip or trip.sender_id != member.employee_id or not member.visible
                 or trip.is_checkin or trip.status != Journey.Status.ARRIVED or not trip.closed_at):
             return None
         records.append(dict(name=name, left=trip.started_at.isoformat(), due=trip.expected_arrival_at.isoformat(),
-                            arrived=trip.closed_at.isoformat(), incident=trip.events.filter(kind="overdue").exists()))
+                            arrived=trip.closed_at.isoformat(), incident=member.overdue))
     if not records:
         return None
     records.sort(key=lambda item: item["arrived"])
@@ -45,7 +55,6 @@ def complete(shift_id):
 
 
 def on_arrival(journey):
-    from .models import ShiftMember
     shift_id = ShiftMember.objects.filter(journey=journey).values_list("shift_id", flat=True).first()
     if shift_id:
         complete(shift_id)
@@ -69,6 +78,7 @@ class ReportView(APIView):
     @extend_schema(exclude=True)
     def get(self, request, shift_id=None):
         shifts = WorkShift.objects.filter(manager=request.user, completed_at__isnull=False).order_by("-completed_at")
+        shifts = shifts.prefetch_related(Prefetch("members", report_members(request.user), to_attr="report_members"))
         if shift_id:
             result = report(get_object_or_404(shifts, pk=shift_id))
             return Response(result, status=200 if result else 404)
