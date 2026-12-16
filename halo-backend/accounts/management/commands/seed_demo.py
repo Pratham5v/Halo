@@ -9,7 +9,7 @@ from rest_framework.authtoken.models import Token
 
 from accounts.models import User
 from circles.models import Circle, Membership
-from journeys.models import Journey, SavedTrip
+from journeys.models import Journey, SavedTrip, WorkShift, ShiftMember
 from sos.models import EmergencyContact
 
 
@@ -66,6 +66,25 @@ class Command(BaseCommand):
             username="demo-prathmesh",
             defaults={"first_name": "Prathmesh", "last_name": "Mehrotra", "email": "prathmesh@example.test", "password": "!"},
         )
+        employee, _ = User.objects.get_or_create(
+            username="demo-work-maya", defaults={"first_name": "Maya", "last_name": "Rao",
+            "email": "maya.work@example.test", "password": "!"},
+        )
+        users["WorkMaya"] = employee
+        manager = users["Prathmesh"]
+        work, _ = Circle.objects.get_or_create(owner=employee, name="Operations")
+        for person in (manager, employee):
+            Membership.objects.get_or_create(circle=work, user=person)
+        for label, origin, destination, duration in (
+            ("Office to Home", "Office", "Home", 24), ("Home to Office", "Home", "Office", 30),
+        ):
+            SavedTrip.objects.get_or_create(owner=employee, name=label, defaults={
+                "origin_label": origin, "destination_label": destination, "estimated_minutes": duration,
+                "default_circle": work, "default_mode": "cab",
+            })
+        if not ShiftMember.objects.filter(employee=employee, shift__manager=manager).exists():
+            shift = WorkShift.objects.create(manager=manager, label="Operations · Employee demo", day=timezone.localdate())
+            ShiftMember.objects.create(shift=shift, employee=employee, duty="travel")
         for name, user in users.items():
             token, _ = Token.objects.get_or_create(user=user)
             self.stdout.write(f"{name} (user {user.id}): {token.key}")
