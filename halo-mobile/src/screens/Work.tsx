@@ -259,7 +259,7 @@ export function WorkJourney() {
         {trip ? <Button label="Back to shift" style={styles.call} onPress={() => router.back()} /> : <>
           <Button label="Call Maya" icon="call-outline" style={compact ? { ...styles.call, marginTop: 10 } : styles.call} onPress={callMaya} />
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => Alert.alert('Message', 'Messaging will be available in a future update.')}>
+            <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.push({ pathname: '/inbox', params: { workContact: name } })}>
               <Icon name="message-outline" tint={color.violet} size={18} /><Strong style={styles.actionText}>Message</Strong>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityState={{ selected: checking }} style={[styles.secondary, checking && styles.selected]} onPress={acknowledge}>

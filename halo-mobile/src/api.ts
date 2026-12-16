@@ -1,3 +1,4 @@
+import type { WorkFeed } from './work-inbox';
 import type { ShiftReport } from './shift-report';
 import { Platform } from 'react-native';
 
@@ -111,6 +112,9 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),
     publishLive: (id: string, session: string, point: Schema['LivePoint']) => request<void>(`/journeys/${id}/location/`, 'PUT', { session, ...point }),
     stopLive: (id: string) => request<void>(`/journeys/${id}/location/`, 'DELETE'),
+    workInbox: () => request<WorkFeed[]>('/work/inbox/'),
+    sendWorkMessage: (id: string, thread: string, body: string) =>
+      request<void>('/work/shifts/' + id + '/messages/', 'POST', { thread, body }, true),
     reports: () => request<ShiftReport[]>('/work/reports/'),
     report: (id: string) => request<ShiftReport>('/work/reports/' + encodeURIComponent(id) + '/'),
     journey: (id: string) => request<Journey>(`/journeys/${id}/`),

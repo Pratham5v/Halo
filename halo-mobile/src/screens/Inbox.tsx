@@ -8,6 +8,8 @@ import {
   Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
 } from '../components/ui';
 import { useSession } from '../session';
+import { useWorkMode } from '../work-mode';
+import { WorkInbox } from './WorkInbox';
 import { InboxActivity, isActiveSOS } from './InboxActivity';
 
 const demoPreviews: Record<string, { detail: string; time: string } | undefined> = {
@@ -21,6 +23,8 @@ function openSOSAlert(item: SOSAlert) {
 
 export default function Inbox() {
   const { account } = useSession();
+  const { mode } = useWorkMode();
+  if (mode === 'work') return <WorkInbox key={account ?? 'local'} />;
   return <InboxContent key={account ?? 'local'} />;
 }
 
