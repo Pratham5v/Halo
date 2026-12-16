@@ -254,7 +254,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
           {contact('Walkie','radio-wave')}
         </View>
         {!i.sender_phone && <Quiet style={s.small}>Phone number unavailable. You can still message {first}.</Quiet>}
-        {detail('journey','route-outline',demo&&!responding?'Office to Home':'Journey details',demo&&!responding?'Cab · HR 26 AB 4217':undefined)}
+        {!!data.journey && detail('journey','route-outline',demo&&!responding?'Office to Home':'Journey details',demo&&!responding?'Cab · HR 26 AB 4217':undefined)}
         {demo && detail('medical','add', 'Medical info', responding ? undefined : 'Allergies, conditions and medication')}
         {demo && detail('contacts','people-outline',responding?'Emergency contacts · 2':'Emergency contacts',responding?undefined:'2 contacts available')}
         {responding ? <>
@@ -290,7 +290,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
               {demo && <Button label="End SOS demo" variant="link" disabled={busy} onPress={()=>change('reset')}/>}</>}
             {panel==='journey' && (demo?<><Strong>Office to Home</Strong><Quiet>Cab · HR 26 AB 4217</Quiet>
               <Quiet>Last known location · {clock(i.started_at)}</Quiet></>:
-              <Button label="Open shared journey" onPress={()=>{show(undefined);router.push({pathname:'/journey/[id]',params:{id:data.journey}});}}/>)}
+              <Button label="Open shared journey" onPress={()=>{show(undefined);router.push({pathname:'/journey/[id]',params:{id:data.journey!}});}}/>)}
             {panel==='medical' && demo && <>
               <View style={s.medicalIntro}>
                 <Avatar name={first} size={44}/>

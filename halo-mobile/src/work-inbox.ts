@@ -10,6 +10,8 @@ export type WorkEvent = {
 export type Message = { thread: string; body: string; at: string; mine: boolean };
 export type Contact = { id: string; name: string };
 export type WorkFeed = {
+  commutes?: {name:string; journey:string; due:string}[];
+  manager_id?: number; duty?: string; completed?: boolean; trip_id?: string; trip_status?: string;
   id: string; label: string; day: string; manager: boolean;
   contacts: Contact[]; alerts: WorkEvent[]; activity: WorkEvent[]; messages: Message[];
 };

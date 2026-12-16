@@ -19,7 +19,7 @@ export type EmergencyContact = Schema['EmergencyContact'];
 export type SOSIncident = Schema['SOSIncident'];
 export type WorkIncident = {
   nearby?: {name:string; thread:string; metres:number; captured_at:string}[];
-  incident: SOSIncident; name: string; shift: string; thread: string; journey: string;
+  incident: SOSIncident; name: string; shift: string; thread: string; journey: string | null;
   updates: {kind: 'ack'|'note'; body: string; created_at: string}[];
 };
 export type SOSLocation = Schema['SOSLocation'];
@@ -34,6 +34,7 @@ const localAccounts = [
   { name: 'Maya', token: process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN },
   { name: 'Riya', token: process.env.EXPO_PUBLIC_HALO_RIYA_TOKEN },
   { name: 'Dev', token: process.env.EXPO_PUBLIC_HALO_DEV_TOKEN },
+  { name: 'WorkMaya', token: process.env.EXPO_PUBLIC_HALO_WORK_MAYA_TOKEN },
   { name: 'Prathmesh', token: process.env.EXPO_PUBLIC_HALO_PRATHMESH_TOKEN },
 ];
 
@@ -125,7 +126,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     report: (id: string) => request<ShiftReport>('/work/reports/' + encodeURIComponent(id) + '/'),
     journey: (id: string) => request<Journey>(`/journeys/${id}/`),
     saveRecentJourney: (id: string) => request<SavedTrip>(`/journeys/${id}/save/`, 'POST'),
-    start: (body: Schema['StartInput']) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
+    start: (body: Schema['StartInput'] & { work_shift_id?: string }) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
     startCheckin: (body: { circle_id: string; expected_arrival_at: string; is_checkin: true; note: string }) =>
       request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
     eta: (id: string, expected_arrival_at: string) =>
@@ -143,8 +144,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
       request<object>(`/work/incidents/${id}/`, 'POST', {kind, body}, true),
     sosIncident: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/`),
     sosIncidents: () => request<SOSIncident[]>('/sos-incidents/'),
-    startSOS: (journeyId?: string) => request<SOSIncident>('/sos-incidents/', 'POST',
-      { notify_contacts: true, ...(journeyId ? { journey_id: journeyId } : {}) }, true),
+    startSOS: (journeyId?: string, shift?: string) => request<SOSIncident>('/sos-incidents/', 'POST',
+      { notify_contacts: true, ...(shift ? {work_shift_id:shift} : {}), ...(journeyId ? { journey_id: journeyId } : {}) }, true),
     resolveSOS: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/resolve/`, 'POST', {}, true),
     attachSOSLocation: (id: string, body: SOSLocation) =>
       request<SOSIncident>(`/sos-incidents/${id}/location/`, 'PUT', body),
