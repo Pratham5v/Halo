@@ -27,6 +27,7 @@ const localAccounts = [
   { name: 'Maya', token: process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN },
   { name: 'Riya', token: process.env.EXPO_PUBLIC_HALO_RIYA_TOKEN },
   { name: 'Dev', token: process.env.EXPO_PUBLIC_HALO_DEV_TOKEN },
+  { name: 'Prathmesh', token: process.env.EXPO_PUBLIC_HALO_PRATHMESH_TOKEN },
 ];
 
 export const demoAccounts = __DEV__

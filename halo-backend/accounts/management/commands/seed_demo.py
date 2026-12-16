@@ -14,7 +14,7 @@ from sos.models import EmergencyContact
 
 
 class Command(BaseCommand):
-    help = "Seed Maya, Riya, Dev and a saved commute for local development."
+    help = "Seed Prathmesh, Maya, Riya, Dev and a saved commute for local development."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -62,6 +62,10 @@ class Command(BaseCommand):
             },
         })
         self.stdout.write(f"Circle: {circle.id}\nSaved trip: {trip.id}")
+        users["Prathmesh"], _ = User.objects.get_or_create(
+            username="demo-prathmesh",
+            defaults={"first_name": "Prathmesh", "last_name": "Mehrotra", "email": "prathmesh@example.test", "password": "!"},
+        )
         for name, user in users.items():
             token, _ = Token.objects.get_or_create(user=user)
             self.stdout.write(f"{name} (user {user.id}): {token.key}")

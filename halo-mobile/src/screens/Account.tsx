@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
 import { useWorkMode } from '../work-mode';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,7 +13,7 @@ export default function Account() {
 }
 
 function AccountContent() {
-  const { mode, setMode } = useWorkMode();
+  const { mode } = useWorkMode();
   const { account, data, api, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const action = useAction();
   const switchAction = useAction();
@@ -27,16 +26,6 @@ function AccountContent() {
     <Page>
       <Title>You.</Title>
       <SessionNotice />
-      <Section title="Mode">
-        <View style={{ flexDirection: 'row', gap: 10, marginVertical: 10 }}>
-          {(['personal', 'work'] as const).map(item => (
-            <Button key={item} label={item === 'personal' ? 'Personal' : 'Work'}
-              variant={mode === item ? 'primary' : 'secondary'} style={{ flex: 1 }}
-              onPress={() => { setMode(item); router.replace('/'); }} />
-          ))}
-        </View>
-        <Quiet>Work mode shows a sample manager view.</Quiet>
-      </Section>
       {me && api ? (
         <>
           <View style={styles.identity}><Avatar name={me.first_name} size={53} /><View style={{ flex: 1, gap: 3 }}>
@@ -63,10 +52,13 @@ function AccountContent() {
           }} />}
         </>
       ) : null}
-      {isDemo ? (
+      {isDemo && mode === 'work' ? <View style={styles.signOut}>
+        <Notice text={switchAction.error} />
+        <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => void switchAction.run(resetDemoSignIn)} />
+      </View> : isDemo ? (
         <Section title="Local demo accounts" panel>
           <Copy style={styles.accountIntro}>Switch roles to see the other side of a trip.</Copy>
-          {demoAccounts.map(person => (
+          {demoAccounts.filter(person => person.name !== 'Prathmesh').map(person => (
             <Row key={person.name} title={person.name} detail={person.name === account ? 'Current account' : undefined}
               leading={<Avatar name={person.name} />}
               trailing={person.name === account ? <Icon name="checkmark-circle" tint={color.violet} /> : undefined}
@@ -75,7 +67,7 @@ function AccountContent() {
                 : () => void switchAction.run(() => switchAccount(person.name))} />
           ))}
           <Notice text={switchAction.error} />
-          <Button label="Reset demo sign-in" variant="link" disabled={switchAction.busy}
+          <Button label="Sign out" variant="link" disabled={switchAction.busy}
             onPress={() => void switchAction.run(resetDemoSignIn)} />
         </Section>
       ) : (

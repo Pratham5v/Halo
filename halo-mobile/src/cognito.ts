@@ -31,7 +31,7 @@ type Tokens = {
   refreshToken: string;
   expiresAt: number;
 };
-type SavedSession = Tokens & { provider: string; account: string };
+type SavedSession = Tokens & { work?: boolean; provider: string; account: string };
 
 export class CognitoSessionExpired extends Error {
   constructor() {
@@ -105,7 +105,7 @@ function sessionFor(initial: SavedSession) {
   }
 
   return {
-    account: initial.account,
+    account: initial.account, work: initial.work === true,
     getAccessToken: async () => {
       if (closed) throw new CognitoSessionExpired();
       if (saved.expiresAt - Date.now() > refreshWindowMs) return saved.accessToken;
@@ -133,13 +133,13 @@ export async function restoreCognitoSession() {
     typeof saved.accessToken !== 'string' || typeof saved.refreshToken !== 'string' ||
     typeof saved.expiresAt !== 'number' || !Number.isFinite(saved.expiresAt)) return null;
   return sessionFor({
-    provider, account: saved.account, accessToken: saved.accessToken,
+    provider, work: saved.work === true, account: saved.account, accessToken: saved.accessToken,
     refreshToken: saved.refreshToken, expiresAt: saved.expiresAt,
   });
 }
 
-export async function saveCognitoSession(account: string, tokens: Tokens) {
-  const saved = { ...tokens, account, provider };
+export async function saveCognitoSession(account: string, tokens: Tokens, work: boolean) {
+  const saved = { ...tokens, account, provider, work };
   await SecureStore.setItemAsync(key, JSON.stringify(saved));
   return sessionFor(saved);
 }

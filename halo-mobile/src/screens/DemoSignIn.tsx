@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,12 +8,15 @@ import { demoAccounts } from '../api';
 import { cognitoAvailable } from '../cognito';
 import { Avatar, Button, Icon, Notice, color } from '../components/ui';
 import { demoCode, demoPhone } from '../demo-sign-in';
-import { useAction, useSession } from '../session';
+import { useAction, useSession, type Mode } from '../session';
 
 const ink = '#202138';
 const muted = '#545368';
 
 export function Welcome() {
+  const [mode, setMode] = useState<Mode>('personal');
+  const work = mode === 'work';
+  const phoneSignIn = () => router.push({ pathname: '/sign-in', params: { mode } });
   const { signInCognito } = useSession();
   const action = useAction();
   const hasDemo = demoAccounts.some(account => account.name === 'Maya');
@@ -42,29 +45,37 @@ export function Welcome() {
           </View>
           <View style={[styles.gutter, styles.welcomeHeading]}>
             <Text accessibilityRole="header" style={[styles.display, narrow && styles.displayNarrow]}>
-              Share the trip.{'\n'}Get home safe.
+              {work ? 'One team.\nEvery journey.' : 'Share the trip.\nGet home safe.'}
             </Text>
-            <Text style={styles.welcomeSubtitle}>No more {'"'}reached?{'"'} texts.</Text>
+            <Text style={styles.welcomeSubtitle}>{work ? 'Follow your team’s safe arrivals.' : 'No more "reached?" texts.'}</Text>
           </View>
           <View style={styles.mapSpace} />
           <View style={[styles.gutter, styles.welcomeCardWrap]}>
-            <View style={styles.welcomeCard} accessibilityLabel="Example trip update. Riya is on her way. Flatmates, live. Expected 7:40 PM.">
+            <View style={styles.welcomeCard} >
               <Avatar name="Riya" size={48} />
               <View style={styles.welcomeCardCopy}>
                 <Text style={styles.cardTitle}>Riya is on her way</Text>
-                <Text style={styles.cardDetail}>Flatmates · Live</Text>
+                <Text style={styles.cardDetail}>{work ? 'Evening shift' : 'Flatmates · Live'}</Text>
               </View>
               <Text style={styles.cardTime}>7:40 PM</Text>
             </View>
           </View>
         </View>
         <View style={styles.welcomeAction}>
+          <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="How will you use Halo?">
+            {(['personal','work'] as const).map(item => <Pressable key={item} accessibilityRole="radio"
+              accessibilityState={{checked: item === mode}} disabled={action.busy}
+              onPress={() => { setMode(item); action.clear(); }} style={[styles.mode, mode === item && styles.selected]}>
+              <Icon name={item === 'work' ? 'briefcase-outline' : 'people-outline'} size={18} tint={mode === item ? color.violet : muted}/>
+              <Text style={[styles.cardTitle,{color: mode === item ? color.violet : muted}]}>{item === 'work' ? 'Work' : 'Personal'}</Text>
+            </Pressable>)}
+          </View>
           <Notice text={action.error} />
           {cognitoAvailable ? <>
-            <Button label="Continue with email" icon="arrow-forward" busy={action.busy} onPress={() => void action.run(signInCognito)} />
-            {hasDemo ? <Button label="Use demo account" variant="link" disabled={action.busy} onPress={() => router.push('/sign-in')} /> : null}
+            <Button label="Continue with email" icon="arrow-forward" busy={action.busy} onPress={() => void action.run(() => signInCognito(mode))} />
+            {hasDemo ? <Button label="Use demo account" variant="link" disabled={action.busy} onPress={phoneSignIn} /> : null}
           </> : hasDemo ? (
-            <Button label="Continue with phone" icon="arrow-forward" onPress={() => router.push('/sign-in')} />
+            <Button label="Continue with phone" icon="arrow-forward" onPress={phoneSignIn} />
           ) : <Text style={styles.intro}>Email sign-in is available in the configured Android app.</Text>}
         </View>
       </ScrollView>
@@ -72,7 +83,12 @@ export function Welcome() {
   );
 }
 
+function useSignInMode(): Mode {
+  return useLocalSearchParams<{mode?:string}>().mode === 'work' ? 'work' : 'personal';
+}
+
 export function PhoneSignIn() {
+  const mode = useSignInMode();
   const [phone, setPhone] = useState('');
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,15 +96,15 @@ export function PhoneSignIn() {
   function sendCode() {
     if (phone.length !== 10) return;
     if (phone !== demoPhone) {
-      setError('Use Maya’s demo number, 7000107108.');
+      setError('Use the demo number, 7000107108.');
       return;
     }
     Keyboard.dismiss();
-    router.push('/verify-code');
+    router.push({ pathname: '/verify-code', params: { mode } });
   }
 
   return (
-    <SignInScreen title="Phone number" subtitle="Use your number to sign in to Halo.">
+    <SignInScreen title="Phone number" subtitle={mode === 'work' ? 'Work demo · Sign in as Prathmesh.' : 'Personal demo · Sign in as Maya.'}>
       <Text style={styles.label}>Mobile number</Text>
       <View style={[styles.field, focused && styles.focusedField]}>
         <Text style={styles.country}>+91</Text>
@@ -109,6 +125,7 @@ export function PhoneSignIn() {
 }
 
 export function VerifyCode() {
+  const mode = useSignInMode();
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(false);
   const { signInDemo } = useSession();
@@ -117,7 +134,7 @@ export function VerifyCode() {
   function verify() {
     if (code.length !== 6) return;
     Keyboard.dismiss();
-    void action.run(() => signInDemo(code));
+    void action.run(() => signInDemo(code, mode));
   }
 
   return (
@@ -135,15 +152,15 @@ export function VerifyCode() {
       <Notice text={action.error} />
       <View style={styles.formAction}>
         <Button label="Verify and continue" icon="arrow-forward" busy={action.busy} disabled={code.length !== 6} onPress={verify} />
-        <Button label="Edit phone number" variant="link" onPress={goToPhone} />
+        <Button label="Edit phone number" variant="link" onPress={() => goToPhone(mode)} />
       </View>
     </SignInScreen>
   );
 }
 
-function goToPhone() {
+function goToPhone(mode: Mode) {
   if (router.canGoBack()) router.back();
-  else router.replace('/sign-in');
+  else router.replace({ pathname: '/sign-in', params: { mode } });
 }
 
 function SignInScreen({ children, title, subtitle, backTo = '/welcome' }: {
@@ -234,6 +251,9 @@ const styles = StyleSheet.create({
   displayNarrow: { fontSize: 42, lineHeight: 48, letterSpacing: -1.4 },
   welcomeSubtitle: { fontFamily: 'DMSans_400Regular', color: ink, fontSize: 18, lineHeight: 26, marginTop: 12 },
   intro: { fontFamily: 'DMSans_400Regular', color: muted, fontSize: 16, lineHeight: 24, maxWidth: 295, marginTop: 13 },
+  modes: { flexDirection: 'row', backgroundColor: '#EEE9F6', padding: 3, borderRadius: 17, marginBottom: 13 },
+  mode: { flex: 1, minHeight: 45, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  selected: { backgroundColor: 'white', boxShadow: '0 1px 4px #29104D16' },
   welcomeAction: { paddingHorizontal: 26, marginTop: 12 },
   formPage: { paddingHorizontal: 26, paddingTop: 16, paddingBottom: 24 },
   formHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },

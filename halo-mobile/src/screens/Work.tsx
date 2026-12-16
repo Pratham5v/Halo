@@ -143,11 +143,6 @@ export function WorkHome() {
           <MapBackground />
           <View style={styles.bar}>
             <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
-            <Pressable onPress={() => router.push('/account')} accessibilityRole="button" accessibilityLabel="Change workspace" style={styles.mode}>
-              <Icon name="briefcase-outline" size={16} tint={color.lilacText} />
-              <Strong style={{ color: color.lilacText }}>Work</Strong>
-              <Icon name="chevron-down" size={14} tint={color.lilacText} />
-            </Pressable>
           </View>
           <View style={[styles.heading, compact && { marginTop: 5 }]}>
             <Text style={styles.title}>Evening shift</Text>
@@ -270,7 +265,6 @@ const styles = StyleSheet.create({
   background: { ...StyleSheet.absoluteFill, backgroundColor: '#EEE9FA' },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 23, paddingTop: 6 },
   brand: { fontFamily: serif, fontSize: 34, letterSpacing: -1.7, color: color.ink, lineHeight: 44 },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#E9DEF4', borderRadius: 24, backgroundColor: '#FFFFFFCC', minHeight: 40, paddingHorizontal: 14 },
   heading: { paddingHorizontal: 23, marginTop: 17, gap: 4 },
   title: { fontFamily: serif, color: color.ink, fontSize: 38, lineHeight: 48, letterSpacing: -1.6 },
   markers: { flexGrow: 1, minHeight: 182, marginTop: 6 },

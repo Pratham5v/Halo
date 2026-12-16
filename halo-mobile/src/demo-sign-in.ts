@@ -9,15 +9,15 @@ export async function readDemoSignIn() {
   const value = Platform.OS === 'web'
     ? globalThis.localStorage?.getItem(sessionKey)
     : await SecureStore.getItemAsync(sessionKey);
-  return value === '1';
+  return value === '1' ? 'Maya' : value;
 }
 
-export async function saveDemoSignIn(signedIn: boolean) {
+export async function saveDemoSignIn(signedIn: string | false) {
   if (Platform.OS === 'web') {
-    if (signedIn) globalThis.localStorage?.setItem(sessionKey, '1');
+    if (signedIn) globalThis.localStorage?.setItem(sessionKey, signedIn);
     else globalThis.localStorage?.removeItem(sessionKey);
   } else if (signedIn) {
-    await SecureStore.setItemAsync(sessionKey, '1');
+    await SecureStore.setItemAsync(sessionKey, signedIn);
   } else {
     await SecureStore.deleteItemAsync(sessionKey);
   }

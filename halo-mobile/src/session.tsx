@@ -11,15 +11,17 @@ type Data = { me: Me; circles: Circle[]; trips: SavedTrip[]; journeys: JourneySu
 type Account =
   | ({ kind: 'demo' } & (typeof demoAccounts)[number])
   | { kind: 'cognito'; name: string; session: CognitoSession };
+export type Mode = 'personal' | 'work';
 type Session = {
+  mode: Mode;
   ready: boolean;
   api: ReturnType<typeof createApi> | null;
   account: string | null;
   profileName: string | undefined;
   isDemo: boolean;
-  signInCognito: () => Promise<void>;
+  signInCognito: (mode: Mode) => Promise<void>;
   signOutCognito: () => Promise<void>;
-  signInDemo: (code: string) => Promise<void>;
+  signInDemo: (code: string, mode: Mode) => Promise<void>;
   resetDemoSignIn: () => Promise<void>;
   switchAccount: (name: string) => Promise<void>;
   data: Data | null;
@@ -62,9 +64,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void (async (): Promise<Account | null> => {
       const cognito = await restoreCognitoSession().catch(() => null);
       if (cognito) return { kind: 'cognito', name: cognito.account, session: cognito };
-      if (!await readDemoSignIn()) return null;
-      const name = usesAndroidPush ? await restorePushAccount() : 'Maya';
-      const demo = demoAccounts.find(item => item.name === name) ?? demoAccounts.find(item => item.name === 'Maya');
+      const name = await readDemoSignIn();
+      if (!name) return null;
+      const demo = demoAccounts.find(item => item.name === name);
       return demo ? { kind: 'demo', ...demo } : null;
     })().catch(() => null).then(restored => {
       if (mounted) {
@@ -113,17 +115,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const data = snapshot && snapshot.account === account?.name ? snapshot.data : null;
   const value: Session = {
     ready,
+    mode: (account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh') ? 'work' : 'personal',
     api,
     account: account?.name ?? null,
     profileName: data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined),
     isDemo: account?.kind === 'demo',
-    signInCognito: async () => {
+    signInCognito: async (mode) => {
       const tokens = await authorizeWithCognito();
       if (!tokens) return;
       const me = await createApi(tokens.accessToken, 'Bearer').me();
       const name = `cognito:${me.id}`;
       await saveDemoSignIn(false);
-      const session = await saveCognitoSession(name, tokens);
+      const session = await saveCognitoSession(name, tokens, mode === 'work');
       if (usesAndroidPush) {
         const previousName = await restorePushAccount().catch(() => null);
         const previousDemo = demoAccounts.find(item => item.name === previousName);
@@ -140,19 +143,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setFailure(null);
       setAccount(null);
     },
-    signInDemo: async (code: string) => {
+    signInDemo: async (code, mode) => {
       if (code !== demoCode) throw new Error('That code doesn’t match. Try again.');
-      const maya = demoAccounts.find(item => item.name === 'Maya');
-      if (!maya) throw new Error('Maya’s demo account is unavailable in this build.');
+      const name = mode === 'work' ? 'Prathmesh' : 'Maya';
+      const selected = demoAccounts.find(item => item.name === name);
+      if (!selected) throw new Error(name + ' demo account is unavailable in this build.');
       if (usesAndroidPush) {
         const previousName = await restorePushAccount();
         const previous = demoAccounts.find(item => item.name === previousName);
-        const change = changePushAccount(maya.name, previous ? createApi(previous.token) : null);
+        const change = changePushAccount(selected.name, previous ? createApi(previous.token) : null);
         if (previousName?.startsWith('cognito:')) await change.catch(() => undefined);
         else await change;
       }
-      await saveDemoSignIn(true);
-      setAccount({ kind: 'demo', ...maya });
+      await saveDemoSignIn(selected.name);
+      setAccount({ kind: 'demo', ...selected });
     },
     resetDemoSignIn: async () => {
       if (account) await leaveAccount(account.name, api);
@@ -163,11 +167,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount(null);
     },
     switchAccount: async (name: string) => {
-      if (account?.kind !== 'demo') return;
+      if (account?.kind !== 'demo' || account.name === 'Prathmesh' || name === 'Prathmesh') return;
       const next = demoAccounts.find(item => item.name === name);
       if (!next || next.name === account.name) return;
       await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(name, api);
+      await saveDemoSignIn(next.name);
       setAccount({ kind: 'demo', ...next });
     },
     data,
