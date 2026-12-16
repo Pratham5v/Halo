@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Linking, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -114,6 +114,7 @@ export function WorkHome() {
   const resting = Math.min(compact ? 296 : 354, Math.max(196, available - (compact ? 327 : 338)));
   const travel = Math.max(0, available - resting - 66);
   const [progress] = useState(() => new Animated.Value(0));
+  const animating = useRef(false);
 
   const selectGroup = useCallback((names: string[]) => {
     setGroup(previous => previous?.[0] === names[0] ? null : names);
@@ -123,15 +124,26 @@ export function WorkHome() {
     if (!open) {
       setGroup(null);
     }
-    Animated.spring(progress, { toValue: open ? 1 : 0, overshootClamping: true, useNativeDriver: false }).start();
+    animating.current = true;
+    Animated.spring(progress, { toValue: open ? 1 : 0, overshootClamping: true, useNativeDriver: true }).start(() => {
+      animating.current = false;
+    });
   }, [progress]);
 
+  const dragStart = useRef(0);
   const drag = useMemo(() => {
-    const initial = expanded ? 1 : 0;
+    // Gesture callbacks access this ref only after a touch begins.
+    // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => progress.stopAnimation(),
-      onPanResponderMove: (_, { dy }) => progress.setValue(Math.max(0, Math.min(1, initial - dy / Math.max(1, travel)))),
+      onPanResponderGrant: () => {
+        dragStart.current = expanded ? 1 : 0;
+        if (animating.current) progress.stopAnimation(value => { dragStart.current = value; });
+      },
+      onPanResponderMove: (_, { dy }) => {
+        if (Math.abs(dy) < 4) return;
+        progress.setValue(Math.max(0, Math.min(1, dragStart.current - dy / Math.max(1, travel))));
+      },
       onPanResponderRelease: (_, { dy, vy }) => {
         if (Math.abs(dy) < 4) snap(!expanded);
         else if (Math.abs(dy) > 32 || Math.abs(vy) > 0.45) snap(dy < 0);
@@ -179,14 +191,15 @@ export function WorkHome() {
         </View>
       </View>
       <Animated.View style={[styles.sheet, styles.dock, {
-        height: progress.interpolate({ inputRange: [0, 1], outputRange: [resting, resting + travel] }),
+        height: resting + travel,
+        transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [travel, 0] }) }],
       }]}>
         <View {...drag.panHandlers} style={[styles.grab, styles.grip]} accessible accessibilityRole="button"
           accessibilityLabel={expanded ? 'Collapse journeys' : 'Expand journeys'}
           onAccessibilityTap={() => snap(!expanded)}>
           <View style={styles.handle} />
         </View>
-        <ScrollView key={group?.join() ?? (expanded ? 'expanded' : 'preview')} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+        <ScrollView scrollEnabled={expanded || !!group} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
           {!group && <>
           {mayaSafe ? <Strong style={{ color: '#216653' }}>Maya marked safe · Demo</Strong> : <Status>Overdue by 6 min</Status>}
           <Text style={[styles.headline, { fontSize: Math.min(28, width * 0.073) }]}>{mayaSafe ? 'Maya is safe.' : 'Maya has not checked in.'}</Text>
@@ -197,10 +210,10 @@ export function WorkHome() {
           <View style={styles.row}>
             <Strong style={styles.section}>{group ? `Nearby journeys · ${rows.length}` : 'Next arrivals'}</Strong>
             <Pressable accessibilityRole="button" hitSlop={10} onPress={() => group ? snap(false) : snap(!expanded)}>
-              <Strong style={styles.link}>{group ? 'Back to shift' : expanded ? 'Show less' : 'All 10 journeys'}</Strong>
+              <Strong style={styles.link}>{group ? 'All journeys' : expanded ? 'Show less' : 'All 10 journeys'}</Strong>
             </Pressable>
           </View>
-          {rows.slice(0, expanded || group ? rows.length : 2).map(([name, time]) =>
+          {rows.map(([name, time]) =>
             <Pressable key={name} accessibilityRole="button" onPress={() => openJourney(name)}
               style={({ pressed }) => [styles.arrival, pressed && { opacity: 0.6 }]}>
               <Avatar name={name.split(' ')[0]} size={36} />
