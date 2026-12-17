@@ -260,7 +260,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (account?.kind !== 'demo' || work || ['Prathmesh','WorkMaya'].includes(name)) return;
       const next = demoAccounts.find(item => item.name === name);
       if (!next || next.name === account.name) return;
-      await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(name, api);
       await saveDemoSignIn(next.name);
       setAccount({ kind: 'demo', ...next });

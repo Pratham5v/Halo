@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Circle, SavedTrip } from '../api';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
@@ -18,24 +18,51 @@ export function openJourneyPlan(trip: SavedTrip) {
 }
 
 export function SavedJourneys() {
-  const { data, refresh, refreshing } = useSession();
+  const { api, data, refresh, refreshing } = useSession();
+  const action = useAction();
+  const [deletingTrip, setDeletingTrip] = useState<SavedTrip | null>(null);
+  const closeDelete = () => { setDeletingTrip(null); action.clear(); };
+  const confirmDelete = () => {
+    if (!api || !deletingTrip) return;
+    void action.run(async () => {
+      await api.deleteTrip(deletingTrip.id);
+      await refresh();
+      closeDelete();
+    });
+  };
   return (
     <Page onBack={back} onRefresh={() => void refresh()} refreshing={refreshing} footer={<Dock>
       <Button label="New saved journey" icon="add" onPress={() => router.push('/save-journey')} />
     </Dock>}>
       <View style={styles.heading}>
         <Title compact>Saved journeys</Title>
-        <Copy>Choose a journey to plan, or edit its defaults.</Copy>
+        <Copy>Choose a journey to plan, or edit and remove defaults.</Copy>
       </View>
       <SessionNotice />
       {data?.trips.length ? <View style={styles.list}>
-        {data.trips.map(trip => <SavedJourneyRow key={trip.id} trip={trip} editable />)}
+        {data.trips.map(trip => (
+          <SavedJourneyRow key={trip.id} trip={trip} editable onDelete={() => { action.clear(); setDeletingTrip(trip); }} />
+        ))}
       </View> : data ? <Quiet>Save a commute or regular outing to use it again.</Quiet> : null}
+      {deletingTrip ? (
+        <Modal transparent animationType="fade" onRequestClose={() => !action.busy && closeDelete()}>
+          <View style={deleteStyles.backdrop}>
+            <Pressable style={{ flex: 1 }} accessibilityLabel="Close" disabled={action.busy} onPress={closeDelete} />
+            <View style={deleteStyles.sheet}>
+              <Title compact>Delete {deletingTrip.name}?</Title>
+              <Quiet>This removes the saved journey. Your past trip history stays.</Quiet>
+              <Notice text={action.error} />
+              <Button label="Delete saved journey" variant="danger" busy={action.busy} onPress={confirmDelete} />
+              <Button label="Cancel" variant="link" disabled={action.busy} onPress={closeDelete} />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </Page>
   );
 }
 
-export function SavedJourneyRow({ trip, editable = false }: { trip: SavedTrip; editable?: boolean }) {
+export function SavedJourneyRow({ trip, editable = false, onDelete }: { trip: SavedTrip; editable?: boolean; onDelete?: () => void }) {
   return (
     <View style={styles.listRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Plan ${trip.name}`} onPress={() => openJourneyPlan(trip)}
@@ -48,11 +75,22 @@ export function SavedJourneyRow({ trip, editable = false }: { trip: SavedTrip; e
         </View>
         {!editable ? <Icon name="chevron-forward" tint={color.muted} size={16} /> : null}
       </Pressable>
-      {editable ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${trip.name}`}
-        onPress={() => router.push({ pathname: '/save-journey', params: { tripId: trip.id } })}
-        style={({ pressed }) => [styles.editIcon, pressed && styles.pressed]}>
-        <Icon name="pencil-outline" tint={color.violet} size={18} />
-      </Pressable> : null}
+      {editable ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${trip.name}`}
+            onPress={() => router.push({ pathname: '/save-journey', params: { tripId: trip.id } })}
+            style={({ pressed }) => [styles.editIcon, pressed && styles.pressed]}>
+            <Icon name="pencil-outline" tint={color.violet} size={18} />
+          </Pressable>
+          {onDelete ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${trip.name}`}
+              onPress={onDelete}
+              style={({ pressed }) => [styles.editIcon, pressed && styles.pressed]}>
+              <Icon name="close-circle-outline" tint={color.red} size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -252,3 +290,9 @@ function SavedRoutePreview({ from, to, walking, onApplyMinutes }: {
     </View>
   );
 }
+
+
+const deleteStyles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
+  sheet: { padding: 24, paddingBottom: 38, gap: 12, backgroundColor: '#FFFCFA', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+});

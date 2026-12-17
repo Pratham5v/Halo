@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
@@ -30,6 +31,21 @@ export function LiveJourney({
   const { height } = useWindowDimensions();
   const [holdingSOS, setHoldingSOS] = useState(false);
   const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');
+  const [battery, setBattery] = useState<number | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoBattery')) return;
+    let active = true;
+    let sub: { remove: () => void } | undefined;
+    void import('expo-battery').then(async Battery => {
+      if (!active) return;
+      const level = await Battery.getBatteryLevelAsync().catch(() => -1);
+      if (active && level >= 0 && level <= 1) setBattery(Math.round(level * 100));
+      sub = Battery.addBatteryLevelListener(({ batteryLevel }) => {
+        if (active && batteryLevel >= 0 && batteryLevel <= 1) setBattery(Math.round(batteryLevel * 100));
+      });
+    }).catch(() => undefined);
+    return () => { active = false; sub?.remove(); };
+  }, []);
   const compact = height < 720;
   const mapHeight = Math.min(432, Math.max(225, Math.round(height * (compact ? 0.39 : 0.47))));
   const due = Date.parse(trip.expected_arrival_at);
@@ -52,8 +68,8 @@ export function LiveJourney({
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Icon name="chevron-back" size={21} tint={ink} />
           </Pressable>
-          {simulated ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel="Demo battery, 72 percent">
-            <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>72%</Strong>
+          {battery !== null ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel={`Battery, ${battery} percent`}>
+            <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>{battery}%</Strong>
           </View> : null}
           <FloatingSOS onEdgeChange={setSosEdge} mapHeight={mapHeight} bottomClearance={sheetOverlap + (trip.uses_real_places ? 36 : 12)} onPress={onSos} onHoldChange={setHoldingSOS} />
         </View>

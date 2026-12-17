@@ -393,7 +393,7 @@ function CircleTripView({ trip, sender, expected, lastUpdated, advanced }: {
     </View></View>
     <Copy>{quick ? 'Checking in by ' : 'Expected by '}<Strong style={{ fontSize: 17 }}>{expected}</Strong></Copy>
     {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
-    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} /> : trip.uses_real_places && trip.sender_destination ? (
+    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} expected={expected} /> : trip.uses_real_places && trip.sender_destination ? (
       <View style={{ gap: 6 }}>
         <PreviewMap points={[[trip.sender_destination.longitude, trip.sender_destination.latitude]]} />
         <Quiet>Destination · {trip.sender_destination.name}</Quiet>
@@ -427,32 +427,194 @@ const styles = StyleSheet.create({
   optionSelected: { backgroundColor: color.violet, borderColor: color.violet },
 });
 
-function LivePosition({ clock, trip }: { clock: number; trip: TripJourney }) {
+function LivePosition({ clock, trip, expected }: { clock: number; trip: TripJourney; expected: string }) {
   const point = trip.live_point;
   const dest = trip.sender_destination ?? null;
-  const [routePoints, setRoutePoints] = useState<[number, number][] | null>(null);
+  const [routeInfo, setRouteInfo] = useState<{ points: [number, number][]; minutes: number } | null>(null);
   useEffect(() => {
     if (!point || !dest || trip.travel_mode === 'transit') return;
     const controller = new AbortController();
     let current = true;
     void directions([point.longitude, point.latitude], [dest.longitude, dest.latitude], trip.travel_mode === 'walk', controller.signal)
-      .then(res => { if (current && res.points.length > 1) setRoutePoints(res.points); })
+      .then(res => { if (current && res.points.length > 1) setRouteInfo({ points: res.points, minutes: res.minutes }); })
       .catch(() => undefined);
     return () => { current = false; controller.abort(); };
   }, [point, dest, trip.travel_mode]);
-  if (!point) return <Quiet>Live sharing on · Waiting for a location</Quiet>;
-  const fresh = clock - Date.parse(point.captured_at) < 60000;
-  const mapPoints: [number, number][] = routePoints ?? (dest
+
+  const first = trip.sender_name.split(' ')[0] || 'Your contact';
+  const route = trip.route_labels;
+
+  if (!point) {
+    return (
+      <View style={liveStyles.waitingCard}>
+        <View style={liveStyles.waitingIcon}>
+          <Icon name="locate-outline" size={20} tint={color.violet} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Strong>Live sharing is on</Strong>
+          <Quiet>Waiting for {first}’s first location update…</Quiet>
+        </View>
+      </View>
+    );
+  }
+
+  const ageMs = Math.max(0, clock - Date.parse(point.captured_at));
+  const fresh = ageMs < 60_000;
+  const ageMin = Math.floor(ageMs / 60_000);
+  const statusLabel = fresh ? 'Live' : ageMin >= 1 ? `Last seen ${ageMin}m ago` : 'Last known';
+  const mapPoints: [number, number][] = routeInfo?.points ?? (dest
     ? [[point.longitude, point.latitude], [dest.longitude, dest.latitude]]
     : [[point.longitude, point.latitude]]);
-  return <View style={{ gap: 10 }}>
-    <Strong>{fresh ? 'Live location' : 'Last known location'} · {formatTime(point.captured_at)}</Strong>
-    <PreviewMap points={mapPoints} />
-    <Button variant="secondary" label="Open in Google Maps" onPress={() => void Linking.openURL(
-      `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`
-    )} />
-  </View>;
+  const modeLabel = trip.travel_mode ? trip.travel_mode[0].toUpperCase() + trip.travel_mode.slice(1) : '';
+
+  return (
+    <View style={liveStyles.card}>
+      <View style={liveStyles.mapWrap}>
+        <PreviewMap points={mapPoints} height={240} />
+        <View style={liveStyles.topOverlay} pointerEvents="none">
+          <View style={[liveStyles.pill, !fresh && liveStyles.pillStale]}>
+            <View style={[liveStyles.dot, !fresh && liveStyles.dotStale]} />
+            <Strong style={fresh ? liveStyles.pillText : liveStyles.pillTextStale}>{statusLabel}</Strong>
+          </View>
+          <View style={liveStyles.timePill}>
+            <Quiet style={liveStyles.timeText}>{formatTime(point.captured_at)}</Quiet>
+          </View>
+        </View>
+      </View>
+
+      <View style={liveStyles.details}>
+        {route || dest ? (
+          <View style={liveStyles.routeRow}>
+            <Icon name={route ? 'route-outline' : 'pin-outline'} size={17} tint={color.violet} />
+            <Strong style={liveStyles.routeText}>
+              {route ? `${route.origin_label} → ${route.destination_label}` : dest?.name}
+            </Strong>
+            {modeLabel ? (
+              <View style={liveStyles.modeBadge}>
+                <Quiet style={liveStyles.modeText}>{modeLabel}</Quiet>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={liveStyles.timingGrid}>
+          <View style={liveStyles.timingCell}>
+            <Quiet style={liveStyles.timingLabel}>Started</Quiet>
+            <Strong style={liveStyles.timingValue}>{formatTime(trip.started_at)}</Strong>
+          </View>
+          <View style={[liveStyles.timingCell, liveStyles.timingDivider]}>
+            <Quiet style={liveStyles.timingLabel}>{routeInfo ? 'Est. away' : 'Expected'}</Quiet>
+            <Strong style={liveStyles.timingValue}>{routeInfo ? `${routeInfo.minutes} min` : expected}</Strong>
+          </View>
+          <View style={[liveStyles.timingCell, liveStyles.timingDivider]}>
+            <Quiet style={liveStyles.timingLabel}>Check-in by</Quiet>
+            <Strong style={liveStyles.timingValue}>{formatTime(trip.alert_at)}</Strong>
+          </View>
+        </View>
+
+        <View style={liveStyles.actions}>
+          <Button
+            variant="secondary"
+            icon="directions-outline"
+            label="Open in Maps"
+            style={{ flex: 1 }}
+            onPress={() => void Linking.openURL(
+              `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`,
+            )}
+          />
+          {trip.call_number ? (
+            <Button
+              variant="secondary"
+              icon="call-outline"
+              label={`Call ${first}`}
+              style={{ flex: 1 }}
+              onPress={() => void Linking.openURL(`tel:${trip.call_number}`)}
+            />
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
 }
+
+const liveStyles = StyleSheet.create({
+  waitingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 15,
+    borderRadius: 18,
+    backgroundColor: color.lilac,
+  },
+  waitingIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: {
+    backgroundColor: '#FFFCFA',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: color.line,
+    overflow: 'hidden',
+  },
+  mapWrap: { position: 'relative' },
+  topOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#FFFCFAF5',
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  pillStale: { backgroundColor: '#FFF0DAF5', borderColor: '#F2D2A7' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#168475' },
+  dotStale: { backgroundColor: '#8B4D09' },
+  pillText: { fontSize: 12, color: '#146353' },
+  pillTextStale: { fontSize: 12, color: '#8B4D09' },
+  timePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#FFFCFAF5',
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  timeText: { fontSize: 12, color: color.ink },
+  details: { padding: 14, gap: 12 },
+  routeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  routeText: { flex: 1, fontSize: 15 },
+  modeBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 12, backgroundColor: color.lilac },
+  modeText: { fontSize: 11, color: color.lilacText },
+  timingGrid: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: color.line,
+    paddingVertical: 10,
+  },
+  timingCell: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  timingDivider: { borderLeftWidth: 1, borderColor: color.line },
+  timingLabel: { fontSize: 11 },
+  timingValue: { fontSize: 14 },
+  actions: { flexDirection: 'row', gap: 8 },
+});
 
 function SharingControl({ trip, reload }: { trip: TripJourney; reload: () => Promise<void> }) {
   const { account, api, refresh } = useSession();
@@ -485,10 +647,9 @@ function SharingControl({ trip, reload }: { trip: TripJourney; reload: () => Pro
       <Button variant="secondary" label="Stop sharing" busy={action.busy} onPress={() => submit(true)} />
     </>}
     {!editing && <Button variant="link" disabled={action.busy} label={sharing ? 'Change people' : 'Share live location'}
-      onPress={() => { setSelected(trip.live_recipients); setEditing(true); action.clear(); }} />}
+      onPress={() => { setSelected(trip.live_recipients.length ? trip.live_recipients : people.map(p => p.id)); setEditing(true); action.clear(); }} />}
     {editing && <>
       <Strong>Who can follow you?</Strong>
-      <Quiet>Halo shares your location even while locked until you stop, the trip ends or your alert time passes. Choose “Allow all the time” on Android.</Quiet>
       {people.map(p => <Row key={p.id} title={p.name} selected={selected.includes(p.id)}
         trailing={selected.includes(p.id) ? <Icon name="checkmark-circle" tint={color.violet} /> : <Quiet>Select</Quiet>}
         onPress={() => !action.busy && setSelected(ids => ids.includes(p.id) ? ids.filter(i => i !== p.id) : [...ids, p.id])} />)}
