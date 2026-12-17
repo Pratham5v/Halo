@@ -21,6 +21,7 @@ class NotificationOutbox(models.Model):
         SKIPPED = "skipped"
 
     shift = models.ForeignKey("journeys.WorkShift", on_delete=models.CASCADE, null=True)
+    circle_message = models.ForeignKey("circles.CircleMessage", on_delete=models.CASCADE, null=True)
     inbox_item = models.ForeignKey(InboxItem, on_delete=models.CASCADE, null=True)
     sos_alert = models.ForeignKey("sos.SOSAlert", on_delete=models.CASCADE, null=True)
     device = models.ForeignKey("accounts.DeviceInstallation", on_delete=models.CASCADE)
@@ -35,11 +36,13 @@ class NotificationOutbox(models.Model):
             models.UniqueConstraint(fields=["inbox_item", "device"], name="unique_push_delivery"),
             models.UniqueConstraint(fields=["sos_alert", "device"], name="unique_sos_push_delivery"),
             models.UniqueConstraint(fields=["shift", "device"], name="unique_shift_report_delivery"),
+            models.UniqueConstraint(fields=["circle_message", "device"], name="unique_circle_message_delivery"),
             models.CheckConstraint(
                 condition=(
-                    models.Q(inbox_item__isnull=False, sos_alert__isnull=True, shift__isnull=True)
-                    | models.Q(inbox_item__isnull=True, sos_alert__isnull=False, shift__isnull=True)
-                    | models.Q(inbox_item__isnull=True, sos_alert__isnull=True, shift__isnull=False)
+                    models.Q(inbox_item__isnull=False, sos_alert__isnull=True, shift__isnull=True, circle_message__isnull=True)
+                    | models.Q(inbox_item__isnull=True, sos_alert__isnull=False, shift__isnull=True, circle_message__isnull=True)
+                    | models.Q(inbox_item__isnull=True, sos_alert__isnull=True, shift__isnull=False, circle_message__isnull=True)
+                    | models.Q(inbox_item__isnull=True, sos_alert__isnull=True, shift__isnull=True, circle_message__isnull=False)
                 ),
                 name="push_job_has_one_source",
             ),

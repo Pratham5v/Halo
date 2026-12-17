@@ -42,6 +42,7 @@ class CircleMessage(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_circle_messages"
     )
     body = models.CharField(max_length=1000)
+    is_ping = models.BooleanField(default=False)
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

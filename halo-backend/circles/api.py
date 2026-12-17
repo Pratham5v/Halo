@@ -15,7 +15,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import DeviceInstallation
 from followups.models import FollowUp
+from notifications.models import NotificationOutbox
 from journeys.models import JourneyRecipient
 from journeys.services import idempotent
 
@@ -348,13 +350,15 @@ class CircleMessageSerializer(serializers.Serializer):
     body = serializers.CharField()
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField()
+    is_ping = serializers.BooleanField()
     mine = serializers.BooleanField()
     sent_at = serializers.DateTimeField()
 
 
 class MessageSendInput(serializers.Serializer):
     thread = serializers.CharField(max_length=64)
-    body = serializers.CharField(max_length=1000)
+    body = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    is_ping = serializers.BooleanField(required=False, default=False)
 
 
 def serialize_circle_message(msg, user_id, thread=None):
@@ -363,6 +367,7 @@ def serialize_circle_message(msg, user_id, thread=None):
         "body": msg.body,
         "sender_id": msg.sender_id,
         "sender_name": msg.sender.first_name or "Circle member",
+        "is_ping": msg.is_ping,
         "mine": msg.sender_id == user_id,
         "sent_at": msg.sent_at,
     }
@@ -448,11 +453,28 @@ class MessageThreadView(APIView):
         payload = MessageSendInput(data=request.data)
         payload.is_valid(raise_exception=True)
         raw_thread = payload.validated_data["thread"].strip()
-        body = payload.validated_data["body"].strip()
+        is_ping = payload.validated_data["is_ping"]
+        body = payload.validated_data["body"].strip() or ("Pinged to get your attention" if is_ping else "")
         if not body:
             raise ValidationError("Enter a message.")
         circle, peer = parse_thread(raw_thread, request.user)
-        msg = CircleMessage.objects.create(circle=circle, recipient=peer, sender=request.user, body=body)
+        msg = CircleMessage.objects.create(
+            circle=circle, recipient=peer, sender=request.user, body=body, is_ping=is_ping
+        )
+        if is_ping:
+            if circle is not None:
+                recipient_ids = list(
+                    Membership.objects.filter(circle=circle, active=True)
+                    .exclude(user=request.user)
+                    .values_list("user_id", flat=True)
+                )
+            else:
+                recipient_ids = [peer.id]
+            if recipient_ids:
+                devices = DeviceInstallation.objects.filter(user_id__in=recipient_ids).exclude(push_token="")
+                NotificationOutbox.objects.bulk_create([
+                    NotificationOutbox(circle_message=msg, device=device) for device in devices
+                ])
         return Response(
             CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=raw_thread)).data,
             status=201,

@@ -98,6 +98,23 @@ def push_payload(job, device):
     if job.shift_id:
         from journeys.reports import notification
         return notification(job.shift, device.user_id, has_halo_sounds)
+    if job.circle_message_id:
+        msg = job.circle_message
+        sender_name = msg.sender.first_name or "Someone"
+        if msg.circle_id:
+            title = f"{sender_name} pinged {msg.circle.name}"
+            thread = f"circle:{msg.circle_id}"
+        else:
+            title = f"{sender_name} pinged you"
+            thread = f"dm:{msg.sender_id}"
+        return {
+            "title": title,
+            "body": msg.body,
+            "channelId": "halo-sos-v1" if has_halo_sounds else "sos-alerts",
+            "priority": "high",
+            "ttl": 120,
+            "data": {"kind": "circle_ping", "thread": thread},
+        }
     if job.sos_alert_id:
         alert = job.sos_alert
         if alert.recipient_id != device.user_id or not visible_alerts(device.user).filter(pk=alert.pk).exists():
