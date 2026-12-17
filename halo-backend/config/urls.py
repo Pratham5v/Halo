@@ -3,7 +3,10 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
 from accounts.api import DeviceView, MeView
-from circles.api import CircleView, InviteAcceptView, InviteView, MemberRemovalView, MembershipView
+from circles.api import (
+    CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
+    InvitePreviewView, InviteView, MemberRemovalView, MembershipView, PendingInviteListView,
+)
 from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
 from journeys.api import (
     CloseJourneyView, JourneyLocationView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
@@ -35,9 +38,13 @@ api = [
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
     path("circles/", CircleView.as_view()),
     path("circles/<uuid:circle_id>/invites/", InviteView.as_view()),
+    path("circles/<uuid:circle_id>/invites/<int:invite_id>/", InviteDetailView.as_view()),
     path("circles/<uuid:circle_id>/membership/", MembershipView.as_view()),
     path("circles/<uuid:circle_id>/members/<int:user_id>/", MemberRemovalView.as_view()),
+    path("invites/pending/", PendingInviteListView.as_view()),
+    path("invites/preview/", InvitePreviewView.as_view()),
     path("invites/accept/", InviteAcceptView.as_view()),
+    path("invites/<int:invite_id>/decline/", InviteDeclineView.as_view()),
     path("saved-trips/", SavedTripView.as_view()),
     path("saved-trips/<uuid:pk>/", SavedTripDetailView.as_view()),
     path("places/search/", PlaceSearchView.as_view()),

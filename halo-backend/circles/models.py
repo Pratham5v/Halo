@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Circle(models.Model):
@@ -22,7 +23,11 @@ class Membership(models.Model):
 
 class Invite(models.Model):
     circle = models.ForeignKey(Circle, on_delete=models.CASCADE, related_name="invites")
-    email = models.EmailField()
+    email = models.EmailField(blank=True, default="")
+    short_code = models.CharField(max_length=12, unique=True, null=True, blank=True)
     token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
-    accepted_at = models.DateTimeField(null=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    declined_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
