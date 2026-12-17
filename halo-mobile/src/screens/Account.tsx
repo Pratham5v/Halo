@@ -1,12 +1,29 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { useWorkMode } from '../work-mode';
-import { StyleSheet, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { demoAccounts } from '../api';
+import { demoAccounts, type EmergencyContact } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
+import {
+  JourneyDefaultsSettings,
+  PhoneVisibilitySettings,
+  PinSettings,
+  QuickMessagesSettings,
+} from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useAction, useSession } from '../session';
+import { readSOSPin } from '../sos-pin';
+import {
+  DEFAULT_JOURNEY_PREFS,
+  DEFAULT_SOS_QUICK_MESSAGES,
+  readJourneyPrefs,
+  readQuickMessages,
+  type JourneyPrefs,
+} from '../user-preferences';
+import { useWorkMode } from '../work-mode';
+import { SOSContacts } from './SOSContacts';
+
+type Subscreen = 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | null;
 
 export default function Account() {
   const { account } = useSession();
@@ -21,7 +38,68 @@ function AccountContent() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [subscreen, setSubscreen] = useState<Subscreen>(null);
+  const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
+  const [pin, setPin] = useState<string | null>(null);
+  const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
+  const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
+
   const me = data?.me;
+  const userId = me?.id;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (userId === undefined) return;
+    void readSOSPin(userId).catch(() => null).then(val => {
+      if (active) setPin(val ?? (isDemo ? '1234' : null));
+    });
+    void readQuickMessages(userId).then(msgs => { if (active) setQuickMessages(msgs); });
+    void readJourneyPrefs(userId).then(prefs => { if (active) setJourneyPrefs(prefs); });
+    if (api) {
+      void api.emergencyContacts().then(items => { if (active) setContacts(items); }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, [api, isDemo, userId]));
+
+  if (subscreen === 'contacts' && me) {
+    return (
+      <SOSContacts
+        contacts={contacts}
+        circles={data?.circles ?? []}
+        pin={pin}
+        onPin={setPin}
+        onChange={next => { setContacts(next); void refresh(); }}
+        onBack={() => setSubscreen(null)}
+      />
+    );
+  }
+
+  if (subscreen === 'pin' && userId !== undefined) {
+    return <PinSettings userId={userId} pin={pin} onSaved={setPin} onBack={() => setSubscreen(null)} />;
+  }
+
+  if (subscreen === 'quick-messages' && userId !== undefined) {
+    return <QuickMessagesSettings userId={userId} initial={quickMessages} onSaved={setQuickMessages} onBack={() => setSubscreen(null)} />;
+  }
+
+  if (subscreen === 'phone-visibility' && userId !== undefined) {
+    return (
+      <PhoneVisibilitySettings
+        circles={data?.circles ?? []}
+        userId={userId}
+        hasPhone={Boolean(me?.phone_number)}
+        onBack={() => setSubscreen(null)}
+      />
+    );
+  }
+
+  if (subscreen === 'journey-defaults' && userId !== undefined) {
+    return <JourneyDefaultsSettings userId={userId} initial={journeyPrefs} onSaved={setJourneyPrefs} onBack={() => setSubscreen(null)} />;
+  }
+
+  const sharedPhoneCount = data?.circles.filter(c => c.members.some(m => m.user_id === userId && m.share_phone)).length ?? 0;
+  const totalCircles = data?.circles.length ?? 0;
+  const modeLabel = journeyPrefs.defaultMode[0].toUpperCase() + journeyPrefs.defaultMode.slice(1);
 
   return (
     <Page>
@@ -31,7 +109,7 @@ function AccountContent() {
         <>
           <View style={styles.identity}><Avatar name={me.first_name} size={53} /><View style={{ flex: 1, gap: 3 }}>
             <Strong style={{ fontSize: 19 }}>{me.first_name || 'Your account'}</Strong>
-            <Quiet>{me.email}</Quiet>
+            <Quiet>{me.phone_number || me.email}</Quiet>
           </View></View>
           {editing ? (
             <View style={{ gap: 12 }}>
@@ -51,28 +129,93 @@ function AccountContent() {
             setPhone(me.phone_number ?? '');
             setEditing(true);
           }} />}
+
+          {mode === 'personal' ? (
+            <>
+              <Section title="Safety & SOS" panel>
+                <Row
+                  title="SOS PIN"
+                  detail={pin ? (isDemo && pin === '1234' ? '4-digit PIN set (demo 1234)' : '4-digit PIN set') : 'Protect SOS cancellation'}
+                  leading={<Icon name="lock-closed-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('pin')}
+                />
+                <Row
+                  title="Emergency contacts"
+                  detail={contacts.length ? `${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} saved` : 'Add or import from phone'}
+                  leading={<Icon name="people-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('contacts')}
+                />
+                <Row
+                  title="SOS quick messages"
+                  detail={`${quickMessages.length} pre-drafted`}
+                  leading={<Icon name="message-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('quick-messages')}
+                />
+              </Section>
+
+              <Section title="Privacy & sharing" panel>
+                <Row
+                  title="Phone number visibility"
+                  detail={totalCircles ? `Shared with ${sharedPhoneCount} of ${totalCircles} ${totalCircles === 1 ? 'circle' : 'circles'}` : 'No circles yet'}
+                  leading={<Icon name="call-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('phone-visibility')}
+                />
+                {Platform.OS !== 'web' ? (
+                  <Row
+                    title="Device permissions"
+                    detail="Notifications, location, and contacts"
+                    leading={<Icon name="locate-outline" tint={color.violet} />}
+                    onPress={() => void Linking.openSettings().catch(() => undefined)}
+                  />
+                ) : null}
+              </Section>
+
+              <Section title="Journeys & check-ins" panel>
+                <Row
+                  title="Travel defaults"
+                  detail={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace`}
+                  leading={<Icon name="route-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('journey-defaults')}
+                />
+                <Row
+                  title="Saved journeys"
+                  detail="Manage pinned routes"
+                  leading={<Icon name="pin-outline" tint={color.violet} />}
+                  onPress={() => router.push('/saved-journeys')}
+                />
+                <Row
+                  title="All journeys"
+                  detail="View your trip history"
+                  leading={<Icon name="book-outline" tint={color.violet} />}
+                  onPress={() => router.push('/all-journeys')}
+                />
+              </Section>
+            </>
+          ) : null}
         </>
       ) : null}
+
       {mode === 'work' && <Section title="Work perspective" panel>
-        <Row title={employee?'Return to manager view':'Use employee view'}
-          detail={isDemo ? (employee?'Switch back to Prathmesh':'Try a shift as Maya Rao') :
-            (employee?'Open the manager dashboard':'Your shift, commute and manager')}
-          leading={<Icon name={employee?'briefcase-outline':'route-outline'} tint={color.violet}/>}
-          onPress={switchAction.busy ? undefined : ()=>void switchAction.run(async()=>{
+        <Row title={employee ? 'Return to manager view' : 'Use employee view'}
+          detail={isDemo ? (employee ? 'Switch back to Prathmesh' : 'Try a shift as Maya Rao') :
+            (employee ? 'Open the manager dashboard' : 'Your shift, commute and manager')}
+          leading={<Icon name={employee ? 'briefcase-outline' : 'route-outline'} tint={color.violet} />}
+          onPress={switchAction.busy ? undefined : () => void switchAction.run(async () => {
             await switchPerspective();
             setEditing(false);
             if (employee && isDemo && data?.shift) {
-              router.replace({pathname:'/inbox',params:{workShift:data.shift.id}});
+              router.replace({ pathname: '/inbox', params: { workShift: data.shift.id } });
             } else router.replace('/');
-          })}/>
+          })} />
       </Section>}
+
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
         <Notice text={switchAction.error} />
         <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => void switchAction.run(resetDemoSignIn)} />
       </View> : isDemo ? (
         <Section title="Local demo accounts" panel>
           <Copy style={styles.accountIntro}>Switch roles to see the other side of a trip.</Copy>
-          {demoAccounts.filter(person => !['Prathmesh','WorkMaya'].includes(person.name)).map(person => (
+          {demoAccounts.filter(person => !['Prathmesh', 'WorkMaya'].includes(person.name)).map(person => (
             <Row key={person.name} title={person.name} detail={person.name === account ? 'Current account' : undefined}
               leading={<Avatar name={person.name} />}
               trailing={person.name === account ? <Icon name="checkmark-circle" tint={color.violet} /> : undefined}

@@ -8,6 +8,7 @@ import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SessionNotice } from '../components/SessionNotice';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
+import { readJourneyPrefs } from '../user-preferences';
 
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions, type Route } from '../directions';
@@ -43,6 +44,16 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   const [selectedCircle, setSelectedCircle] = useState(circleId || trip?.default_circle_id || '');
   const [shareRoute, setShareRoute] = useState(false);
   const [grace, setGrace] = useState(trip?.default_grace_minutes ?? 10);
+  useEffect(() => {
+    if (trip) return;
+    let active = true;
+    void readJourneyPrefs(ownerId).then(prefs => {
+      if (!active) return;
+      setMode(prefs.defaultMode);
+      setGrace(prefs.defaultGraceMinutes);
+    });
+    return () => { active = false; };
+  }, [ownerId, trip]);
   const [eta, setEta] = useState(() => estimateArrival(trip?.estimated_minutes ?? 20));
   const [etaDraft, setEtaDraft] = useState('');
   const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);

@@ -1,5 +1,6 @@
+import { requireOptionalNativeModule } from 'expo';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Circle, EmergencyContact } from '../api';
 import { Avatar, Button, Copy, Field, Notice, Page, Quiet, Row, Section, Title } from '../components/ui';
@@ -11,9 +12,22 @@ type Props = {
   onChange: (contacts: EmergencyContact[]) => void; onBack: () => void;
 };
 
+const contactsSupported = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoContacts');
+
+function normalizePickedNumber(raw?: string) {
+  if (!raw) return '';
+  const cleaned = raw.replace(/[()\s-]/g, '');
+  if (/^\+[1-9]\d{7,14}$/.test(cleaned)) return cleaned;
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length > 10 && digits.startsWith('91') && digits.length === 12) return `+${digits}`;
+  return cleaned;
+}
+
 export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }: Props) {
   const { api, data, isDemo } = useSession();
   const action = useAction();
+  const pickAction = useAction();
   const [editor, setEditor] = useState<EmergencyContact | 'new' | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,7 +43,7 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
     .filter(member => member.user_id !== data?.me.id).map(member => [member.user_id, member])).values()];
   const contact = editor === 'new' ? undefined : editor ?? undefined;
   const normalize = phone.replace(/[()\s-]/g, '');
-  const leaveEditor = () => { setEditor(null); setDeleteConfirm(false); action.clear(); };
+  const leaveEditor = () => { setEditor(null); setDeleteConfirm(false); action.clear(); pickAction.clear(); };
   const openEditor = (value: EmergencyContact | 'new') => {
     setEditor(value);
     setName(value === 'new' ? '' : value.name);
@@ -38,12 +52,49 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
     setLinked(value === 'new' ? null : value.halo_user_id ?? null);
     setChooseMember(false);
     action.clear();
+    pickAction.clear();
+  };
+
+  const pickFromPhone = () => {
+    if (!contactsSupported) return;
+    void pickAction.run(async () => {
+      const Contacts = await import('expo-contacts');
+      const permission = await Contacts.requestPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error('Allow contacts access to pick a phone contact.');
+      }
+      const picked = await Contacts.Contact.presentPicker();
+      if (!picked) return;
+      const details = await picked.getDetails([
+        Contacts.ContactField.FULL_NAME,
+        Contacts.ContactField.GIVEN_NAME,
+        Contacts.ContactField.FAMILY_NAME,
+        Contacts.ContactField.PHONES,
+      ]);
+      const pickedName = (details.fullName || [details.givenName, details.familyName].filter(Boolean).join(' ')).trim();
+      const pickedPhone = normalizePickedNumber(details.phones?.[0]?.number);
+      if (pickedName) setName(pickedName.slice(0, 80));
+      if (pickedPhone) setPhone(pickedPhone);
+      if (!pickedPhone) {
+        throw new Error('The selected contact does not have a phone number.');
+      }
+    });
   };
 
   return <Page onBack={action.busy ? undefined : editor ? leaveEditor : pinForm ? () => { setPinForm(false); action.clear(); } : onBack}>
     <Title compact>{editor ? (contact ? 'Edit contact' : 'Add a contact') : pinForm ? 'SOS PIN' : 'Emergency contacts'}</Title>
-    <Notice text={action.error} />
+    <Notice text={action.error || pickAction.error} />
     {editor ? <>
+      {contactsSupported ? (
+        <Button
+          label="Pick from phone contacts"
+          variant="secondary"
+          icon="person-add-outline"
+          busy={pickAction.busy}
+          disabled={action.busy}
+          onPress={pickFromPhone}
+        />
+      ) : null}
       <Field label="Name" value={name} onChangeText={setName} maxLength={80} />
       <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={25} />
       <Field label="Relationship (optional)" value={relationship} onChangeText={setRelationship} maxLength={40} />
