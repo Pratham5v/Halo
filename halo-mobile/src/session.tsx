@@ -3,14 +3,14 @@ import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { createApi, demoAccounts, type Circle, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
+import { createApi, demoAccounts, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, readDemoSignIn, saveDemoSignIn } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
 
 import type { WorkFeed } from './work-inbox';
 
-type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[] };
+type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; pendingInvites: InvitePreview[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[]; emergencyContacts: EmergencyContact[] };
 type Account =
   | ({ kind: 'demo' } & (typeof demoAccounts)[number])
   | { kind: 'cognito'; name: string; session: CognitoSession };
@@ -95,10 +95,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
-      const [me, allCircles, trips, journeys, inbox, feeds] = await Promise.all([
-        api.me(), personal ? api.circles() : [], employee || !work ? api.savedTrips() : [],
+      const [me, allCircles, pendingInvites, trips, journeys, inbox, feeds, emergencyContacts] = await Promise.all([
+        api.me(), personal ? api.circles() : [], personal && !employee ? api.pendingInvites().catch(() => []) : [],
+        employee || !work ? api.savedTrips() : [],
         personal ? api.journeys() : [], !work ? api.inbox() : [],
         employee ? api.workInbox('', '') : [],
+        personal ? api.emergencyContacts().catch(() => [] as EmergencyContact[]) : [],
       ]);
       const assignments = feeds.filter(f=>!f.manager);
       const shift = assignments.find(f=>['active','overdue'].includes(f.trip_status ?? '')) ??
@@ -110,7 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSnapshot(previous => {
           if (!personal && previous?.account === account.name && !previous.data.circles.length &&
               !previous.data.journeys.length && JSON.stringify(previous.data.me) === JSON.stringify(me)) return previous;
-          return { account: account.name, data: { me, circles, trips, journeys, inbox, assignments, shift } };
+          return { account: account.name, data: { me, circles, pendingInvites, trips, journeys, inbox, assignments, shift, emergencyContacts } };
         });
         setFailure(null);
       }

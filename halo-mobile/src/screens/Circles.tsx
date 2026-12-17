@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, JourneySummary } from '../api';
+import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from '../api';
+import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Strong, Title, type IconName } from '../components/ui';
 import { useAction, useSession } from '../session';
@@ -20,77 +21,84 @@ function CircleContent() {
   const { api, data, profileName, refresh, refreshing } = useSession();
   const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
-  const shareAction = useAction();
   const [selected, setSelected] = useState('');
-  const [mode, setMode] = useState<'new' | 'join' | 'invite' | null>(null);
-  const compact = viewportHeight > 0 && viewportHeight < 590;
-  const room = data?.circles.length === 1 && !selected && !mode
-    ? Math.min(1.4, Math.max(0, (viewportHeight - 590) / 140)) : 0;
+  const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [inviteShare, setInviteShare] = useState<ActiveInviteShare | null | undefined>(undefined);
+  const [circleInvites, setCircleInvites] = useState<{ circleId: string; items: PendingCircleInvite[] }>({ circleId: '', items: [] });
   const [field, setField] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
   const [now, setNow] = useState(Date.now);
+  const compact = viewportHeight > 0 && viewportHeight < 590;
+  const room = data?.circles.length === 1 && !selected && !creating
+    ? Math.min(1.4, Math.max(0, (viewportHeight - 590) / 140)) : 0;
   const circle = data?.circles.find(item => item.id === selected);
   const member = circle?.members.find(item => item.user_id === data?.me.id);
+  const isOwner = Boolean(circle && data && circle.owner_id === data.me.id);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
 
-  function open(next: typeof mode, name = '') {
-    setMode(next);
-    setField(name);
-    setInviteCode('');
-    action.clear();
-    shareAction.clear();
-  }
+  const loadCircleInvites = useCallback(async () => {
+    if (!api || !circle || !isOwner) return;
+    const id = circle.id;
+    try {
+      const items = await api.circleInvites(id);
+      setCircleInvites({ circleId: id, items });
+    } catch {
+      setCircleInvites({ circleId: id, items: [] });
+    }
+  }, [api, circle, isOwner]);
 
-  const submit = () => {
+  useEffect(() => {
+    let active = true;
+    if (!api || !circle || !isOwner) return;
+    const id = circle.id;
+    void api.circleInvites(id).then(items => {
+      if (active) setCircleInvites({ circleId: id, items });
+    }).catch(() => {
+      if (active) setCircleInvites({ circleId: id, items: [] });
+    });
+    return () => { active = false; };
+  }, [api, circle, isOwner]);
+
+  const pendingForCircle = circle && isOwner && circleInvites.circleId === circle.id ? circleInvites.items : [];
+
+  const createCircle = () => {
     if (!api || !field.trim()) return;
     void action.run(async () => {
-      if (mode === 'new') {
-        const created = await api.createCircle(field.trim());
-        setSelected(created.id);
-        open(null);
-      } else if (mode === 'join') {
-        const joined = await api.acceptInvite(field.trim());
+      const created = await api.createCircle(field.trim());
+      setSelected(created.id);
+      setCreating(false);
+      setField('');
+      await refresh();
+    });
+  };
+
+  const respondPending = (invite: InvitePreview, accept: boolean) => {
+    if (!api) return;
+    void action.run(async () => {
+      if (accept) {
+        const joined = await api.acceptInvite({ invite_id: invite.id });
         setSelected(joined.id);
-        open(null);
-      } else if (mode === 'invite' && circle) {
-        const invite = await api.invite(circle.id, field.trim());
-        setInviteCode(invite.token);
-        setField('');
+      } else {
+        await api.declineInvite(invite.id);
       }
       await refresh();
     });
   };
 
-  const form = mode ? (
-    <View style={styles.details}>
-      <Strong>{mode === 'new' ? 'New circle' : mode === 'join' ? 'Join a circle' : `Invite to ${circle?.name ?? 'circle'}`}</Strong>
-      <Field label={mode === 'new' ? 'Circle name' : mode === 'join' ? 'Invitation code' : 'Email address'}
-        autoCapitalize={mode === 'new' ? 'sentences' : 'none'} keyboardType={mode === 'invite' ? 'email-address' : 'default'}
-        value={field} onChangeText={setField} autoCorrect={false} />
-      <Button label={mode === 'new' ? 'Create circle' : mode === 'join' ? 'Join circle' : 'Create invitation'}
-        onPress={submit} busy={action.busy} disabled={!field.trim()} />
-      {inviteCode ? (
-        <View style={styles.code}>
-          <Strong>Invitation ready</Strong>
-          <Quiet>Share this code with the invited person. They can redeem it with their email account.</Quiet>
-          <Text selectable style={styles.selectable}>{inviteCode}</Text>
-          {Platform.OS !== 'web' ? <Button label="Share invite" variant="secondary" busy={shareAction.busy} onPress={() => void shareAction.run(async () => {
-            await Share.share({ message: `Join my ${circle?.name ?? 'Halo'} circle on Halo. Open Circles, tap “Join with an invitation”, and enter this code: ${inviteCode}. Use the email address this invitation was sent to.` });
-          })} /> : null}
-          <Notice text={shareAction.error} />
-        </View>
-      ) : null}
-      <Notice text={action.error} />
-      <Button variant="link" label="Close" disabled={action.busy} onPress={() => open(null)} />
-    </View>
-  ) : null;
+  const revokePending = (inviteId: number) => {
+    if (!api || !circle) return;
+    void action.run(async () => {
+      await api.revokeInvite(circle.id, inviteId);
+      await loadCircleInvites();
+    });
+  };
 
   return (
-    <Page onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
+    <Page onRefresh={() => void refresh().then(() => loadCircleInvites())} refreshing={refreshing} profile={profileName}
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
       <View style={styles.heading}>
@@ -98,37 +106,111 @@ function CircleContent() {
         <Copy>Choose who gets your trip updates.</Copy>
       </View>
       <SessionNotice />
+
+      {data && data.pendingInvites.length > 0 ? (
+        <View style={styles.pendingSection}>
+          <Strong style={styles.addTitle}>Pending invitations</Strong>
+          {data.pendingInvites.map(invite => (
+            <View key={invite.id} style={styles.pendingCard}>
+              <View style={styles.pendingTop}>
+                <Avatar name={invite.inviter_name} size={40} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Strong style={{ fontSize: 16 }}>{invite.circle_name}</Strong>
+                  <Quiet style={styles.detailText}>
+                    Invited by {invite.inviter_name} · {invite.member_count} {invite.member_count === 1 ? 'member' : 'members'} · {expiryLabel(invite.expires_at)}
+                  </Quiet>
+                </View>
+              </View>
+              <View style={styles.pendingActions}>
+                <Button label="Accept" icon="checkmark" style={{ flex: 1, minHeight: 44 }} busy={action.busy}
+                  onPress={() => respondPending(invite, true)} />
+                <Button label="Decline" variant="secondary" style={{ flex: 1, minHeight: 44 }} disabled={action.busy}
+                  onPress={() => respondPending(invite, false)} />
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       {data ? (
         <>
           {data.circles.map(item => (
             <View key={item.id} style={styles.circleGroup}>
-              <CircleCard circle={item} journeys={data.journeys} me={data.me.id} now={now} room={room} expanded={selected === item.id} disabled={action.busy}
-                onPress={() => { setSelected(selected === item.id ? '' : item.id); open(null); }} />
+              <CircleCard circle={item} journeys={data.journeys} me={data.me.id} now={now} room={room}
+                expanded={selected === item.id} disabled={action.busy}
+                onPress={() => { setSelected(selected === item.id ? '' : item.id); setCreating(false); action.clear(); }} />
               {circle?.id === item.id ? (
                 <View style={styles.details}>
                   <Strong>{circle.name} members</Strong>
-                  {circle.members.map(person => <Row key={person.user_id} title={person.name || 'Circle member'}
-                    detail={person.user_id === data.me.id ? 'You' : undefined} leading={<Avatar name={person.name} size={32} />} />)}
-                  {circle.owner_id === data.me.id
-                    ? <Button variant="link" label="Invite someone" icon="person-add-outline" disabled={action.busy} onPress={() => open('invite')} />
-                    : null}
-                  {mode === 'invite' ? form : null}
+                  {circle.members.map(person => (
+                    <Row key={person.user_id} title={person.name || 'Circle member'}
+                      detail={person.user_id === data.me.id ? 'You' : undefined} leading={<Avatar name={person.name} size={32} />} />
+                  ))}
+
+                  {isOwner ? (
+                    <View style={styles.inviteBlock}>
+                      <Button variant="link" label="Invite someone" icon="person-add-outline" disabled={action.busy}
+                        onPress={() => setInviteShare(null)} />
+                      {pendingForCircle.length > 0 ? (
+                        <View style={styles.pendingList}>
+                          <Quiet style={styles.pendingHeading}>Pending invitations</Quiet>
+                          {pendingForCircle.map(inv => (
+                            <View key={inv.id} style={styles.pendingRow}>
+                              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                                <Strong style={{ fontSize: 14 }}>{inv.email || 'Shareable link'}</Strong>
+                                <Quiet style={styles.detailText}>
+                                  {inv.short_code ? `${formatInviteCode(inv.short_code)} · ` : ''}{expiryLabel(inv.expires_at)}
+                                </Quiet>
+                              </View>
+                              {inv.short_code ? (
+                                <Button label="QR" variant="link" style={styles.rowAction} disabled={action.busy}
+                                  onPress={() => setInviteShare({
+                                    shortCode: inv.short_code ?? '',
+                                    email: inv.email || undefined,
+                                    expiresAt: inv.expires_at,
+                                  })} />
+                              ) : null}
+                              <Button label="Cancel" variant="link" style={styles.rowAction} disabled={action.busy}
+                                onPress={() => revokePending(inv.id)} />
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
                   {member && api ? <Button variant="secondary"
                     label={member.share_phone ? 'Stop sharing my phone number' : 'Share my phone number with this circle'}
                     busy={action.busy} disabled={!data.me.phone_number && !member.share_phone}
-                    onPress={() => { open(null); void action.run(async () => { await api.sharePhone(circle.id, !member.share_phone); await refresh(); }); }} /> : null}
+                    onPress={() => {
+                      void action.run(async () => { await api.sharePhone(circle.id, !member.share_phone); await refresh(); });
+                    }} /> : null}
                   {member && !data.me.phone_number ? <Quiet>Add your phone number under You before sharing it.</Quiet> : null}
-                  {!mode ? <Notice text={action.error} /> : null}
+                  <Notice text={action.error} />
                 </View>
               ) : null}
             </View>
           ))}
-          {mode === 'new' || mode === 'join' ? form : (
+
+          {creating ? (
+            <View style={styles.details}>
+              <Strong>New circle</Strong>
+              <Field label="Circle name" autoCapitalize="sentences" value={field} onChangeText={setField} autoCorrect={false} />
+              <Button label="Create circle" onPress={createCircle} busy={action.busy} disabled={!field.trim()} />
+              <Notice text={action.error} />
+              <Button variant="link" label="Close" disabled={action.busy} onPress={() => { setCreating(false); setField(''); action.clear(); }} />
+            </View>
+          ) : (
             <View style={[styles.addSection, { gap: compact ? 7 : 10 + room * 6 }]}>
               <Strong style={styles.addTitle}>Add a circle</Strong>
               {templates.map(row => <View key={row[0].name} style={styles.tileRow}>
                 {row.map(tile => <Pressable key={tile.name} accessibilityRole="button" accessibilityLabel={`Create circle: ${tile.name}`}
-                  disabled={action.busy} onPress={() => { setSelected(''); open('new', tile.icon === 'add' ? '' : tile.name); }}
+                  disabled={action.busy} onPress={() => {
+                    setSelected('');
+                    setField(tile.icon === 'add' ? '' : tile.name);
+                    setCreating(true);
+                    action.clear();
+                  }}
                   style={({ pressed }) => [styles.tile, { minHeight: compact ? 93 : 104 + room * 34, padding: compact ? 8 : 11 + room * 4 }, pressed && styles.pressed]}>
                   <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
                     <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : color.violet} />
@@ -138,10 +220,31 @@ function CircleContent() {
                 </Pressable>)}
               </View>)}
               <Button variant="secondary" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
-                onPress={() => { setSelected(''); open('join'); }} />
+                onPress={() => { setSelected(''); setJoining(true); }} />
             </View>
           )}
         </>
+      ) : null}
+
+      {circle && inviteShare !== undefined ? (
+        <InviteSheet
+          key={`${circle.id}:${inviteShare?.shortCode ?? 'new'}`}
+          circle={circle}
+          initialShare={inviteShare}
+          onCreated={loadCircleInvites}
+          onClose={() => setInviteShare(undefined)}
+        />
+      ) : null}
+
+      {joining ? (
+        <JoinSheet
+          onJoined={async joined => {
+            setSelected(joined.id);
+            setJoining(false);
+            await refresh();
+          }}
+          onClose={() => setJoining(false)}
+        />
       ) : null}
     </Page>
   );
@@ -199,6 +302,10 @@ const styles = StyleSheet.create({
   pageContent: { paddingBottom: 8 },
   compactContent: { gap: 10, paddingBottom: 6 },
   heading: { gap: 3 },
+  pendingSection: { gap: 8 },
+  pendingCard: { backgroundColor: color.lilac, borderRadius: 18, padding: 14, gap: 12 },
+  pendingTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  pendingActions: { flexDirection: 'row', gap: 8 },
   circleGroup: { gap: 9 },
   circleCard: { backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: '#EBE3F2', borderRadius: 19, paddingHorizontal: 13 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -224,7 +331,10 @@ const styles = StyleSheet.create({
   tileDetail: { fontSize: 12, lineHeight: 16 },
   joinButton: { borderColor: '#E1D5EF', borderRadius: 14, marginTop: 2 },
   pressed: { opacity: 0.72 },
-  details: { borderWidth: 1, borderColor: color.line, borderRadius: 14, padding: 12, gap: 8 },
-  code: { gap: 6, backgroundColor: color.lilac, padding: 13, borderRadius: 11 },
-  selectable: { fontFamily: 'DMSans_700Bold', fontSize: 15, color: color.ink },
+  details: { borderWidth: 1, borderColor: color.line, borderRadius: 14, padding: 12, gap: 8, backgroundColor: '#FFFCFA' },
+  inviteBlock: { gap: 6 },
+  pendingList: { borderTopWidth: 1, borderColor: color.line, paddingTop: 8, gap: 6 },
+  pendingHeading: { fontSize: 12 },
+  pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  rowAction: { minHeight: 38, paddingHorizontal: 6 },
 });

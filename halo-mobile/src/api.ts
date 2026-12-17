@@ -7,6 +7,9 @@ import type { components } from './api-schema';
 type Schema = components['schemas'];
 export type Me = Schema['Me'];
 export type Circle = Schema['Circle'];
+export type InviteOutput = Schema['InviteOutput'];
+export type PendingCircleInvite = Schema['PendingCircleInvite'];
+export type InvitePreview = Schema['InvitePreview'];
 export type SavedTrip = Schema['SavedTrip'];
 export type Place = Schema['Place'];
 export type JourneySummary = Schema['JourneySummary'] & { is_checkin?: boolean; note?: string };
@@ -104,8 +107,14 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     unregisterDevice: (id: string) => request<void>(`/devices/${id}/`, 'DELETE'),
     circles: () => request<Circle[]>('/circles/'),
     createCircle: (name: string) => request<Circle>('/circles/', 'POST', { name }),
-    invite: (circle: string, email: string) => request<Schema['InviteOutput']>(`/circles/${circle}/invites/`, 'POST', { email }),
-    acceptInvite: (token: string) => request<Circle>('/invites/accept/', 'POST', { token }),
+    circleInvites: (circle: string) => request<PendingCircleInvite[]>(`/circles/${circle}/invites/`),
+    invite: (circle: string, email?: string) => request<InviteOutput>(`/circles/${circle}/invites/`, 'POST', email ? { email } : {}),
+    revokeInvite: (circle: string, inviteId: number) => request<void>(`/circles/${circle}/invites/${inviteId}/`, 'DELETE'),
+    pendingInvites: () => request<InvitePreview[]>('/invites/pending/'),
+    previewInvite: (token: string) => request<InvitePreview>('/invites/preview/', 'POST', { token }),
+    acceptInvite: (input: string | { token?: string; invite_id?: number }) =>
+      request<Circle>('/invites/accept/', 'POST', typeof input === 'string' ? { token: input } : input),
+    declineInvite: (inviteId: number) => request<void>(`/invites/${inviteId}/decline/`, 'POST'),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
     savedTrips: () => request<SavedTrip[]>('/saved-trips/'),

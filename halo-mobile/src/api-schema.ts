@@ -27,10 +27,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["circles_invites_list"];
         put?: never;
         post: operations["circles_invites_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/circles/{circle_id}/invites/{invite_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["circles_invites_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -148,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/{invite_id}/decline/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invites_decline_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/accept/": {
         parameters: {
             query?: never;
@@ -158,6 +190,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["invites_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/pending/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["invites_pending_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invites_preview_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -468,12 +532,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work/incidents/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["work_incidents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work/shifts/{shift_id}/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["work_shifts_messages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AcceptInput: {
-            token: string;
+            token?: string;
+            invite_id?: number;
         };
         /** @enum {unknown} */
         BlankEnum: "";
@@ -566,11 +663,28 @@ export interface components {
             readonly actor_name: string | null;
         };
         InviteInput: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @default
+             */
             email: string;
         };
         InviteOutput: {
+            id: number;
             token: string;
+            short_code: string;
+            /** Format: email */
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        InvitePreview: {
+            id: number;
+            /** Format: uuid */
+            circle_id: string;
+            circle_name: string;
+            inviter_name: string;
+            member_count: number;
             /** Format: date-time */
             expires_at: string;
         };
@@ -704,6 +818,10 @@ export interface components {
             readonly name: string;
             share_phone?: boolean;
         };
+        MessageInput: {
+            body: string;
+            thread: string;
+        };
         /** @enum {unknown} */
         NullEnum: null;
         PatchedEmergencyContact: {
@@ -741,6 +859,16 @@ export interface components {
         PatchedSharePhoneInput: {
             share_phone?: boolean;
         };
+        PendingCircleInvite: {
+            readonly id: number;
+            /** Format: email */
+            email?: string;
+            short_code?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         Place: {
             name: string;
             address: string;
@@ -755,10 +883,23 @@ export interface components {
             origin_place?: components["schemas"]["Place"] | null;
             destination_place?: components["schemas"]["Place"] | null;
         };
+        PreviewInput: {
+            token: string;
+        };
         Recipient: {
             id: number;
             name: string;
         };
+        ResponseInput: {
+            kind: components["schemas"]["ResponseInputKindEnum"];
+            body?: string;
+        };
+        /**
+         * @description * `ack` - ack
+         *     * `note` - note
+         * @enum {string}
+         */
+        ResponseInputKindEnum: "ack" | "note";
         RouteLabels: {
             origin_label: string;
             destination_label: string;
@@ -803,6 +944,8 @@ export interface components {
             readonly location: components["schemas"]["SOSLocation"] | null;
         };
         SOSIncidentInput: {
+            /** Format: uuid */
+            work_shift_id?: string;
             /** Format: uuid */
             journey_id?: string;
             /** Format: uuid */
@@ -855,6 +998,8 @@ export interface components {
         StartInput: {
             /** Format: date-time */
             expected_arrival_at: string;
+            /** Format: uuid */
+            work_shift_id?: string;
             /** Format: uuid */
             circle_id: string;
             /** Format: uuid */
@@ -942,6 +1087,27 @@ export interface operations {
             };
         };
     };
+    circles_invites_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingCircleInvite"][];
+                };
+            };
+        };
+    };
     circles_invites_create: {
         parameters: {
             query?: never;
@@ -951,7 +1117,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["InviteInput"];
                 "application/x-www-form-urlencoded": components["schemas"]["InviteInput"];
@@ -966,6 +1132,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InviteOutput"];
                 };
+            };
+        };
+    };
+    circles_invites_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: string;
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1245,6 +1432,26 @@ export interface operations {
             };
         };
     };
+    invites_decline_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     invites_accept_create: {
         parameters: {
             query?: never;
@@ -1252,7 +1459,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["AcceptInput"];
                 "application/x-www-form-urlencoded": components["schemas"]["AcceptInput"];
@@ -1266,6 +1473,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Circle"];
+                };
+            };
+        };
+    };
+    invites_pending_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"][];
+                };
+            };
+        };
+    };
+    invites_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PreviewInput"];
+                "multipart/form-data": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
                 };
             };
         };
@@ -1893,6 +2144,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SOSIncident"];
                 };
+            };
+        };
+    };
+    work_incidents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResponseInput"];
+                "multipart/form-data": components["schemas"]["ResponseInput"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    work_shifts_messages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["MessageInput"];
+                "multipart/form-data": components["schemas"]["MessageInput"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
