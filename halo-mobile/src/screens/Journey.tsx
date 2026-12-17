@@ -8,7 +8,7 @@ import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loadi
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions } from '../directions';
-import { reconcileLocation, startSharing, stopSharing } from '../live-location';
+import { LocationSettingsError, reconcileLocation, startSharing, stopSharing } from '../live-location';
 import { HomeSafe } from './HomeSafe';
 import { LiveJourney } from './LiveJourney';
 
@@ -458,16 +458,21 @@ function SharingControl({ trip, reload }: { trip: TripJourney; reload: () => Pro
   const { account, api, refresh } = useSession();
   const action = useAction();
   const [editing, setEditing] = useState(false);
+  const [needsSettings, setNeedsSettings] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const people = trip.recipients.filter(p => p.id !== trip.sender_id);
   const sharing = trip.live_recipients.length > 0;
   const names = people.filter(p => trip.live_recipients.includes(p.id)).map(p => p.name).join(', ');
   if (!account || !api || (!people.length && !sharing)) return null;
   const submit = (stop: boolean) => void action.run(async () => {
+    setNeedsSettings(false);
     try {
       if (stop) await stopSharing(api, trip.id);
       else await startSharing(account, api, trip, selected);
       setEditing(false);
+    } catch (error) {
+      if (error instanceof LocationSettingsError) setNeedsSettings(true);
+      throw error;
     } finally {
       await reload();
       void refresh();
@@ -491,5 +496,8 @@ function SharingControl({ trip, reload }: { trip: TripJourney; reload: () => Pro
       <Button variant="link" label="Cancel" disabled={action.busy} onPress={() => { setEditing(false); action.clear(); }} />
     </>}
     <Notice text={action.error} />
+    {needsSettings && action.error ? (
+      <Button variant="secondary" label="Open location settings" onPress={() => { void Linking.openSettings().catch(() => undefined); }} />
+    ) : null}
   </View>;
 }

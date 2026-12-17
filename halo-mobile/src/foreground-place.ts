@@ -35,9 +35,13 @@ export async function readSOSLocation(): Promise<SOSLocation> {
   const Location = await locationModule();
   const permission = await Location.getForegroundPermissionsAsync();
   if (!permission.granted || !await Location.hasServicesEnabledAsync()) throw new Error('Location is unavailable.');
-  const { coords, timestamp } = await within(
+  const recent = await Location.getLastKnownPositionAsync({
+    maxAge: 60_000,
+    requiredAccuracy: 500,
+  }).catch(() => null);
+  const { coords, timestamp } = recent ?? await within(
     Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }),
-    10_000, 'Location is unavailable.',
+    12_000, 'Location is unavailable.',
   );
   return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, captured_at: new Date(timestamp).toISOString() };
 }

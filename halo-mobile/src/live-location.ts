@@ -4,13 +4,15 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { ApiError, createApi, demoAccounts, type Journey } from './api';
 import { restoreCognitoSession } from './cognito';
-import { readSOSLocation } from './foreground-place';
 
 type Api = ReturnType<typeof createApi>;
 type Binding = { account: string; id: string; session: string; since: number; until: number };
 const task = 'halo-journey-location';
 const supported = Platform.OS === 'android' && !!requireOptionalNativeModule('ExpoTaskManager');
 let foreground: { account: string; api: Api } | undefined;
+
+export class LocationSettingsError extends Error {}
+
 export function bindLocationAccount(account?: string, api?: Api | null) {
   foreground = account && api ? { account, api } : undefined;
 }
@@ -75,7 +77,7 @@ if (supported) {
       return;
     }
     if (!data?.locations?.length) return;
-    const fix = data.locations.reduce((a,b) => a.timestamp > b.timestamp ? a : b);
+    const fix = data.locations.reduce((a, b) => a.timestamp > b.timestamp ? a : b);
     if (fix.timestamp < active.since || Date.now() - fix.timestamp > 110000) return;
     try {
       const api = await client(active.account);
@@ -83,21 +85,61 @@ if (supported) {
       const { latitude, longitude } = fix.coords;
       await api.publishLive(active.id, active.session, { latitude, longitude, captured_at: new Date(fix.timestamp).toISOString() });
     } catch (e) {
-      if (e instanceof ApiError && [401,403,404,409].includes(e.status ?? 0)) await stopDevice(active.session);
+      if (e instanceof ApiError && [401, 403, 404, 409].includes(e.status ?? 0)) await stopDevice(active.session);
       // Transient network failures skip one update. Never replay old positions.
     }
   });
 }
 
+function within<T>(work: Promise<T>, milliseconds: number, message: string) {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), milliseconds);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function readInitialPoint() {
+  if (!await Location.hasServicesEnabledAsync()) {
+    throw new Error('Turn on your device’s location services to share live location.');
+  }
+  const recent = await Location.getLastKnownPositionAsync({
+    maxAge: 60_000,
+    requiredAccuracy: 500,
+  }).catch(() => null);
+  const fix = recent && Date.now() - recent.timestamp <= 60_000
+    ? recent
+    : await within(
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: true }),
+      15_000,
+      'Halo couldn’t get a current location. Check location services and try again.',
+    );
+  if (Date.now() - fix.timestamp > 90_000) {
+    throw new Error('Waiting for a fresh location. Try again.');
+  }
+  return {
+    latitude: fix.coords.latitude,
+    longitude: fix.coords.longitude,
+    captured_at: new Date(fix.timestamp).toISOString(),
+  };
+}
+
 export async function startSharing(account: string, api: Api, trip: Journey, ids: number[]) {
   if (!supported) throw new Error('Install the updated Android build to share while locked.');
-  const since = Date.now();
-  if (!(await Location.requestForegroundPermissionsAsync()).granted ||
-      !(await Location.requestBackgroundPermissionsAsync()).granted) {
-    throw new Error('Choose Allow all the time in Android location settings to share while locked.');
+  const fg = await Location.requestForegroundPermissionsAsync();
+  if (!fg.granted) {
+    const message = 'Allow location access to share your live location.';
+    if (!fg.canAskAgain) throw new LocationSettingsError(message);
+    throw new Error(message);
   }
-  const point = await readSOSLocation();
-  if (Date.parse(point.captured_at) < since) throw new Error('Waiting for a fresh location. Try again.');
+  const bg = await Location.requestBackgroundPermissionsAsync();
+  if (!bg.granted) {
+    const message = 'Choose “Allow all the time” in Android location settings to share while locked.';
+    if (!bg.canAskAgain) throw new LocationSettingsError(message);
+    throw new Error(message);
+  }
+  const since = Date.now() - 30_000;
+  const point = await readInitialPoint();
   if (foreground?.account !== account) throw new Error('Account changed.');
   const { session } = await api.shareLive(trip.id, ids);
   try {

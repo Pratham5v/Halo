@@ -543,19 +543,71 @@ function Countdown({ remaining, fraction, busy, failed }: { remaining: number; f
   </View>;
 }
 
+const KEYPAD_KEYS: readonly { key: string; sub?: string }[] = [
+  { key: '1' }, { key: '2', sub: 'ABC' }, { key: '3', sub: 'DEF' },
+  { key: '4', sub: 'GHI' }, { key: '5', sub: 'JKL' }, { key: '6', sub: 'MNO' },
+  { key: '7', sub: 'PQRS' }, { key: '8', sub: 'TUV' }, { key: '9', sub: 'WXYZ' },
+  { key: '' }, { key: '0', sub: '+' }, { key: 'delete' },
+];
+
 function Keypad({ digits, error, onDigit, prompt }: { digits: string; error: string; onDigit: (key: string) => void; prompt: string }) {
+  const { width, height } = useWindowDimensions();
+  const compact = width < 360 || height < 700;
+  const keySize = compact ? 60 : 70;
+  const gap = compact ? 12 : 16;
+  const gridWidth = keySize * 3 + gap * 2;
+  const tap = (key: string) => {
+    if (Platform.OS !== 'web') Vibration.vibrate(12);
+    onDigit(key);
+  };
   return <View style={styles.pin}>
     <Strong style={styles.pinTitle}>{prompt}</Strong>
     <View style={styles.dots} accessibilityLabel={`${digits.length} of 4 digits entered`}>
-      {Array.from({ length: 4 }, (_, index) => <View key={index} style={[styles.dot, index < digits.length && styles.dotOn]} />)}
+      {Array.from({ length: 4 }, (_, index) => (
+        <View
+          key={index}
+          style={[
+            styles.dot,
+            error && styles.dotError,
+            index < digits.length && (error ? styles.dotErrorOn : styles.dotOn),
+          ]}
+        />
+      ))}
     </View>
-    {error ? <Quiet style={styles.pinError}>{error}</Quiet> : null}
-    <View style={styles.keys}>
-      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'].map(key => key ?
-        <Pressable key={key} accessibilityRole="button" accessibilityLabel={key === 'delete' ? 'Delete digit' : key}
-          onPress={() => onDigit(key)} style={({ pressed }) => [styles.key, key === 'delete' && styles.keyClear, pressed && styles.dim]}>
-          <Strong style={styles.keyText}>{key === 'delete' ? '⌫' : key}</Strong>
-        </Pressable> : <View key="spacer" style={styles.keyClear} />)}
+    {error ? <Quiet style={styles.pinError}>{error}</Quiet> : <View style={styles.pinErrorSpacer} />}
+    <View style={[styles.keys, { width: gridWidth, gap }]}>
+      {KEYPAD_KEYS.map(({ key, sub }) => key ? (
+        <Pressable
+          key={key}
+          accessibilityRole="button"
+          accessibilityLabel={key === 'delete' ? 'Delete digit' : key}
+          onPress={() => tap(key)}
+          style={({ pressed }) => [
+            styles.key,
+            { width: keySize, height: keySize, borderRadius: keySize / 2 },
+            key === 'delete' && styles.keyClear,
+            pressed && (key === 'delete' ? styles.dim : styles.keyPressed),
+          ]}
+        >
+          {key === 'delete' ? (
+            <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+              <Path
+                d="M9 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-6-6 6-6Zm3.5 3.5 5 5m0-5-5 5"
+                stroke="#EAE3F7"
+                strokeWidth={1.8}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          ) : (
+            <>
+              <Text style={[styles.keyText, compact && { fontSize: 24, lineHeight: 28 }]}>{key}</Text>
+              {sub ? <Text style={styles.keySub}>{sub}</Text> : null}
+            </>
+          )}
+        </Pressable>
+      ) : <View key="spacer" style={{ width: keySize, height: keySize }} />)}
     </View>
   </View>;
 }
@@ -616,16 +668,27 @@ const styles = StyleSheet.create({
   countNumber: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: 66, lineHeight: 75 },
   darkCopy: { color: '#F2E8F9', textAlign: 'center', fontSize: 14, lineHeight: 19 },
   darkTitle: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: 38, textAlign: 'center' },
-  pin: { alignItems: 'center', gap: 7 },
-  pinTitle: { color: color.white, textAlign: 'center', fontSize: 13 },
-  pinError: { color: CORAL, textAlign: 'center' },
-  dots: { flexDirection: 'row', gap: 12, paddingBottom: 4 },
-  dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1, borderColor: '#C8BAD9' },
-  dotOn: { backgroundColor: '#FFFFFF' },
-  keys: { width: 180, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  key: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#2D254D', alignItems: 'center', justifyContent: 'center' },
-  keyClear: { backgroundColor: 'transparent', width: 48, height: 48 },
-  keyText: { color: color.white, fontSize: 23, lineHeight: 26 },
+  pin: { alignItems: 'center', gap: 10 },
+  pinTitle: { color: '#EAE3F7', textAlign: 'center', fontSize: 14, lineHeight: 20 },
+  pinError: { color: CORAL, textAlign: 'center', fontSize: 13, lineHeight: 18, minHeight: 18 },
+  pinErrorSpacer: { minHeight: 18 },
+  dots: { flexDirection: 'row', gap: 18, paddingVertical: 4 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: '#9E93BD', backgroundColor: 'transparent' },
+  dotOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  dotError: { borderColor: CORAL },
+  dotErrorOn: { backgroundColor: CORAL, borderColor: CORAL },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  key: {
+    backgroundColor: '#262047',
+    borderWidth: 1,
+    borderColor: '#3A3264',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keyPressed: { backgroundColor: '#3B326B', borderColor: '#6759A8', transform: [{ scale: 0.96 }] },
+  keyClear: { backgroundColor: 'transparent', borderWidth: 0 },
+  keyText: { fontFamily: 'DMSans_400Regular', color: color.white, fontSize: 28, lineHeight: 32 },
+  keySub: { fontFamily: 'DMSans_700Bold', color: '#9E93BD', fontSize: 9, lineHeight: 11, letterSpacing: 1.4, marginTop: 1 },
   lightButton: { backgroundColor: '#F5EAF9' },
   map: { minHeight: 132, borderRadius: 18, overflow: 'hidden', justifyContent: 'flex-end', padding: 10 },
   mapPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, backgroundColor: '#FFFEFE' },
