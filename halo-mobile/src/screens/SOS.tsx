@@ -13,6 +13,8 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ApiError, type EmergencyContact, type SOSIncident, type SOSLocation } from '../api';
+import { PersonalConversation } from '../components/PersonalConversation';
+import { PreviewMap } from '../components/RealJourneyMap';
 import { SOSLocationDetails } from '../components/SOSLocationDetails';
 import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { readSOSLocation } from '../foreground-place';
@@ -38,6 +40,7 @@ export default function SOS() {
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
   const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | null>(null);
+  const [chatTarget, setChatTarget] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [pin, setPin] = useState<string | null>(null);
   const [digits, setDigits] = useState('');
   const [pinError, setPinError] = useState('');
@@ -195,6 +198,8 @@ export default function SOS() {
       : errorMessage(error)));
   }
 
+  if (chatTarget) return <PersonalConversation {...chatTarget} sosActive={mode === 'active'} onBack={() => setChatTarget(null)} />;
+
   if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
 
   if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
@@ -236,7 +241,18 @@ export default function SOS() {
           <Icon name="call-outline" size={18} tint={BRICK} /><Strong style={styles.reachCallText}>Call</Strong>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Text ${contact.name}`}
-          onPress={() => openPhone(`sms:${contact.phone_number}`)}
+          onPress={() => {
+            if (contact.halo_user_id && members.includes(contact.halo_user_id)) {
+              setChatTarget({
+                thread: `dm:${contact.halo_user_id}`,
+                title: contact.name,
+                subtitle: contact.relationship || 'Emergency contact',
+                avatarName: contact.name,
+              });
+            } else {
+              openPhone(`sms:${contact.phone_number}`);
+            }
+          }}
           style={({ pressed }) => [styles.reachAction, pressed && styles.dim]}>
           <Icon name="message-outline" size={18} tint={color.lilacText} /><Strong>Text</Strong>
         </Pressable>
@@ -290,7 +306,10 @@ export default function SOS() {
         <Copy>{count ? `Halo posted an alert for ${count} ${count === 1 ? 'contact' : 'contacts'}.` :
           'No emergency contacts received an in-app alert. You can still call 112.'}</Copy>
       </View>
-      {incident.location ? <SOSLocationDetails location={incident.location} /> :
+      {incident.location ? <>
+        <PreviewMap points={[[incident.location.longitude, incident.location.latitude]]} accent="sos" />
+        <SOSLocationDetails location={incident.location} />
+      </> :
         <LocationPanel label={locationPending ? 'Getting last known location…' : 'Location unavailable'} />}
       <View style={styles.card}>
         <Strong style={styles.cardHeading}>Emergency contacts</Strong>

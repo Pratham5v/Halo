@@ -10,6 +10,7 @@ export type Circle = Schema['Circle'];
 export type InviteOutput = Schema['InviteOutput'];
 export type PendingCircleInvite = Schema['PendingCircleInvite'];
 export type InvitePreview = Schema['InvitePreview'];
+export type CircleMessage = Schema['CircleMessage'];
 export type SavedTrip = Schema['SavedTrip'];
 export type Place = Schema['Place'];
 export type JourneySummary = Schema['JourneySummary'] & { is_checkin?: boolean; note?: string };
@@ -115,6 +116,9 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     acceptInvite: (input: string | { token?: string; invite_id?: number }) =>
       request<Circle>('/invites/accept/', 'POST', typeof input === 'string' ? { token: input } : input),
     declineInvite: (inviteId: number) => request<void>(`/invites/${inviteId}/decline/`, 'POST'),
+    messagePreviews: () => request<CircleMessage[]>('/messages/'),
+    messageThread: (thread: string) => request<CircleMessage[]>(`/messages/thread/?thread=${encodeURIComponent(thread)}`),
+    sendMessage: (thread: string, body: string) => request<CircleMessage>('/messages/thread/', 'POST', { thread, body }, true),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
     savedTrips: () => request<SavedTrip[]>('/saved-trips/'),

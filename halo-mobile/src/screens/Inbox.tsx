@@ -2,12 +2,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import type { EmergencyContact, SOSAlert } from '../api';
+import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
+import { PersonalConversation } from '../components/PersonalConversation';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
 } from '../components/ui';
-import { useSession } from '../session';
+import { formatTime, useSession } from '../session';
 import { useWorkMode } from '../work-mode';
 import { WorkInbox } from './WorkInbox';
 import { InboxActivity, isActiveSOS } from './InboxActivity';
@@ -31,21 +32,26 @@ export default function Inbox() {
 function InboxContent() {
   const { api, data, isDemo, refresh, refreshing } = useSession();
   const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
-  const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[] } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[]; previews: CircleMessage[] } | null>(null);
   const [alertError, setAlertError] = useState(false);
   const [demoRead, setDemoRead] = useState(false);
   const [notice, setNotice] = useState('');
   const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
+  const [pickMessage, setPickMessage] = useState(false);
+  const [activeChat, setActiveChat] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
+  const previewByThread = useMemo(() => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])), [snapshot, api]);
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
     if (!api) return;
-    try {
-      const result = await api.sosAlerts();
-      if (current()) { setSnapshot({ api, alerts: result }); setAlertError(false); }
-    } catch {
-      if (current()) setAlertError(true);
-    }
+    const [alertsRes, previewsRes] = await Promise.allSettled([api.sosAlerts(), api.messagePreviews()]);
+    if (!current()) return;
+    setSnapshot(prev => ({
+      api,
+      alerts: alertsRes.status === 'fulfilled' ? alertsRes.value : (prev?.api === api ? prev.alerts : []),
+      previews: previewsRes.status === 'fulfilled' ? previewsRes.value : (prev?.api === api ? prev.previews : []),
+    }));
+    setAlertError(alertsRes.status === 'rejected');
   }, [api]);
   useFocusEffect(useCallback(() => {
     let current = true;
@@ -66,15 +72,22 @@ function InboxContent() {
   const members = useMemo(() => [...new Map(data?.circles.flatMap(circle => circle.members)
     .filter(member => member.user_id !== data.me.id).map(member => [member.user_id, member])).values()], [data]);
 
-  function preview(feature: 'message' | 'walkie', name?: string) {
+  function openMessagePicker() {
     setCallContacts(null);
-    setNotice(feature === 'walkie' ? 'Walkie-talkie is coming soon.'
-      : name ? `Messaging ${name} is coming soon.` : 'In-app messaging is coming soon.');
+    setNotice('');
+    setPickMessage(value => !value);
+  }
+
+  function openWalkie() {
+    setCallContacts(null);
+    setPickMessage(false);
+    setNotice('Walkie-talkie is coming soon.');
   }
 
   async function chooseCall() {
     if (!api || loadingContacts) return;
     setNotice('');
+    setPickMessage(false);
     setCallContacts(null);
     setLoadingContacts(true);
     try {
@@ -89,6 +102,10 @@ function InboxContent() {
   function call(phone: string) {
     setNotice('');
     void Linking.openURL(`tel:${phone}`).catch(() => setNotice('Halo couldn’t open the phone dialer.'));
+  }
+
+  if (activeChat) {
+    return <PersonalConversation {...activeChat} onBack={() => setActiveChat(null)} onSent={() => void loadAlerts()} />;
   }
 
   return (
@@ -113,10 +130,10 @@ function InboxContent() {
             leading={<Icon name="warning-outline" tint={color.red} />} onPress={() => openSOSAlert(activeAlert)} />
         </View> : null}
         <View style={styles.tools}>
-          <QuickTool label="Message" detail="Text a circle" icon="message-outline" onPress={() => preview('message')} />
+          <QuickTool label="Message" detail="Text a circle" icon="message-outline" onPress={openMessagePicker} />
           <QuickTool label="Call" detail={loadingContacts ? 'Loading…' : 'Open dialer'} icon="call-outline"
             onPress={() => void chooseCall()} disabled={!api || loadingContacts} />
-          <QuickTool label="Walkie" detail="Hold to talk" icon="microphone-outline" onPress={() => preview('walkie')} />
+          <QuickTool label="Walkie" detail="Hold to talk" icon="microphone-outline" onPress={openWalkie} />
         </View>
         {notice ? <View style={styles.notice} accessibilityLiveRegion="polite"><Quiet>{notice}</Quiet></View> : null}
         {callContacts ? (
@@ -132,27 +149,61 @@ function InboxContent() {
             )) : <Quiet>Add a phone number under Emergency contacts to call from here.</Quiet>}
           </View>
         ) : null}
+        {pickMessage ? (
+          <View style={styles.callPanel}>
+            <View style={styles.conversationHeader}>
+              <Strong>Choose who to message</Strong>
+              <Button label="Close" variant="link" onPress={() => setPickMessage(false)} />
+            </View>
+            {data?.circles.map(circle => (
+              <Row key={circle.id} title={circle.name} detail={`${circle.members.length} members`}
+                leading={<Icon name="people-outline" tint={color.violet} />}
+                onPress={() => { setPickMessage(false); setActiveChat({ thread: `circle:${circle.id}`, title: circle.name, subtitle: 'Circle conversation' }); }} />
+            ))}
+            {members.map(member => {
+              const name = member.name || 'Circle member';
+              return <Row key={member.user_id} title={name} detail="Direct message"
+                leading={<Avatar name={name} size={34} />}
+                onPress={() => { setPickMessage(false); setActiveChat({ thread: `dm:${member.user_id}`, title: name, subtitle: 'Direct message', avatarName: name }); }} />;
+            })}
+            {data && !data.circles.length ? <Quiet>Join or create a Circle first to message.</Quiet> : null}
+          </View>
+        ) : null}
         <View>
           <View style={styles.conversationHeader}>
             <Strong style={styles.sectionTitle}>Conversations</Strong>
-            <Button label="New" icon="add" variant="link" onPress={() => preview('message')} />
+            <Button label="New" icon="add" variant="link" onPress={openMessagePicker} />
           </View>
           {data?.circles.map(circle => {
-            const demoCircle = isDemo && circle.name === 'Flatmates';
+            const thread = `circle:${circle.id}`;
+            const latest = previewByThread.get(thread);
+            const demoCircle = !latest && isDemo && circle.name === 'Flatmates';
             const otherNames = circle.members.filter(member => member.user_id !== data.me.id).map(member => member.name).filter(Boolean);
+            const detail = latest
+              ? `${latest.mine ? 'You' : latest.sender_name}: ${latest.body}`
+              : demoCircle ? (data.me.first_name === 'Dev' ? 'Riya: Text me when you’re home.' : 'Dev: On my way, back by 7.') : 'Circle conversation';
+            const time = latest ? formatTime(latest.sent_at) : demoCircle ? '6:20 PM' : undefined;
             return <Conversation key={circle.id} title={circle.name}
-              detail={demoCircle ? (data.me.first_name === 'Dev' ? 'Riya: Text me when you’re home.' : 'Dev: On my way, back by 7.') : 'Circle conversation'}
-              time={demoCircle ? '6:20 PM' : undefined} unread={demoCircle && !demoRead}
+              detail={detail}
+              time={time} unread={demoCircle && !demoRead}
               leading={otherNames.length > 1
                 ? <AvatarStack names={otherNames.slice(0, 2)} size={25} />
                 : <View style={styles.glyph}><Icon name="people-outline" tint={color.violet} size={17} /></View>}
-              onPress={() => { if (demoCircle) setDemoRead(true); preview('message', circle.name); }} />;
+              onPress={() => {
+                if (demoCircle) setDemoRead(true);
+                setActiveChat({ thread, title: circle.name, subtitle: `${circle.members.length} members` });
+              }} />;
           })}
           {members.map(member => {
             const name = member.name || 'Circle member';
-            const example = isDemo ? demoPreviews[name.toLowerCase()] : undefined;
-            return <Conversation key={member.user_id} title={name} detail={example?.detail ?? 'Direct conversation'} time={example?.time}
-              leading={<Avatar name={name} size={38} />} onPress={() => preview('message', name)} />;
+            const thread = `dm:${member.user_id}`;
+            const latest = previewByThread.get(thread);
+            const example = !latest && isDemo ? demoPreviews[name.toLowerCase()] : undefined;
+            const detail = latest ? `${latest.mine ? 'You: ' : ''}${latest.body}` : example?.detail ?? 'Direct conversation';
+            const time = latest ? formatTime(latest.sent_at) : example?.time;
+            return <Conversation key={member.user_id} title={name} detail={detail} time={time}
+              leading={<Avatar name={name} size={38} />}
+              onPress={() => setActiveChat({ thread, title: name, subtitle: 'Direct message', avatarName: name })} />;
           })}
           {data && !data.circles.length ? <Status label="No circles yet" detail="Add a Circle of Care to see your contacts here."
             icon="people-outline" /> : null}

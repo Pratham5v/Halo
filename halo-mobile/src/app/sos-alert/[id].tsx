@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { ApiError, type SOSIncident } from '../../api';
+import { PersonalConversation } from '../../components/PersonalConversation';
+import { PreviewMap } from '../../components/RealJourneyMap';
 import { SOSLocationDetails } from '../../components/SOSLocationDetails';
 import { Avatar, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title } from '../../components/ui';
 import { errorMessage, formatTime, useAction, useSession } from '../../session';
@@ -14,7 +16,8 @@ export default function SOSAlert() {
 }
 
 function IncidentDetails({ id }: { id: string }) {
-  const { api } = useSession();
+  const { api, data } = useSession();
+  const [chatOpen, setChatOpen] = useState(false);
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,12 +60,17 @@ function IncidentDetails({ id }: { id: string }) {
   const active = incident?.status === 'active';
   const name = incident?.sender_name.trim() || 'Your emergency contact';
   const phone = incident?.sender_phone;
+  const canMessage = Boolean(incident?.sender_id && data?.circles.some(c => c.members.some(m => m.user_id === incident.sender_id)));
   const close = () => router.canGoBack() ? router.back() : router.replace('/inbox');
+  if (chatOpen && incident) {
+    return <PersonalConversation thread={`dm:${incident.sender_id}`} title={name} subtitle="SOS · Direct message" avatarName={incident.sender_name || undefined} onBack={() => setChatOpen(false)} />;
+  }
   return <Page onBack={close}
     onRefresh={() => refresh.current()} refreshing={refreshing} contentStyle={styles.content}
     footer={incident ? <Dock>
       {active ? <View style={styles.dockActions}>
         {phone ? <Button label={`Call ${name}`} icon="call-outline" onPress={() => void dial.run(() => Linking.openURL(`tel:${phone}`))} /> : null}
+        {canMessage ? <Button label={`Message ${name}`} icon="message-outline" variant="secondary" onPress={() => setChatOpen(true)} /> : null}
         <Button label="Call 112" icon="call-outline" variant="danger" style={styles.emergencyButton}
           onPress={() => void dial.run(() => Linking.openURL('tel:112'))} />
       </View> : <Button label="Back to Inbox" onPress={() => router.replace('/inbox')} />}
@@ -81,7 +89,10 @@ function IncidentDetails({ id }: { id: string }) {
         <Quiet style={active ? styles.activeTime : undefined}>{active ? `Started ${incidentTime(incident.started_at)}` :
           incident.resolved_at ? `Resolved ${incidentTime(incident.resolved_at)}` : 'Incident closed'}</Quiet>
       </View>
-      {active ? incident.location ? <SOSLocationDetails location={incident.location} /> :
+      {active ? incident.location ? <>
+        <PreviewMap points={[[incident.location.longitude, incident.location.latitude]]} accent="sos" />
+        <SOSLocationDetails location={incident.location} />
+      </> :
         <View style={styles.missingLocation}>
           <View style={styles.locationIcon}><Icon name="locate-outline" tint={color.muted} size={21} /></View>
           <View style={styles.detail}>

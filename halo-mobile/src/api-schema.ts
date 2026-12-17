@@ -404,6 +404,38 @@ export interface paths {
         patch: operations["me_partial_update"];
         trace?: never;
     };
+    "/api/v1/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["messages_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/thread/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["messages_thread_list"];
+        put?: never;
+        post: operations["messages_thread_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/places/search/": {
         parameters: {
             query?: never;
@@ -580,6 +612,16 @@ export interface components {
             name: string;
             readonly owner_id: number;
             readonly members: components["schemas"]["Member"][];
+        };
+        CircleMessage: {
+            id: number;
+            thread?: string;
+            body: string;
+            sender_id: number;
+            sender_name: string;
+            mine: boolean;
+            /** Format: date-time */
+            sent_at: string;
         };
         ContactAttempt: {
             readonly id: number;
@@ -821,6 +863,10 @@ export interface components {
         MessageInput: {
             body: string;
             thread: string;
+        };
+        MessageSendInput: {
+            thread: string;
+            body: string;
         };
         /** @enum {unknown} */
         NullEnum: null;
@@ -1874,6 +1920,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    messages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleMessage"][];
+                };
+            };
+        };
+    };
+    messages_thread_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleMessage"][];
+                };
+            };
+        };
+    };
+    messages_thread_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSendInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["MessageSendInput"];
+                "multipart/form-data": components["schemas"]["MessageSendInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleMessage"];
                 };
             };
         };
