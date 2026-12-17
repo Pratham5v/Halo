@@ -153,27 +153,37 @@ function CircleContent() {
                         onPress={() => setInviteShare(null)} />
                       {pendingForCircle.length > 0 ? (
                         <View style={styles.pendingList}>
-                          <Quiet style={styles.pendingHeading}>Pending invitations</Quiet>
-                          {pendingForCircle.map(inv => (
-                            <View key={inv.id} style={styles.pendingRow}>
-                              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                                <Strong style={{ fontSize: 14 }}>{inv.email || 'Shareable link'}</Strong>
-                                <Quiet style={styles.detailText}>
-                                  {inv.short_code ? `${formatInviteCode(inv.short_code)} · ` : ''}{expiryLabel(inv.expires_at)}
-                                </Quiet>
+                          <Quiet style={styles.pendingHeading}>Invitations</Quiet>
+                          {pendingForCircle.map(inv => {
+                            const pending = inv.status === 'pending';
+                            const statusLabel = inv.status === 'accepted'
+                              ? 'Accepted'
+                              : inv.status === 'declined'
+                                ? 'Declined'
+                                : inv.status === 'expired'
+                                  ? 'Expired'
+                                  : expiryLabel(inv.expires_at);
+                            return (
+                              <View key={inv.id} style={styles.pendingRow}>
+                                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                                  <Strong style={{ fontSize: 14 }}>{inv.email || 'Shareable link'}</Strong>
+                                  <Quiet style={inv.status === 'accepted' ? { ...styles.detailText, color: '#168475' } : styles.detailText}>
+                                    {inv.short_code ? `${formatInviteCode(inv.short_code)} · ` : ''}{statusLabel}
+                                  </Quiet>
+                                </View>
+                                {pending && inv.short_code ? (
+                                  <Button label="QR" variant="link" style={styles.rowAction} disabled={action.busy}
+                                    onPress={() => setInviteShare({
+                                      shortCode: inv.short_code ?? '',
+                                      email: inv.email || undefined,
+                                      expiresAt: inv.expires_at,
+                                    })} />
+                                ) : null}
+                                <Button label={pending ? 'Cancel' : 'Clear'} variant="link" style={styles.rowAction} disabled={action.busy}
+                                  onPress={() => revokePending(inv.id)} />
                               </View>
-                              {inv.short_code ? (
-                                <Button label="QR" variant="link" style={styles.rowAction} disabled={action.busy}
-                                  onPress={() => setInviteShare({
-                                    shortCode: inv.short_code ?? '',
-                                    email: inv.email || undefined,
-                                    expiresAt: inv.expires_at,
-                                  })} />
-                              ) : null}
-                              <Button label="Cancel" variant="link" style={styles.rowAction} disabled={action.busy}
-                                onPress={() => revokePending(inv.id)} />
-                            </View>
-                          ))}
+                            );
+                          })}
                         </View>
                       ) : null}
                     </View>

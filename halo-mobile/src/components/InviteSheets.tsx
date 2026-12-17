@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -64,6 +65,7 @@ export function InviteSheet({
   const [creating, setCreating] = useState<'link' | 'email' | null>(null);
   const [share, setShare] = useState<ActiveInviteShare | null>(initialShare ?? null);
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const linkValue = share ? buildInviteLink(share.token ?? share.shortCode) : '';
   const displayCode = share ? formatInviteCode(share.shortCode) : '';
@@ -86,6 +88,26 @@ export function InviteSheet({
       } finally {
         setCreating(null);
       }
+    });
+  };
+
+  const copyCode = () => {
+    if (!displayCode) return;
+    void shareAction.run(async () => {
+      if (Platform.OS === 'web') {
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(displayCode);
+          setCopiedCode(true);
+          return;
+        }
+        throw new Error('Clipboard is unavailable in this browser.');
+      }
+      if (!requireOptionalNativeModule('ExpoClipboard')) {
+        throw new Error('Rebuild the Android app to enable direct clipboard copy.');
+      }
+      const Clipboard = await import('expo-clipboard');
+      await Clipboard.setStringAsync(displayCode);
+      setCopiedCode(true);
     });
   };
 
@@ -125,7 +147,17 @@ export function InviteSheet({
                 </View>
                 <View style={styles.codeBox}>
                   <Quiet style={styles.codeCaption}>Invitation code · {expiryLabel(share.expiresAt)}</Quiet>
-                  <Text selectable style={styles.codeText}>{displayCode}</Text>
+                  <View style={styles.codeRow}>
+                    <Text selectable style={styles.codeText}>{displayCode}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={copiedCode ? 'Invitation code copied' : 'Copy invitation code'}
+                      onPress={copyCode}
+                      style={({ pressed }) => [styles.copyIconBtn, pressed && { opacity: 0.65 }]}
+                    >
+                      <Icon name={copiedCode ? 'checkmark' : 'copy-outline'} size={18} tint={color.violet} />
+                    </Pressable>
+                  </View>
                   {share.email ? <Quiet>Sent for {share.email} — also appears in their Halo app</Quiet>
                     : <Quiet>Anyone with this QR code or link can join once</Quiet>}
                 </View>
@@ -139,7 +171,7 @@ export function InviteSheet({
                   <Button
                     label={Platform.OS === 'web' ? 'Invite someone else' : 'New invite'}
                     variant="secondary"
-                    onPress={() => { setShare(null); setCopied(false); }}
+                    onPress={() => { setShare(null); setCopied(false); setCopiedCode(false); }}
                   />
                 </View>
                 <Notice text={shareAction.error} />
@@ -304,7 +336,18 @@ const styles = StyleSheet.create({
   qrWrap: { alignItems: 'center', paddingVertical: 4 },
   codeBox: { backgroundColor: color.lilac, borderRadius: 14, padding: 14, alignItems: 'center', gap: 4 },
   codeCaption: { fontSize: 12, color: color.lilacText },
+  codeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   codeText: { fontFamily: 'DMSans_700Bold', fontSize: 22, letterSpacing: 2.2, color: color.ink },
+  copyIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.white,
+    borderWidth: 1,
+    borderColor: '#D6C6EC',
+  },
   shareActions: { gap: 8 },
   previewCard: { backgroundColor: color.lilac, borderRadius: 18, padding: 16, gap: 12 },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

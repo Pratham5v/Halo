@@ -117,16 +117,31 @@ class InviteOutput(serializers.Serializer):
 
 
 class PendingCircleInviteSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+
     class Meta:
         model = Invite
-        fields = ["id", "email", "short_code", "created_at", "expires_at"]
+        fields = ["id", "email", "short_code", "created_at", "expires_at", "accepted_at", "status"]
+
+    def get_status(self, invite) -> str:
+        if invite.accepted_at:
+            return "accepted"
+        if invite.declined_at:
+            return "declined"
+        if invite.expires_at <= timezone.now():
+            return "expired"
+        return "pending"
 
 
 class InviteView(APIView):
     @extend_schema(responses={200: PendingCircleInviteSerializer(many=True)})
     def get(self, request, circle_id):
         circle = get_object_or_404(Circle, id=circle_id, owner=request.user)
-        invites = active_invites().filter(circle=circle).order_by("-created_at")
+        invites = (
+            Invite.objects.filter(circle=circle, revoked_at__isnull=True)
+            .filter(Q(accepted_at__isnull=False) | Q(declined_at__isnull=False) | Q(expires_at__gt=timezone.now()))
+            .order_by("-created_at")[:20]
+        )
         return Response(PendingCircleInviteSerializer(invites, many=True).data)
 
     @extend_schema(request=InviteInput, responses={201: InviteOutput})
@@ -165,7 +180,7 @@ class InviteDetailView(APIView):
     @extend_schema(request=None, responses={204: None})
     def delete(self, request, circle_id, invite_id):
         circle = get_object_or_404(Circle, id=circle_id, owner=request.user)
-        invite = get_object_or_404(active_invites(), pk=invite_id, circle=circle)
+        invite = get_object_or_404(Invite, pk=invite_id, circle=circle, revoked_at__isnull=True)
         invite.revoked_at = timezone.now()
         invite.save(update_fields=["revoked_at"])
         return Response(status=status.HTTP_204_NO_CONTENT)

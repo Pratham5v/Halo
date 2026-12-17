@@ -44,6 +44,9 @@ module.exports = {
       ],
     }],
     "expo-secure-store",
+    ["expo-contacts", {
+      contactsPermission: "Allow Halo to access your contacts to add emergency contacts.",
+    }],
     ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
   ],
 };

@@ -47,6 +47,7 @@ const paths = {
   'radio-button-off': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   'radio-button-on': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   'lock-closed-outline': 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+  'copy-outline': 'M9 9h10v11H9zM5 15H4V4h11v1',
   add: 'M12 5v14M5 12h14',
 };
 export type IconName = keyof typeof paths;

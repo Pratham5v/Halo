@@ -3,6 +3,7 @@ from math import isfinite
 from uuid import uuid4
 
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -293,7 +294,8 @@ class JourneyLocationView(APIView):
                 or journey.live_session != point.pop("session")
                 or not set(journey.live_recipients).intersection(services.recipient_ids(journey))):
             raise services.Conflict("Location sharing ended.")
-        if not journey.live_point or point["captured_at"] > datetime.fromisoformat(journey.live_point["captured_at"]):
+        previous = parse_datetime(journey.live_point["captured_at"]) if journey.live_point else None
+        if not previous or point["captured_at"] > previous:
             journey.live_point = LivePoint(point).data
             journey.save(update_fields=["live_point"])
         return Response(status=204)
