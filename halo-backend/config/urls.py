@@ -2,7 +2,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
-from accounts.api import DeviceView, MeView
+from accounts.api import DemoPhoneResetView, DemoPhoneSignInView, DeviceView, MeView
 from circles.api import (
     CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
     InvitePreviewView, InviteView, MemberRemovalView, MembershipView, MessageOverviewView,
@@ -36,6 +36,8 @@ api = [
     path("work/reports/<uuid:shift_id>/", ReportView.as_view()),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("me/", MeView.as_view()),
+    path("demo/phone-signin/", DemoPhoneSignInView.as_view()),
+    path("demo/phone-reset/", DemoPhoneResetView.as_view()),
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
     path("circles/", CircleView.as_view()),
     path("circles/<uuid:circle_id>/invites/", InviteView.as_view()),

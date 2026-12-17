@@ -1,4 +1,8 @@
+from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.http import Http404
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import AllowAny
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -52,4 +56,57 @@ class DeviceView(APIView):
     @extend_schema(request=None, responses={204: None})
     def delete(self, request, installation_id):
         DeviceInstallation.objects.filter(id=installation_id, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DemoPhoneSignInInput(serializers.Serializer):
+    phone_number = serializers.RegexField(r"^\+[1-9][0-9]{7,14}$")
+    code = serializers.CharField(max_length=12)
+
+
+class DemoPhoneSignInOutput(serializers.Serializer):
+    token = serializers.CharField()
+    is_new = serializers.BooleanField()
+
+
+class DemoPhoneSignInView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=DemoPhoneSignInInput, responses=DemoPhoneSignInOutput)
+    @transaction.atomic
+    def post(self, request):
+        if not settings.DEMO_AUTH:
+            raise Http404()
+        payload = DemoPhoneSignInInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        if payload.validated_data["code"] != "123456":
+            raise ValidationError("Enter 123456 for the local demo.")
+        phone = payload.validated_data["phone_number"]
+        digits = phone.lstrip("+")
+        user, created = User.objects.get_or_create(
+            username=f"demo-phone-{digits}",
+            defaults={
+                "email": f"{digits}@demo.halo.local",
+                "phone_number": phone,
+                "password": "!",
+            },
+        )
+        if not created and user.phone_number != phone:
+            user.phone_number = phone
+            user.save(update_fields=["phone_number"])
+        token, _ = Token.objects.get_or_create(user=user)
+        has_circles = user.owned_circles.exists() or user.membership_set.filter(active=True).exists()
+        is_new = created or (not user.first_name and not has_circles)
+        return Response(DemoPhoneSignInOutput({"token": token.key, "is_new": is_new}).data)
+
+
+class DemoPhoneResetView(APIView):
+    @extend_schema(request=None, responses={204: None})
+    @transaction.atomic
+    def post(self, request):
+        if not settings.DEMO_AUTH:
+            raise Http404()
+        if request.user.username == "demo-phone-918080808080":
+            request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
