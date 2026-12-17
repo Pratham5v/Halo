@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Prefetch
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import generics, serializers
@@ -19,7 +19,7 @@ from followups.models import FollowUp
 from notifications.models import InboxItem
 
 from . import services
-from .models import Journey, JourneyEvent, SavedTrip
+from .models import Journey, JourneyEvent, JourneyRecipient, SavedTrip
 
 ACTION_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
 RECENT_JOURNEY_LIMIT = 3
@@ -347,13 +347,22 @@ class JourneyDetailSerializer(JourneyStateSerializer):
     def get_call_number(self, journey) -> str | None:
         if self.context["request"].user.id == journey.sender_id:
             return None
-        consent = Membership.objects.filter(
-            circle_id=journey.circle_id, user_id=journey.sender_id, active=True, share_phone=True
-        ).exists()
+        members = getattr(journey.circle, "active_members", None)
+        if members is not None:
+            consent = any(m.user_id == journey.sender_id and m.share_phone for m in members)
+        else:
+            consent = Membership.objects.filter(
+                circle_id=journey.circle_id, user_id=journey.sender_id, active=True, share_phone=True
+            ).exists()
         return (journey.sender.phone_number or None) if consent else None
 
     @extend_schema_field(RecipientSerializer(many=True))
     def get_recipients(self, journey) -> list:
+        members = getattr(journey.circle, "active_members", None)
+        recs = getattr(journey, "active_journey_recipients", None)
+        if members is not None and recs is not None:
+            allowed = {r.user_id for r in recs}
+            return [{"id": m.user_id, "name": m.user.first_name} for m in members if m.user_id in allowed]
         return [
             {"id": member.user_id, "name": member.user.first_name}
             for member in Membership.objects.filter(
@@ -363,7 +372,11 @@ class JourneyDetailSerializer(JourneyStateSerializer):
 
     @extend_schema_field(FollowUpSerializer(allow_null=True))
     def get_follow_up(self, journey):
-        follow_up = journey.follow_ups.select_related("assignee").order_by("-requested_at").first()
+        prefetched = getattr(journey, "ordered_follow_ups", None)
+        if prefetched is not None:
+            follow_up = prefetched[0] if prefetched else None
+        else:
+            follow_up = journey.follow_ups.select_related("assignee").order_by("-requested_at").first()
         return FollowUpSerializer(follow_up).data if follow_up else None
 
     @extend_schema_field(TripSummarySerializer(allow_null=True))
@@ -466,7 +479,12 @@ class JourneyDetailView(generics.RetrieveAPIView):
     lookup_url_kwarg = "journey_id"
 
     def get_queryset(self):
-        return services.visible_journeys(self.request.user).select_related("sender", "circle", "saved_trip").prefetch_related("events")
+        return services.visible_journeys(self.request.user).select_related("sender", "circle", "saved_trip").prefetch_related(
+            "events",
+            Prefetch("follow_ups", queryset=FollowUp.objects.select_related("assignee").order_by("-requested_at"), to_attr="ordered_follow_ups"),
+            Prefetch("circle__memberships", queryset=Membership.objects.filter(active=True, user__is_active=True).select_related("user").order_by("id"), to_attr="active_members"),
+            Prefetch("journeyrecipient_set", queryset=JourneyRecipient.objects.filter(revoked=False).only("journey_id", "user_id"), to_attr="active_journey_recipients"),
+        )
 
 
 class EtaView(APIView):
