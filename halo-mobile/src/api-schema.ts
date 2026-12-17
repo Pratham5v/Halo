@@ -84,6 +84,38 @@ export interface paths {
         patch: operations["circles_membership_partial_update"];
         trace?: never;
     };
+    "/api/v1/demo/phone-reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["demo_phone_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/phone-signin/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["demo_phone_signin_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{installation_id}/": {
         parameters: {
             query?: never;
@@ -628,6 +660,14 @@ export interface components {
             /** Format: date-time */
             readonly recorded_at: string;
         };
+        DemoPhoneSignInInput: {
+            phone_number: string;
+            code: string;
+        };
+        DemoPhoneSignInOutput: {
+            token: string;
+            is_new: boolean;
+        };
         Device: {
             /** Format: uuid */
             readonly id: string;
@@ -914,6 +954,9 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             expires_at: string;
+            /** Format: date-time */
+            accepted_at?: string | null;
+            readonly status: string;
         };
         Place: {
             name: string;
@@ -1246,6 +1289,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Member"];
+                };
+            };
+        };
+    };
+    demo_phone_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    demo_phone_signin_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoPhoneSignInInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["DemoPhoneSignInInput"];
+                "multipart/form-data": components["schemas"]["DemoPhoneSignInInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPhoneSignInOutput"];
                 };
             };
         };

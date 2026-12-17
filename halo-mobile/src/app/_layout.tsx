@@ -33,7 +33,7 @@ export default function Layout() {
 }
 
 function Navigator() {
-  const { ready, account, employee } = useSession();
+  const { ready, account, employee, needsOnboarding } = useSession();
   if (!ready) return null;
 
   return (
@@ -46,7 +46,10 @@ function Navigator() {
             <Stack.Screen name="verify-code" />
           </Stack.Protected>
         </Stack.Protected>
-        <Stack.Protected guard={Boolean(account)}>
+        <Stack.Protected guard={Boolean(account) && needsOnboarding}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={Boolean(account) && !needsOnboarding}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="plan-journey" />
           <Stack.Screen name="saved-journeys" />

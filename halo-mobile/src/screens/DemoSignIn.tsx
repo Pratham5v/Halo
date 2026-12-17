@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -92,26 +92,38 @@ export function PhoneSignIn() {
   const [phone, setPhone] = useState('');
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastTap = useRef(0);
+
+  function handleDoubleTap() {
+    const now = Date.now();
+    if (now - lastTap.current < 320) {
+      setPhone(current => current || demoPhone);
+      setError(null);
+      lastTap.current = 0;
+    } else {
+      lastTap.current = now;
+    }
+  }
 
   function sendCode() {
-    if (phone.length !== 10) return;
-    if (phone !== demoPhone) {
-      setError('Use the demo number, 7000107108.');
+    if (phone.length !== 10) {
+      setError('Enter a 10-digit mobile number.');
       return;
     }
     Keyboard.dismiss();
-    router.push({ pathname: '/verify-code', params: { mode } });
+    router.push({ pathname: '/verify-code', params: { mode, phone } });
   }
 
   return (
-    <SignInScreen title="Phone number" subtitle={mode === 'work' ? 'Work demo · Sign in as Prathmesh.' : 'Personal demo · Sign in as Maya.'}>
+    <SignInScreen title="Phone number" subtitle={mode === 'work' ? 'Work demo · Sign in as Prathmesh.' : 'Enter your mobile number to get started.'}>
       <Text style={styles.label}>Mobile number</Text>
       <View style={[styles.field, focused && styles.focusedField]}>
         <Text style={styles.country}>+91</Text>
         <TextInput accessibilityLabel="Mobile number" accessibilityHint="Country code plus 91"
-          style={styles.phoneInput} value={phone} placeholder="Enter mobile number" placeholderTextColor={muted}
+          style={styles.phoneInput} value={phone} placeholder="Enter 10-digit number" placeholderTextColor={muted}
           keyboardType="phone-pad" autoComplete="tel-national" maxLength={10} returnKeyType="go" underlineColorAndroid="transparent"
-          onFocus={() => { setFocused(true); setPhone(current => current || demoPhone); }}
+          onPressIn={handleDoubleTap}
+          onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onChangeText={value => { setPhone(value.replace(/\D/g, '')); setError(null); }}
           onSubmitEditing={sendCode} />
@@ -126,24 +138,39 @@ export function PhoneSignIn() {
 
 export function VerifyCode() {
   const mode = useSignInMode();
+  const params = useLocalSearchParams<{ phone?: string }>();
+  const phone = params.phone?.replace(/\D/g, '') || demoPhone;
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(false);
   const { signInDemo } = useSession();
   const action = useAction();
+  const lastTap = useRef(0);
+
+  function handleDoubleTap() {
+    const now = Date.now();
+    if (now - lastTap.current < 320) {
+      setCode(current => current || demoCode);
+      action.clear();
+      lastTap.current = 0;
+    } else {
+      lastTap.current = now;
+    }
+  }
 
   function verify() {
     if (code.length !== 6) return;
     Keyboard.dismiss();
-    void action.run(() => signInDemo(code, mode));
+    void action.run(() => signInDemo(code, mode, phone));
   }
 
   return (
-    <SignInScreen title="Enter your code" subtitle={`Verify +91 ${demoPhone} to continue.`} backTo="/sign-in">
+    <SignInScreen title="Enter your code" subtitle={`Verify +91 ${phone} to continue.`} backTo="/sign-in">
       <Text style={styles.label}>Verification code</Text>
       <View style={[styles.field, focused && styles.focusedField]}>
         <TextInput accessibilityLabel="Verification code" style={[styles.phoneInput, styles.codeInput]}
           value={code} placeholder="······" placeholderTextColor={muted} keyboardType="number-pad"
           autoComplete="one-time-code" maxLength={6} returnKeyType="go" underlineColorAndroid="transparent"
+          onPressIn={handleDoubleTap}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           onChangeText={value => { setCode(value.replace(/\D/g, '')); action.clear(); }}
           onSubmitEditing={verify} />

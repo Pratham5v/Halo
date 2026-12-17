@@ -3,16 +3,16 @@ import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { createApi, demoAccounts, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
+import { createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
-import { demoCode, readDemoSignIn, saveDemoSignIn } from './demo-sign-in';
+import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
 
 import type { WorkFeed } from './work-inbox';
 
 type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; pendingInvites: InvitePreview[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[]; emergencyContacts: EmergencyContact[] };
 type Account =
-  | ({ kind: 'demo' } & (typeof demoAccounts)[number])
+  | { kind: 'demo'; name: string; token: string }
   | { kind: 'cognito'; name: string; session: CognitoSession };
 export type Mode = 'personal' | 'work';
 type Session = {
@@ -27,7 +27,9 @@ type Session = {
   isDemo: boolean;
   signInCognito: (mode: Mode) => Promise<void>;
   signOutCognito: () => Promise<void>;
-  signInDemo: (code: string, mode: Mode) => Promise<void>;
+  signInDemo: (code: string, mode: Mode, phone?: string) => Promise<void>;
+  needsOnboarding: boolean;
+  completeOnboarding: () => Promise<void>;
   resetDemoSignIn: () => Promise<void>;
   switchAccount: (name: string) => Promise<void>;
   data: Data | null;
@@ -70,9 +72,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void (async (): Promise<Account | null> => {
       const cognito = await restoreCognitoSession().catch(() => null);
       if (cognito) return { kind: 'cognito', name: cognito.account, session: cognito };
-      const name = await readDemoSignIn();
-      if (!name) return null;
-      const demo = demoAccounts.find(item => item.name === name);
+      const stored = await readDemoSignIn();
+      if (!stored) return null;
+      if (typeof stored === 'object') return { kind: 'demo', ...stored };
+      const demo = demoAccounts.find(item => item.name === stored);
       return demo ? { kind: 'demo', ...demo } : null;
     })().catch(() => null).then(restored => {
       if (mounted) {
@@ -84,10 +87,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const [employeeKey,setEmployeeKey] = useState('');
+  const [onboardingState, setOnboardingState] = useState<{ account: string; done: boolean }>({ account: '', done: true });
   const [choice,setChoice] = useState('');
   const employee = account?.kind === 'demo' ? account.name === 'WorkMaya' :
     !!account?.session.work && employeeKey === account.name;
   const work = account?.kind === 'cognito' ? account.session.work : account?.name === 'Prathmesh' || employee;
+  useEffect(() => {
+    let active = true;
+    if (!account || work) return;
+    void readOnboardingDone(account.name).then(done => {
+      if (active) setOnboardingState({ account: account.name, done });
+    }).catch(() => {
+      if (active) setOnboardingState({ account: account.name, done: true });
+    });
+    return () => { active = false; };
+  }, [account, work]);
   const pathname = usePathname();
   const personal = employee || !work || pathname === '/sos' || pathname.startsWith('/sos-alert/');
   const refresh = useCallback(async (quiet = false) => {
@@ -191,8 +205,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setFailure(null);
       setAccount(null);
     },
-    signInDemo: async (code, mode) => {
+    signInDemo: async (code, mode, phone) => {
       if (code !== demoCode) throw new Error('That code doesn’t match. Try again.');
+      const cleanPhone = (phone ?? '').replace(/\D/g, '');
+      if (mode === 'personal' && cleanPhone.length === 10 && cleanPhone !== demoPhone) {
+        const res = await demoPhoneSignIn(`+91${cleanPhone}`, code);
+        const next = { name: `phone:${cleanPhone}`, token: res.token };
+        if (usesAndroidPush) {
+          const previousName = await restorePushAccount();
+          const previous = demoAccounts.find(item => item.name === previousName);
+          await changePushAccount(next.name, previous ? createApi(previous.token) : null).catch(() => undefined);
+        }
+        if (res.is_new) await saveOnboardingDone(next.name, false);
+        await saveDemoSignIn(next);
+        setAccount({ kind: 'demo', ...next });
+        return;
+      }
       const name = mode === 'work' ? 'Prathmesh' : 'Maya';
       const selected = demoAccounts.find(item => item.name === name);
       if (!selected) throw new Error(name + ' demo account is unavailable in this build.');
@@ -206,9 +234,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await saveDemoSignIn(selected.name);
       setAccount({ kind: 'demo', ...selected });
     },
+    needsOnboarding: Boolean(
+      ready && account && !work && data &&
+      onboardingState.account === account.name && !onboardingState.done &&
+      (account.name.startsWith('phone:') || (!data.me.first_name && !data.circles.length)),
+    ),
+    completeOnboarding: async () => {
+      if (!account) return;
+      await saveOnboardingDone(account.name, true);
+      setOnboardingState({ account: account.name, done: true });
+    },
     resetDemoSignIn: async () => {
       if (account) await leaveAccount(account.name, api);
       if (usesAndroidPush) await changePushAccount(null, api);
+      if (account?.name === 'phone:8080808080') {
+        await api?.resetDemoPhone().catch(() => undefined);
+        await saveOnboardingDone(account.name, false);
+      }
       await saveDemoSignIn(false);
       setSnapshot(null);
       setFailure(null);

@@ -62,6 +62,20 @@ function newKey() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+
+export async function demoPhoneSignIn(phone_number: string, code: string): Promise<Schema['DemoPhoneSignInOutput']> {
+  const response = await fetch(`${apiBase}/demo/phone-signin/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone_number, code }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(parseMessage(data) || 'Halo couldn’t sign in with this number.', response.status);
+  }
+  return data;
+}
+
 export function createApi(token: string | (() => Promise<string>), scheme: 'Token' | 'Bearer' = 'Token') {
   const pending = new Map<string, string>();
 
@@ -100,6 +114,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
 
   return {
     me: () => request<Me>('/me/'),
+    resetDemoPhone: () => request<void>('/demo/phone-reset/', 'POST'),
     updateMe: (body: Schema['PatchedMe']) => request<Me>('/me/', 'PATCH', body),
     registerDevice: (id: string, pushToken: string, notificationSoundVersion: number) =>
       request<Schema['Device']>(`/devices/${id}/`, 'PUT', {
