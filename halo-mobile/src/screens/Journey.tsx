@@ -7,6 +7,7 @@ import { JourneyMap, Milestones } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { PreviewMap } from '../components/RealJourneyMap';
+import { directions } from '../directions';
 import { reconcileLocation, startSharing, stopSharing } from '../live-location';
 import { HomeSafe } from './HomeSafe';
 import { LiveJourney } from './LiveJourney';
@@ -392,7 +393,12 @@ function CircleTripView({ trip, sender, expected, lastUpdated, advanced }: {
     </View></View>
     <Copy>{quick ? 'Checking in by ' : 'Expected by '}<Strong style={{ fontSize: 17 }}>{expected}</Strong></Copy>
     {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
-    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} /> : route ? <>
+    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} /> : trip.uses_real_places && trip.sender_destination ? (
+      <View style={{ gap: 6 }}>
+        <PreviewMap points={[[trip.sender_destination.longitude, trip.sender_destination.latitude]]} />
+        <Quiet>Destination · {trip.sender_destination.name}</Quiet>
+      </View>
+    ) : route ? <>
       <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={progress} />
       <Quiet>Demo route · Shared by {first}</Quiet>
     </> : <>
@@ -423,11 +429,25 @@ const styles = StyleSheet.create({
 
 function LivePosition({ clock, trip }: { clock: number; trip: TripJourney }) {
   const point = trip.live_point;
+  const dest = trip.sender_destination ?? null;
+  const [routePoints, setRoutePoints] = useState<[number, number][] | null>(null);
+  useEffect(() => {
+    if (!point || !dest || trip.travel_mode === 'transit') return;
+    const controller = new AbortController();
+    let current = true;
+    void directions([point.longitude, point.latitude], [dest.longitude, dest.latitude], trip.travel_mode === 'walk', controller.signal)
+      .then(res => { if (current && res.points.length > 1) setRoutePoints(res.points); })
+      .catch(() => undefined);
+    return () => { current = false; controller.abort(); };
+  }, [point, dest, trip.travel_mode]);
   if (!point) return <Quiet>Live sharing on · Waiting for a location</Quiet>;
   const fresh = clock - Date.parse(point.captured_at) < 60000;
+  const mapPoints: [number, number][] = routePoints ?? (dest
+    ? [[point.longitude, point.latitude], [dest.longitude, dest.latitude]]
+    : [[point.longitude, point.latitude]]);
   return <View style={{ gap: 10 }}>
     <Strong>{fresh ? 'Live location' : 'Last known location'} · {formatTime(point.captured_at)}</Strong>
-    <PreviewMap points={[[point.longitude, point.latitude]]} />
+    <PreviewMap points={mapPoints} />
     <Button variant="secondary" label="Open in Google Maps" onPress={() => void Linking.openURL(
       `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`
     )} />

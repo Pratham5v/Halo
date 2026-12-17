@@ -18,6 +18,8 @@ function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
 const maps = loadMaps();
 if (maps && token) void maps.setAccessToken(token);
 
+export const hasRealMaps = Boolean(maps);
+
 const mapStyle = JSON.stringify({
   version: 8,
   glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
@@ -73,7 +75,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
   const [position, setPosition] = useState<Coordinate | null>(null);
   const [estimate, setEstimate] = useState('');
   const [route, setRoute] = useState<Coordinate[] | null>(null);
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(true);
   const [failed, setFailed] = useState(false);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState('');
@@ -194,7 +196,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
     type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route },
   }), [route]);
 
-  function toggle() {
+  function retry() {
     if (settings) {
       setSettings(false);
       setError('Retry after enabling location.');
@@ -204,19 +206,18 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
     setRoute(null);
     setPosition(null);
     setError('');
-    setEnabled(!enabled);
+    setEnabled(true);
   }
 
   if (failed) return <View>
     <JourneyMapFallback trip={trip} height={height} message="Map unavailable. Check your connection." />
     <Pressable style={styles.action} accessibilityRole="button" onPress={() => {
-      setEnabled(false); setPosition(null); setRoute(null); setFailed(false);
+      setEnabled(true); setPosition(null); setRoute(null); setFailed(false);
     }}><Strong style={styles.label}>Retry map</Strong></Pressable>
   </View>;
 
-  const info = error || (!enabled
-    ? transit ? 'Show your position and destination on Mapbox.' : 'Show route sends your position and destination to Mapbox.'
-    : !position ? 'Finding your position…' : transit ? 'Position and destination only · Transit routing unavailable'
+  const info = error || (!position ? 'Finding your position…'
+    : transit ? 'Position and destination only · Transit routing unavailable'
     : !route ? 'Finding your route…' : estimate);
   return <View style={{ height, backgroundColor: '#EFEAF8' }}>
     <Mapbox.MapView style={StyleSheet.absoluteFill} styleJSON={mapStyle} surfaceView={false}
@@ -237,9 +238,11 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
         <View collapsable={false} style={styles.position} />
       </Mapbox.PointAnnotation>}
     </Mapbox.MapView>
-    <Pressable accessibilityRole="button" style={styles.action} onPress={toggle}>
-      <Strong style={styles.label}>{settings ? 'Settings' : enabled ? (transit ? 'Hide position' : 'Hide route') : error ? 'Retry' : transit ? 'Locate me' : 'Show route'}</Strong>
-    </Pressable>
+    {(settings || (!enabled && error)) ? (
+      <Pressable accessibilityRole="button" style={styles.action} onPress={retry}>
+        <Strong style={styles.label}>{settings ? 'Settings' : 'Retry'}</Strong>
+      </Pressable>
+    ) : null}
     {!!info && <View pointerEvents="none" style={[styles.info, sosEdge === 'left' && { left: 108, right: 12 }]}><Quiet style={styles.caption}>{info}</Quiet></View>}
   </View>;
 }
@@ -254,24 +257,61 @@ const styles = StyleSheet.create({
   position: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.violet, borderColor: 'white', borderWidth: 3 },
 });
 
-export function PreviewMap({ points }: { points: Coordinate[] }) {
+export function PreviewMap({ points, accent = 'violet', height = 180 }: {
+  points: Coordinate[]; accent?: 'violet' | 'sos'; height?: number;
+}) {
   const Mapbox = maps;
   const [failed, setFailed] = useState(false);
-  if (!Mapbox || failed) return <Quiet>Map unavailable on this build.</Quiet>;
+  if (!Mapbox || failed || !points.length) return <Quiet>Map unavailable on this build.</Quiet>;
+  const pinColor = accent === 'sos' ? color.red : color.violet;
   const camera = points.length > 1 ? { bounds: frame(points), padding: { paddingTop: 30, paddingBottom: 34, paddingLeft: 32, paddingRight: 32 } }
     : { centerCoordinate: points[0], zoomLevel: 15 };
-  return <View style={{ height: 180, overflow: 'hidden', borderRadius: 16 }}>
+  return <View style={{ height, overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: color.line }}>
     <Mapbox.MapView style={StyleSheet.absoluteFill} styleJSON={mapStyle} surfaceView={false}
       onMapLoadingError={() => setFailed(true)} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
       <Mapbox.Camera {...camera} animationDuration={0} />
       {points.length > 1 && <Mapbox.ShapeSource id="preview-route" shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points } }}>
         <Mapbox.LineLayer id="outline" style={{ lineColor: '#FFFFFF', lineWidth: 9 }} />
-        <Mapbox.LineLayer id="line" style={{ lineColor: color.violet, lineWidth: 5, lineJoin: 'round' }} />
+        <Mapbox.LineLayer id="line" style={{ lineColor: pinColor, lineWidth: 5, lineJoin: 'round' }} />
       </Mapbox.ShapeSource>}
       {(points.length > 1 ? [points[0], points[points.length - 1]] : points).map((point, i) =>
         <Mapbox.PointAnnotation key={String(i)} id={'marker' + i} coordinate={point}>
-          <View collapsable={false} style={{ width: 19, height: 19, borderRadius: 10, borderWidth: 4, borderColor: i ? color.violet : '#FFFFFF', backgroundColor: i ? '#FFFFFF' : color.violet }} />
+          <View collapsable={false} style={{ width: 19, height: 19, borderRadius: 10, borderWidth: 4, borderColor: i ? pinColor : '#FFFFFF', backgroundColor: i ? '#FFFFFF' : pinColor }} />
         </Mapbox.PointAnnotation>)}
     </Mapbox.MapView>
+  </View>;
+}
+
+export function PinDropMap({ point, onSelect, height = 210 }: {
+  point: Coordinate; onSelect: (next: Coordinate) => void; height?: number;
+}) {
+  const Mapbox = maps;
+  const [failed, setFailed] = useState(false);
+  if (!Mapbox || failed) return null;
+  return <View style={{ height, overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: color.line }}>
+    <Mapbox.MapView
+      style={StyleSheet.absoluteFill}
+      styleJSON={mapStyle}
+      surfaceView={false}
+      compassEnabled={false}
+      scaleBarEnabled={false}
+      rotateEnabled={false}
+      pitchEnabled={false}
+      onMapLoadingError={() => setFailed(true)}
+      onPress={event => {
+        const coords = (event?.geometry as { coordinates?: unknown } | undefined)?.coordinates;
+        if (valid(coords)) onSelect([coords[0], coords[1]]);
+      }}
+    >
+      <Mapbox.Camera centerCoordinate={point} zoomLevel={15} animationDuration={250} />
+      <Mapbox.PointAnnotation id="dropped-pin" coordinate={point}>
+        <View collapsable={false} style={styles.destination}>
+          <Icon name="pin-outline" tint="white" size={18} />
+        </View>
+      </Mapbox.PointAnnotation>
+    </Mapbox.MapView>
+    <View pointerEvents="none" style={[styles.info, { bottom: 10, left: 10, right: 10 }]}>
+      <Quiet style={styles.caption}>Tap anywhere on the map to adjust the pin.</Quiet>
+    </View>
   </View>;
 }

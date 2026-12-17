@@ -4,6 +4,8 @@ import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native
 
 import type { Circle, SavedTrip } from '../api';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
+import { PreviewMap } from '../components/RealJourneyMap';
+import { directions, type Route } from '../directions';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Disclosure, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { modes, type TravelMode } from '../saved-journeys';
@@ -148,6 +150,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
         <Row title="To" detail={to ? to.place?.address && to.place.address !== to.label ? `${to.label} · ${to.place.address}` : to.label : 'Choose a destination'}
           leading={<Icon name="locate-outline" tint={color.violet} size={18} />} onPress={() => setPicker('to')} />
       </View>
+      {from?.place && to?.place ? <SavedRoutePreview from={from.place} to={to.place} walking={mode === 'walk'} onApplyMinutes={mins => setDuration(String(mins))} /> : null}
       <Field label="Journey name" value={name} onChangeText={setName} maxLength={80} placeholder={suggestedName || 'e.g. Work to Home'} />
       <View style={styles.defaults}>
         <Strong style={styles.sectionTitle}>Trip defaults</Strong>
@@ -219,3 +222,33 @@ const styles = StyleSheet.create({
   pinTrackSelected: { alignItems: 'flex-end', backgroundColor: color.violet },
   pinThumb: { width: 16, height: 16, borderRadius: 8, backgroundColor: color.white },
 });
+
+
+function SavedRoutePreview({ from, to, walking, onApplyMinutes }: {
+  from: { latitude: number; longitude: number };
+  to: { latitude: number; longitude: number };
+  walking: boolean;
+  onApplyMinutes: (minutes: number) => void;
+}) {
+  const [route, setRoute] = useState<Route | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    let current = true;
+    void directions([from.longitude, from.latitude], [to.longitude, to.latitude], walking, controller.signal)
+      .then(res => { if (current) setRoute(res); })
+      .catch(() => { if (current) setRoute(null); });
+    return () => { current = false; controller.abort(); };
+  }, [from.latitude, from.longitude, to.latitude, to.longitude, walking]);
+  const points: [number, number][] = route?.points ?? [[from.longitude, from.latitude], [to.longitude, to.latitude]];
+  return (
+    <View style={{ gap: 8 }}>
+      <PreviewMap points={points} />
+      {route ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Strong>{route.km.toFixed(1)} km · {route.minutes} min</Strong>
+          <Button variant="link" label={`Use ${route.minutes} min`} onPress={() => onApplyMinutes(route.minutes)} />
+        </View>
+      ) : null}
+    </View>
+  );
+}

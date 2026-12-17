@@ -4,6 +4,7 @@ import { Keyboard, Linking, Platform, StyleSheet, Text, View } from 'react-nativ
 import type { Place } from '../api';
 import { findForegroundPlace, LocationPermissionError } from '../foreground-place';
 import { useAction, useSession } from '../session';
+import { PinDropMap } from './RealJourneyMap';
 import { Button, color, Copy, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from './ui';
 
 export type JourneyStop = { label: string; place: Place | null; current?: boolean };
@@ -68,6 +69,7 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
         {located ? <View style={styles.confirmation}>
           <Strong>{located.name}</Strong>
           {located.address ? <Quiet>{located.address}</Quiet> : <Quiet>Location found on this device.</Quiet>}
+          <PinDropMap point={[located.longitude, located.latitude]} onSelect={([lng, lat]) => setLocated({ ...located, longitude: lng, latitude: lat })} />
           <Field label="Place label (optional)" value={locationLabel} onChangeText={setLocationLabel} maxLength={120} placeholder="e.g. Home" />
           <Button label="Use this place" onPress={() => onChoose({ label: locationLabel.trim() || located.name, place: located })} />
         </View> : null}

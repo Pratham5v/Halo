@@ -263,10 +263,10 @@ function PlanPreview({ from, to, walking, setEta }: {
   return <View style={{ gap: 8 }}>
     {result && <>
       <PreviewMap points={result.points} />
-      <Strong>{result.km.toFixed(1)} km · {result.minutes} min · Mapbox</Strong>
+      <Strong>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
       <Button variant="secondary" label={'Use ETA · ' + formatTime(new Date(result.eta).toISOString())} onPress={() => setEta(result.eta)} />
     </>}
-    {!result && <Quiet>{error ? 'Route unavailable. You can still set an arrival time.' : 'Preview sends these two places to Mapbox.'}</Quiet>}
+    {!result && error ? <Quiet>Route unavailable. You can still set an arrival time.</Quiet> : null}
     <Button label={result ? 'Refresh estimate' : error ? 'Retry route' : 'Preview route'} variant={result ? 'link' : 'secondary'}
       busy={busy} onPress={() => { setResult(null); setError(false); setAttempt(attempt + 1); }} />
   </View>;
