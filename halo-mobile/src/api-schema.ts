@@ -651,6 +651,7 @@ export interface components {
             body: string;
             sender_id: number;
             sender_name: string;
+            is_ping: boolean;
             mine: boolean;
             /** Format: date-time */
             sent_at: string;
@@ -906,7 +907,10 @@ export interface components {
         };
         MessageSendInput: {
             thread: string;
+            /** @default  */
             body: string;
+            /** @default false */
+            is_ping: boolean;
         };
         /** @enum {unknown} */
         NullEnum: null;

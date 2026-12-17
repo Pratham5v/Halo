@@ -1,17 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { CircleMessage } from '../api';
 import { formatTime, useAction, useSession } from '../session';
+import { DEFAULT_SOS_QUICK_MESSAGES, readQuickMessages } from '../user-preferences';
 import { Avatar, Button, color, Icon, Loading, Notice, Quiet, Strong } from './ui';
 
-const sosQuickMessages = [
-  "Can't talk right now, please call me",
-  "I'm in a cab — watch my location",
-  'Please come meet me',
-  "I'm safe right now, stay on with me",
-];
+
+
+
+async function triggerPingAlert(senderName: string, body: string) {
+  if (Platform.OS === 'web') return;
+  Vibration.vibrate([0, 260, 140, 260, 140, 420]);
+  if (Platform.OS === 'android') {
+    const notifications = await import('expo-notifications');
+    if ((await notifications.getPermissionsAsync()).granted) {
+      await notifications.scheduleNotificationAsync({
+        content: {
+          title: `${senderName} pinged you`,
+          body,
+          data: { kind: 'circle_ping' },
+        },
+        trigger: { channelId: 'halo-sos-v1' },
+      }).catch(() => undefined);
+    }
+  }
+}
 
 export function PersonalConversation({
   thread,
@@ -30,11 +45,14 @@ export function PersonalConversation({
   onBack: () => void;
   onSent?: () => void;
 }) {
-  const { api } = useSession();
+  const { api, data } = useSession();
+  const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const [messages, setMessages] = useState<CircleMessage[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [body, setBody] = useState('');
   const [detectedSos, setDetectedSos] = useState(false);
+  const [pingCooldown, setPingCooldown] = useState(false);
+  const lastPingId = useRef<number | null>(null);
   const action = useAction();
   const scroll = useRef<ScrollView>(null);
   const isGroup = thread.startsWith('circle:');
@@ -56,15 +74,24 @@ export function PersonalConversation({
     const fetchThread = () => {
       if (!api) return;
       void api.messageThread(thread).then(items => {
-        if (active) {
-          setMessages(items);
-          setLoadError('');
+        if (!active) return;
+        const newestIncomingPing = [...items].reverse().find(m => m.is_ping && !m.mine);
+        if (lastPingId.current === null) {
+          lastPingId.current = newestIncomingPing?.id ?? 0;
+        } else if (newestIncomingPing && newestIncomingPing.id > lastPingId.current) {
+          lastPingId.current = newestIncomingPing.id;
+          void triggerPingAlert(newestIncomingPing.sender_name, newestIncomingPing.body);
         }
+        setMessages(items);
+        setLoadError('');
       }).catch(() => {
         if (active) setLoadError('Couldn’t load messages. Pull or retry in a moment.');
       });
     };
     fetchThread();
+    if (data?.me.id !== undefined) {
+      void readQuickMessages(data.me.id).then(items => { if (active) setQuickMessages(items); });
+    }
     if (sosActiveProp === undefined && api) {
       void api.sosIncidents().then(items => {
         if (active) setDetectedSos(items.some(item => item.status === 'active'));
@@ -81,7 +108,7 @@ export function PersonalConversation({
       clearInterval(timer);
       sub.remove();
     };
-  }, [api, thread, sosActiveProp]);
+  }, [api, data?.me.id, thread, sosActiveProp]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -92,12 +119,16 @@ export function PersonalConversation({
     return () => listener.remove();
   }, [onBack]);
 
-  function send(override?: string) {
+  function send(override?: string, isPing = false) {
     const text = (override ?? body).trim();
-    if (!text || !api) return;
+    if ((!text && !isPing) || !api) return;
     void action.run(async () => {
-      const created = await api.sendMessage(thread, text);
-      if (!override) setBody('');
+      const created = await api.sendMessage(thread, text || 'Pinged to get your attention', isPing);
+      if (!override && !isPing) setBody('');
+      if (isPing) {
+        setPingCooldown(true);
+        setTimeout(() => setPingCooldown(false), 5000);
+      }
       setMessages(prev => [...(prev ?? []), created]);
       onSent?.();
     });
@@ -114,6 +145,16 @@ export function PersonalConversation({
             <Strong>{title}</Strong>
             <Quiet style={{ fontSize: 12 }}>{subtitle}</Quiet>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ping to get attention"
+            disabled={action.busy || pingCooldown}
+            onPress={() => send('', true)}
+            style={({ pressed }) => [s.pingBtn, (pressed || action.busy || pingCooldown) && { opacity: 0.65 }]}
+          >
+            <Icon name="radio-wave" size={16} tint={color.red} />
+            <Strong style={s.pingBtnText}>{pingCooldown ? 'Pinged' : 'Ping'}</Strong>
+          </Pressable>
           {avatarName ? <Avatar name={avatarName} size={38} /> : null}
         </View>
         <Quiet style={s.hint}>
@@ -128,7 +169,13 @@ export function PersonalConversation({
         >
           {!messages && !loadError ? <Loading /> : null}
           {messages && !messages.length ? <Quiet>No messages yet. Say hello.</Quiet> : null}
-          {messages?.map(m => (
+          {messages?.map(m => m.is_ping ? (
+            <View key={m.id} style={[s.pingEvent, m.mine && s.pingEventMine]}>
+              <Icon name="radio-wave" size={16} tint={color.red} />
+              <Strong style={s.pingEventText}>{m.mine ? 'You sent a ping' : `${m.sender_name} pinged you`}</Strong>
+              <Quiet style={{ fontSize: 11 }}>{formatTime(m.sent_at)}</Quiet>
+            </View>
+          ) : (
             <View key={m.id} style={[s.bubble, m.mine && s.mine]}>
               {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
               <Text style={[s.text, m.mine && { color: 'white' }]}>{m.body}</Text>
@@ -139,11 +186,11 @@ export function PersonalConversation({
         {loadError ? <Notice text={loadError} onRetry={() => void load()} /> : null}
         <Notice text={action.error} />
         <View style={s.composer}>
-          {sosActive ? (
+          {sosActive && quickMessages.length ? (
             <View style={s.quickSection}>
               <Quiet style={s.quickLabel}>Quick messages</Quiet>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.quickRow}>
-                {sosQuickMessages.map(msg => (
+                {quickMessages.map(msg => (
                   <Pressable
                     key={msg}
                     accessibilityRole="button"
@@ -203,5 +250,31 @@ const s = StyleSheet.create({
     borderColor: '#E5BFC3',
   },
   quickText: { fontSize: 13, color: color.red },
+  pingBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: 19,
+    backgroundColor: color.rose,
+    borderWidth: 1,
+    borderColor: '#E5BFC3',
+  },
+  pingBtnText: { fontSize: 13, color: color.red },
+  pingEvent: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 16,
+    backgroundColor: color.rose,
+    borderWidth: 1,
+    borderColor: '#E5BFC3',
+  },
+  pingEventMine: { alignSelf: 'flex-end' },
+  pingEventText: { fontSize: 13, color: color.red },
   input: { fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: 15, minHeight: 48, backgroundColor: 'white', borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 12 },
 });

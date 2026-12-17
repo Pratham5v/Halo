@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Vibration, View } from 'react-native';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
 import { PersonalConversation } from '../components/PersonalConversation';
@@ -40,12 +40,22 @@ function InboxContent() {
   const [pickMessage, setPickMessage] = useState(false);
   const [activeChat, setActiveChat] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const seenPingId = useRef<number | null>(null);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
   const previewByThread = useMemo(() => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])), [snapshot, api]);
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
     if (!api) return;
     const [alertsRes, previewsRes] = await Promise.allSettled([api.sosAlerts(), api.messagePreviews()]);
     if (!current()) return;
+    if (previewsRes.status === 'fulfilled') {
+      const latestPing = previewsRes.value.find(m => m.is_ping && !m.mine);
+      if (seenPingId.current === null) {
+        seenPingId.current = latestPing?.id ?? 0;
+      } else if (latestPing && latestPing.id > seenPingId.current) {
+        seenPingId.current = latestPing.id;
+        if (Platform.OS !== 'web') Vibration.vibrate([0, 260, 140, 260, 140, 420]);
+      }
+    }
     setSnapshot(prev => ({
       api,
       alerts: alertsRes.status === 'fulfilled' ? alertsRes.value : (prev?.api === api ? prev.alerts : []),

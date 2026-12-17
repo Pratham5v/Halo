@@ -133,7 +133,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     declineInvite: (inviteId: number) => request<void>(`/invites/${inviteId}/decline/`, 'POST'),
     messagePreviews: () => request<CircleMessage[]>('/messages/'),
     messageThread: (thread: string) => request<CircleMessage[]>(`/messages/thread/?thread=${encodeURIComponent(thread)}`),
-    sendMessage: (thread: string, body: string) => request<CircleMessage>('/messages/thread/', 'POST', { thread, body }, true),
+    sendMessage: (thread: string, body: string, is_ping = false) =>
+      request<CircleMessage>('/messages/thread/', 'POST', { thread, body, is_ping }, true),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
     savedTrips: () => request<SavedTrip[]>('/saved-trips/'),
