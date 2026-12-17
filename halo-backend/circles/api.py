@@ -1,3 +1,6 @@
+from django.db.models import Window
+from django.db.models.functions import RowNumber
+from django.contrib.auth import get_user_model
 import hashlib
 import secrets
 from datetime import timedelta
@@ -14,8 +17,9 @@ from rest_framework.views import APIView
 
 from followups.models import FollowUp
 from journeys.models import JourneyRecipient
+from journeys.services import idempotent
 
-from .models import Circle, Invite, Membership
+from .models import Circle, CircleMessage, Invite, Membership
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -299,3 +303,142 @@ class MemberRemovalView(APIView):
             status=FollowUp.Status.RESOLVED
         ).update(status=FollowUp.Status.RESOLVED)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def parse_thread(raw_thread, user):
+    if raw_thread.startswith("circle:"):
+        circle_id = raw_thread[7:]
+        circle = get_object_or_404(Circle, id=circle_id, memberships__user=user, memberships__active=True)
+        return circle, None
+    if raw_thread.startswith("dm:"):
+        raw_id = raw_thread[3:]
+        if not raw_id.isdigit():
+            raise ValidationError("Invalid conversation.")
+        peer_id = int(raw_id)
+        if peer_id == user.id:
+            raise ValidationError("Cannot message yourself.")
+        shared = Membership.objects.filter(
+            user=user, active=True, circle__memberships__user_id=peer_id, circle__memberships__active=True
+        ).exists()
+        if not shared:
+            raise PermissionDenied("You do not share an active circle with this person.")
+        peer = get_object_or_404(get_user_model(), pk=peer_id, is_active=True)
+        return None, peer
+    raise ValidationError("Invalid conversation thread.")
+
+
+class CircleMessageSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    thread = serializers.CharField(required=False)
+    body = serializers.CharField()
+    sender_id = serializers.IntegerField()
+    sender_name = serializers.CharField()
+    mine = serializers.BooleanField()
+    sent_at = serializers.DateTimeField()
+
+
+class MessageSendInput(serializers.Serializer):
+    thread = serializers.CharField(max_length=64)
+    body = serializers.CharField(max_length=1000)
+
+
+def serialize_circle_message(msg, user_id, thread=None):
+    data = {
+        "id": msg.id,
+        "body": msg.body,
+        "sender_id": msg.sender_id,
+        "sender_name": msg.sender.first_name or "Circle member",
+        "mine": msg.sender_id == user_id,
+        "sent_at": msg.sent_at,
+    }
+    if thread is not None:
+        data["thread"] = thread
+    return data
+
+
+class MessageOverviewView(APIView):
+    @extend_schema(responses={200: CircleMessageSerializer(many=True)})
+    def get(self, request):
+        user = request.user
+        circle_ids = list(
+            Membership.objects.filter(user=user, active=True).values_list("circle_id", flat=True)
+        )
+        if not circle_ids:
+            return Response([])
+
+        circle_msgs = (
+            CircleMessage.objects.filter(circle_id__in=circle_ids)
+            .select_related("sender")
+            .annotate(rank=Window(RowNumber(), partition_by=["circle_id"], order_by="-id"))
+            .filter(rank=1)
+        )
+        previews = [
+            serialize_circle_message(msg, user.id, thread=f"circle:{msg.circle_id}")
+            for msg in circle_msgs
+        ]
+
+        peer_ids = list(
+            Membership.objects.filter(circle_id__in=circle_ids, active=True)
+            .exclude(user=user)
+            .values_list("user_id", flat=True)
+            .distinct()
+        )
+        if peer_ids:
+            dm_msgs = (
+                CircleMessage.objects.filter(circle__isnull=True)
+                .filter(
+                    Q(sender=user, recipient_id__in=peer_ids)
+                    | Q(sender_id__in=peer_ids, recipient=user)
+                )
+                .select_related("sender")
+                .order_by("-id")
+            )
+            seen_peers = set()
+            for msg in dm_msgs:
+                peer_id = msg.recipient_id if msg.sender_id == user.id else msg.sender_id
+                if peer_id in seen_peers:
+                    continue
+                seen_peers.add(peer_id)
+                previews.append(serialize_circle_message(msg, user.id, thread=f"dm:{peer_id}"))
+
+        previews.sort(key=lambda item: item["sent_at"], reverse=True)
+        return Response(CircleMessageSerializer(previews, many=True).data)
+
+
+class MessageThreadView(APIView):
+    @extend_schema(responses={200: CircleMessageSerializer(many=True)})
+    def get(self, request):
+        raw_thread = (request.query_params.get("thread") or "").strip()
+        if not raw_thread:
+            raise ValidationError("Thread is required.")
+        circle, peer = parse_thread(raw_thread, request.user)
+        if circle is not None:
+            qs = CircleMessage.objects.filter(circle=circle)
+        else:
+            qs = CircleMessage.objects.filter(circle__isnull=True).filter(
+                Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
+            )
+        messages = list(qs.select_related("sender").order_by("-id")[:50])
+        messages.reverse()
+        return Response(
+            CircleMessageSerializer(
+                [serialize_circle_message(m, request.user.id, thread=raw_thread) for m in messages],
+                many=True,
+            ).data
+        )
+
+    @extend_schema(request=MessageSendInput, responses={201: CircleMessageSerializer})
+    @idempotent
+    def post(self, request):
+        payload = MessageSendInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        raw_thread = payload.validated_data["thread"].strip()
+        body = payload.validated_data["body"].strip()
+        if not body:
+            raise ValidationError("Enter a message.")
+        circle, peer = parse_thread(raw_thread, request.user)
+        msg = CircleMessage.objects.create(circle=circle, recipient=peer, sender=request.user, body=body)
+        return Response(
+            CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=raw_thread)).data,
+            status=201,
+        )

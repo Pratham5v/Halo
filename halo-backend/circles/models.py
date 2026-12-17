@@ -31,3 +31,30 @@ class Invite(models.Model):
     accepted_at = models.DateTimeField(null=True, blank=True)
     declined_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+
+
+class CircleMessage(models.Model):
+    circle = models.ForeignKey(Circle, null=True, blank=True, on_delete=models.CASCADE, related_name="messages")
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="received_circle_messages"
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_circle_messages"
+    )
+    body = models.CharField(max_length=1000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(circle__isnull=False, recipient__isnull=True)
+                    | models.Q(circle__isnull=True, recipient__isnull=False)
+                ),
+                name="circle_message_has_one_target",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["circle", "-id"], name="circle_msg_latest"),
+            models.Index(fields=["sender", "recipient", "-id"], name="circle_dm_latest"),
+        ]
