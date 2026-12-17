@@ -34,10 +34,6 @@ function DaybookContent() {
   const [now, setNow] = useState(Date.now);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [actionsHeight, setActionsHeight] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(interval);
-  }, []);
   const trips = data?.trips.filter(item => item.quick_access !== false) ?? [];
   if (employee) trips.sort((a,b)=>Number(b.destination_label==='Home')-Number(a.destination_label==='Home'));
   const trip = trips.find(item => item.id === selectedId) ?? trips.find(item => item.is_pinned) ?? trips[0];
@@ -50,6 +46,11 @@ function DaybookContent() {
   const arrival = goingHome ? 'Home' : trip && trip.destination_label.length <= 16 ? trip.destination_label : 'Arriving';
   const departure = origin && origin.length <= 24 && !trip?.origin_current ? `Leaving ${origin}.\n` : '';
   const active = depart.active;
+  useEffect(() => {
+    if (active) return;
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(interval);
+  }, [active]);
   const shift = data?.shift;
   const blocked = employee && data && !active && (!shift || shift.duty!=='travel' ||
     ((shift.completed || shift.trip_status==='arrived') && account!=='WorkMaya') || !circle);
@@ -76,7 +77,7 @@ function DaybookContent() {
   return <Page onSos={() => router.push('/sos')} onRefresh={() => void refresh()} refreshing={refreshing}
     footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
     {!data ? <><Title>{employee?'Commute':'Daybook'}</Title><SessionNotice /></> : active ?
-      <ActiveDaybook key={active.id} journey={active} now={now} viewportHeight={viewportHeight} variant={activeVariant}
+      <ActiveDaybook key={active.id} journey={active} viewportHeight={viewportHeight} variant={activeVariant}
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
       </ActiveDaybook> : <>

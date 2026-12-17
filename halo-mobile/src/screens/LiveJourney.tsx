@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -15,11 +15,18 @@ const amber = '#8B4D09';
 const sheetOverlap = 20;
 
 export function LiveJourney({
-  trip, names, sharedWith, progress, clock, simulated, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
+  trip, names, sharedWith, advanced, simulated, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
 }: {
-  trip: Journey; names: string[]; sharedWith: string; progress: number; clock: number; simulated: boolean; goingHome: boolean; busy: boolean;
+  trip: Journey; names: string[]; sharedWith: string; advanced: boolean; simulated: boolean; goingHome: boolean; busy: boolean;
   onBack: () => void; onSos: () => void; onLate: () => void; onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
 }) {
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (trip.status !== 'active') return;
+    const timer = setInterval(() => setClock(Date.now()), simulated ? 500 : 5000);
+    return () => clearInterval(timer);
+  }, [trip.status, simulated]);
+  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / 90_000, 1));
   const { height } = useWindowDimensions();
   const [holdingSOS, setHoldingSOS] = useState(false);
   const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');

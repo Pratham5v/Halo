@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -14,9 +14,15 @@ const tones = {
   overdue: { surface: '#FAE9E5', ink: '#972B33' },
 };
 
-export function ActiveDaybook({ journey, now, viewportHeight, variant, onEditSharing, children }: {
-  journey: JourneySummary; now: number; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
+export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing, children }: {
+  journey: JourneySummary; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
 }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (journey.status !== 'active') return;
+    const interval = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(interval);
+  }, [journey.status]);
   const [detailsHeight, setDetailsHeight] = useState(0);
   const quick = Boolean(journey.is_checkin);
   const overdue = journey.status === 'overdue';

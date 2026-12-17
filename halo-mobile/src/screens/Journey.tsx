@@ -34,8 +34,8 @@ function JourneyContent({ id }: { id?: string }) {
   const [mode, setMode] = useState<Mode>('trip');
   const [extra, setExtra] = useState(15);
   const [recipient, setRecipient] = useState<number | null>(null);
-  const [clock, setClock] = useState(Date.now);
   const [advanced, setAdvanced] = useState(false);
+  const [demoArrived, setDemoArrived] = useState(false);
   const [arrivalDeferred, setArrivalDeferred] = useState(false);
   const sequence = useRef(0);
   const openSOS = useCallback(() => router.push('/sos'), []);
@@ -85,12 +85,14 @@ function JourneyContent({ id }: { id?: string }) {
 
   const plannedActive = Boolean((isDemo && journey?.travel_mode && !journey.uses_real_places) || journey?.route_labels)
     && journey?.status === 'active';
-  const activeTrip = journey?.status === 'active';
+  const isOwner = Boolean(journey && data && journey.sender_id === data.me.id);
+  const startedAt = journey?.started_at;
   useEffect(() => {
-    if (!activeTrip) return;
-    const timer = setInterval(() => setClock(Date.now()), plannedActive ? 500 : 5000);
-    return () => clearInterval(timer);
-  }, [activeTrip, plannedActive]);
+    if (!isOwner || !plannedActive || !startedAt || advanced || arrivalDeferred || mode !== 'trip') return;
+    const remaining = Math.max(0, Date.parse(startedAt) + demoTripDuration - Date.now());
+    const timer = setTimeout(() => setDemoArrived(true), remaining);
+    return () => clearTimeout(timer);
+  }, [isOwner, plannedActive, startedAt, advanced, arrivalDeferred, mode]);
 
   const leave = () => router.canGoBack() ? router.back() : router.replace('/');
   const changeMode = (next: Mode) => { setMode(next); action.clear(); };
@@ -122,8 +124,7 @@ function JourneyContent({ id }: { id?: string }) {
     return <HomeSafe trip={trip} onDone={() => router.dismissTo('/')} />;
   }
   const routeShared = trip.sharing_mode === 'demo_route';
-  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / demoTripDuration, 1));
-  const arrivalSuggested = owner && plannedActive && progress === 1 && !arrivalDeferred && mode === 'trip';
+  const arrivalSuggested = owner && plannedActive && (advanced || demoArrived) && !arrivalDeferred && mode === 'trip';
   const eligible = trip.recipients.filter(member => member.id !== data.me.id);
   const attempts = trip.events.filter(event => event.kind === 'contact_attempt')
     .sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
@@ -179,7 +180,7 @@ function JourneyContent({ id }: { id?: string }) {
       <Page {...pageProps} footer={<Dock><Button label="Back to my journey" onPress={() => changeMode('trip')} /></Dock>}>
         <Quiet>Circle preview · {trip.circle_name}</Quiet>
         {!!trip.live_recipients.length && <Quiet>Only {trip.recipients.filter(p => trip.live_recipients.includes(p.id)).map(p => p.name).join(', ')} can see the live position.</Quiet>}
-        <CircleTripView clock={clock} trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} advanced={advanced} />
       </Page>
     );
   }
@@ -242,7 +243,7 @@ function JourneyContent({ id }: { id?: string }) {
 
   if (owner && active && trip.saved_trip) {
     return (
-      <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} progress={progress} clock={clock} simulated={plannedActive}
+      <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} advanced={advanced} simulated={plannedActive}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')} onArrive={() => handler(() => api.arrive(trip.id))} onRefresh={() => void load()} error={error}>
         {syncNotice}
@@ -360,7 +361,7 @@ function JourneyContent({ id }: { id?: string }) {
           {!footer ? error : null}
         </>
       ) : (
-        <CircleTripView clock={clock} trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} progress={progress} />
+        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} advanced={advanced} />
       )}
       {activity.length && !(owner && open) && !overdue ? (
         <Disclosure title={arrival ? 'Earlier on this trip' : 'Activity'} icon="time-outline">
@@ -371,9 +372,16 @@ function JourneyContent({ id }: { id?: string }) {
   );
 }
 
-function CircleTripView({ clock, trip, sender, expected, lastUpdated, progress }: {
-  clock: number; trip: TripJourney; sender: string; expected: string; lastUpdated: string; progress: number;
+function CircleTripView({ trip, sender, expected, lastUpdated, advanced }: {
+  trip: TripJourney; sender: string; expected: string; lastUpdated: string; advanced: boolean;
 }) {
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (trip.status !== 'active') return;
+    const timer = setInterval(() => setClock(Date.now()), trip.route_labels ? 500 : 5000);
+    return () => clearInterval(timer);
+  }, [trip.status, trip.route_labels]);
+  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / demoTripDuration, 1));
   const first = sender.split(' ')[0];
   const quick = Boolean(trip.is_checkin);
   const route = trip.route_labels;

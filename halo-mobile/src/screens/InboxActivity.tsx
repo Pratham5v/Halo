@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Circle, InboxItem, SOSAlert } from '../api';
@@ -79,15 +79,23 @@ export function InboxActivity({ alerts, updates, circles, error, ready }: {
   const person = circle?.members.find(item => item.user_id === scope?.personId);
   const scopeLabel = circle ? [circle.name, person && (person.name || 'Circle member')].filter(Boolean).join(' · ') : 'All circles';
 
-  const entries = [...alerts.map(sosEntry), ...updates.map(journeyEntry)]
-    .filter(entry => (!activeOnly || entry.activeSOS)
-      && (!circle || entry.circleId === circle.id)
-      && (!person || entry.personId === person.user_id))
-    .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt));
+  const allEntries = useMemo(
+    () => [...alerts.map(sosEntry), ...updates.map(journeyEntry)]
+      .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt)),
+    [alerts, updates],
+  );
 
-  const day = new Date().toDateString();
-  const today = entries.filter(entry => new Date(entry.createdAt).toDateString() === day);
-  const earlier = entries.filter(entry => new Date(entry.createdAt).toDateString() !== day);
+  const { entries, today, earlier } = useMemo(() => {
+    const filtered = allEntries.filter(entry => (!activeOnly || entry.activeSOS)
+      && (!circle || entry.circleId === circle.id)
+      && (!person || entry.personId === person.user_id));
+    const day = new Date().toDateString();
+    return {
+      entries: filtered,
+      today: filtered.filter(entry => new Date(entry.createdAt).toDateString() === day),
+      earlier: filtered.filter(entry => new Date(entry.createdAt).toDateString() !== day),
+    };
+  }, [allEntries, activeOnly, circle, person]);
 
   function chooseScope(next: Scope | null, keepOpen = false) {
     setScope(next);

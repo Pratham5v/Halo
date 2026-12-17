@@ -31,10 +31,10 @@ const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
-  const { api, data, isDemo, employee } = useSession();
+  const { api, data, isDemo, employee, refresh } = useSession();
   const action = useAction();
   const run = action.run;
-  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
   const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | null>(null);
@@ -198,7 +198,7 @@ export default function SOS() {
   if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
 
   if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
-    onPin={setPin} onChange={setContacts} onBack={() => setPanel(null)} />;
+    onPin={setPin} onChange={next => { setContacts(next); void refresh(); }} onBack={() => setPanel(null)} />;
 
   if (panel === 'fake' || panel === 'fake-connected') return <SOSPage dark>
     <View style={styles.fake}>

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import type { EmergencyContact, SOSAlert } from '../api';
@@ -37,7 +37,7 @@ function InboxContent() {
   const [notice, setNotice] = useState('');
   const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
   const [loadingContacts, setLoadingContacts] = useState(false);
-  const alerts = snapshot?.api === api ? snapshot?.alerts ?? [] : [];
+  const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
     if (!api) return;
     try {
@@ -54,10 +54,17 @@ function InboxContent() {
     const timer = setInterval(load, 12_000);
     return () => { current = false; clearInterval(timer); };
   }, [loadAlerts]));
-  const latestAlerts = alerts.filter((item, index) => alerts.findIndex(alert => alert.incident_id === item.incident_id) === index);
-  const activeAlert = latestAlerts.find(isActiveSOS);
-  const members = [...new Map(data?.circles.flatMap(circle => circle.members)
-    .filter(member => member.user_id !== data.me.id).map(member => [member.user_id, member])).values()];
+  const latestAlerts = useMemo(() => {
+    const seen = new Set<string>();
+    return alerts.filter(item => {
+      if (seen.has(item.incident_id)) return false;
+      seen.add(item.incident_id);
+      return true;
+    });
+  }, [alerts]);
+  const activeAlert = useMemo(() => latestAlerts.find(isActiveSOS), [latestAlerts]);
+  const members = useMemo(() => [...new Map(data?.circles.flatMap(circle => circle.members)
+    .filter(member => member.user_id !== data.me.id).map(member => [member.user_id, member])).values()], [data]);
 
   function preview(feature: 'message' | 'walkie', name?: string) {
     setCallContacts(null);
