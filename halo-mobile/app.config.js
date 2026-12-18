@@ -44,6 +44,9 @@ module.exports = {
       ],
     }],
     "expo-secure-store",
+    ["expo-image-picker", {
+      photosPermission: "Allow Halo to access your photos to choose a profile picture.",
+    }],
     ["expo-contacts", {
       contactsPermission: "Allow Halo to access your contacts to add emergency contacts.",
     }],

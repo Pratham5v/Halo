@@ -20,6 +20,30 @@ export const DEFAULT_JOURNEY_PREFS: JourneyPrefs = {
   defaultGraceMinutes: 10,
 };
 
+export type MedicalId = {
+  bloodType: string;
+  allergies: string;
+  conditions: string;
+  medication: string;
+  emergencyNote: string;
+};
+
+export const DEFAULT_MEDICAL_ID: MedicalId = {
+  bloodType: '',
+  allergies: '',
+  conditions: '',
+  medication: '',
+  emergencyNote: '',
+};
+
+export const DEMO_MAYA_MEDICAL_ID: MedicalId = {
+  bloodType: 'O+',
+  allergies: 'Penicillin',
+  conditions: 'Asthma',
+  medication: 'Salbutamol inhaler',
+  emergencyNote: '',
+};
+
 async function readItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') return globalThis.localStorage?.getItem(key) ?? null;
   return SecureStore.getItemAsync(key);
@@ -67,4 +91,33 @@ export async function readJourneyPrefs(userId: number): Promise<JourneyPrefs> {
 
 export async function saveJourneyPrefs(userId: number, prefs: JourneyPrefs): Promise<void> {
   await writeItem(`halo.journey-prefs.${userId}`, JSON.stringify(prefs));
+}
+
+export async function readMedicalId(userId: number, demoMaya = false): Promise<MedicalId> {
+  try {
+    const raw = await readItem(`halo.medical-id.${userId}`);
+    if (!raw) return demoMaya ? DEMO_MAYA_MEDICAL_ID : DEFAULT_MEDICAL_ID;
+    const parsed = JSON.parse(raw);
+    return {
+      bloodType: typeof parsed?.bloodType === 'string' ? parsed.bloodType : '',
+      allergies: typeof parsed?.allergies === 'string' ? parsed.allergies : '',
+      conditions: typeof parsed?.conditions === 'string' ? parsed.conditions : '',
+      medication: typeof parsed?.medication === 'string' ? parsed.medication : '',
+      emergencyNote: typeof parsed?.emergencyNote === 'string' ? parsed.emergencyNote : '',
+    };
+  } catch {
+    return demoMaya ? DEMO_MAYA_MEDICAL_ID : DEFAULT_MEDICAL_ID;
+  }
+}
+
+export async function saveMedicalId(userId: number, data: MedicalId): Promise<void> {
+  await writeItem(`halo.medical-id.${userId}`, JSON.stringify(data));
+}
+
+export async function readAvatarChoice(userId: number): Promise<string | null> {
+  return readItem(`halo.avatar-choice.${userId}`);
+}
+
+export async function saveAvatarChoice(userId: number, choice: string): Promise<void> {
+  await writeItem(`halo.avatar-choice.${userId}`, choice);
 }

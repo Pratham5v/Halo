@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, type EmergencyContact } from '../api';
+import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   JourneyDefaultsSettings,
@@ -10,20 +11,24 @@ import {
   PinSettings,
   QuickMessagesSettings,
 } from '../components/SettingsSubscreens';
-import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
+import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useAction, useSession } from '../session';
 import { readSOSPin } from '../sos-pin';
 import {
   DEFAULT_JOURNEY_PREFS,
+  DEFAULT_MEDICAL_ID,
   DEFAULT_SOS_QUICK_MESSAGES,
+  readAvatarChoice,
   readJourneyPrefs,
+  readMedicalId,
   readQuickMessages,
   type JourneyPrefs,
+  type MedicalId,
 } from '../user-preferences';
 import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
-type Subscreen = 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | null;
+type Subscreen = 'profile' | 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | null;
 
 export default function Account() {
   const { account } = useSession();
@@ -33,16 +38,14 @@ export default function Account() {
 function AccountContent() {
   const { mode } = useWorkMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
-  const action = useAction();
   const switchAction = useAction();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [pin, setPin] = useState<string | null>(null);
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
+  const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
+  const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
 
   const me = data?.me;
   const userId = me?.id;
@@ -55,11 +58,27 @@ function AccountContent() {
     });
     void readQuickMessages(userId).then(msgs => { if (active) setQuickMessages(msgs); });
     void readJourneyPrefs(userId).then(prefs => { if (active) setJourneyPrefs(prefs); });
+    void readMedicalId(userId, account === 'Maya').then(med => { if (active) setMedicalId(med); });
+    void readAvatarChoice(userId).then(choice => { if (active) setAvatarChoice(choice); });
     if (api) {
       void api.emergencyContacts().then(items => { if (active) setContacts(items); }).catch(() => undefined);
     }
     return () => { active = false; };
-  }, [api, isDemo, userId]));
+  }, [account, api, isDemo, userId]));
+
+  if (subscreen === 'profile' && me) {
+    return (
+      <ProfileSettings
+        me={me}
+        isCognito={!isDemo}
+        avatarChoice={avatarChoice}
+        medicalId={medicalId}
+        onAvatarSaved={setAvatarChoice}
+        onMedicalSaved={setMedicalId}
+        onBack={() => setSubscreen(null)}
+      />
+    );
+  }
 
   if (subscreen === 'contacts' && me) {
     return (
@@ -107,28 +126,14 @@ function AccountContent() {
       <SessionNotice />
       {me && api ? (
         <>
-          <View style={styles.identity}><Avatar name={me.first_name} size={53} /><View style={{ flex: 1, gap: 3 }}>
-            <Strong style={{ fontSize: 19 }}>{me.first_name || 'Your account'}</Strong>
-            <Quiet>{me.phone_number || me.email}</Quiet>
-          </View></View>
-          {editing ? (
-            <View style={{ gap: 12 }}>
-              <Field label="First name" value={name} onChangeText={setName} />
-              <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91…" />
-              <Quiet>You choose which circles can see this number. Sharing starts off.</Quiet>
-              <Button label="Save profile" onPress={() => void action.run(async () => {
-                await api.updateMe({ first_name: name.trim(), phone_number: phone.trim() });
-                await refresh();
-                setEditing(false);
-              })} busy={action.busy} disabled={!name.trim()} />
-              <Button label="Cancel" variant="link" onPress={() => { setEditing(false); action.clear(); }} />
-              <Notice text={action.error} />
+          <View style={styles.identity}>
+            <Avatar name={me.first_name} size={53} portrait={avatarChoice ?? undefined} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Strong style={{ fontSize: 19 }}>{[me.first_name, me.last_name].filter(Boolean).join(' ') || 'Your account'}</Strong>
+              <Quiet>{me.phone_number || (me.email && !me.email.endsWith('@demo.halo.local') ? me.email : 'Profile & ID')}</Quiet>
             </View>
-          ) : <Button label="Edit profile" variant="secondary" onPress={() => {
-            setName(me.first_name ?? '');
-            setPhone(me.phone_number ?? '');
-            setEditing(true);
-          }} />}
+          </View>
+          <Button label="Profile & ID" variant="secondary" icon="person-circle-outline" onPress={() => setSubscreen('profile')} />
 
           {mode === 'personal' ? (
             <>
@@ -202,7 +207,6 @@ function AccountContent() {
           leading={<Icon name={employee ? 'briefcase-outline' : 'route-outline'} tint={color.violet} />}
           onPress={switchAction.busy ? undefined : () => void switchAction.run(async () => {
             await switchPerspective();
-            setEditing(false);
             if (employee && isDemo && data?.shift) {
               router.replace({ pathname: '/inbox', params: { workShift: data.shift.id } });
             } else router.replace('/');

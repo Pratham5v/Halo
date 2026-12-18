@@ -892,8 +892,9 @@ export interface components {
         Me: {
             readonly id: number;
             /** Format: email */
-            readonly email: string;
+            email?: string;
             first_name?: string;
+            last_name?: string;
             phone_number?: string;
         };
         Member: {
@@ -925,8 +926,9 @@ export interface components {
         PatchedMe: {
             readonly id?: number;
             /** Format: email */
-            readonly email?: string;
+            email?: string;
             first_name?: string;
+            last_name?: string;
             phone_number?: string;
         };
         PatchedSavedTrip: {

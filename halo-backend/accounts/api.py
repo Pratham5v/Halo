@@ -14,11 +14,21 @@ from .models import DeviceInstallation, User
 
 class MeSerializer(serializers.ModelSerializer):
     phone_number = serializers.RegexField(r"^\+[1-9][0-9]{7,14}$", allow_blank=True, required=False)
+    email = serializers.EmailField(required=False)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "phone_number"]
-        read_only_fields = ["id", "email"]
+        fields = ["id", "email", "first_name", "last_name", "phone_number"]
+        read_only_fields = ["id"]
+
+    def validate_email(self, value):
+        cleaned = value.strip().lower()
+        user = self.instance
+        if user and user.cognito_subject and cleaned != (user.email or "").lower():
+            raise ValidationError("Email is managed by your sign-in account.")
+        if user and User.objects.exclude(pk=user.pk).filter(email__iexact=cleaned).exists():
+            raise ValidationError("This email address is already in use.")
+        return cleaned
 
 
 class MeView(generics.RetrieveUpdateAPIView):

@@ -22,10 +22,13 @@ class Command(BaseCommand):
             raise CommandError("This command requires local demo authentication.")
         users = {}
         for name in ("Maya", "Riya", "Dev"):
-            user, _ = User.objects.get_or_create(
-                username=f"demo-{name.lower()}",
-                defaults={"first_name": name, "email": f"{name.lower()}@example.test", "password": "!"},
-            )
+            defaults = {"first_name": name, "email": f"{name.lower()}@example.test", "password": "!"}
+            if name == "Maya":
+                defaults["phone_number"] = "+917000107108"
+            user, _ = User.objects.get_or_create(username=f"demo-{name.lower()}", defaults=defaults)
+            if name == "Maya" and not user.phone_number:
+                user.phone_number = "+917000107108"
+                user.save(update_fields=["phone_number"])
             users[name] = user
         circle, _ = Circle.objects.get_or_create(owner=users["Maya"], name="Flatmates")
         for user in users.values():

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
   type StyleProp, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -118,11 +118,18 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
   );
 }
 
-export function Avatar({ name, size = 38 }: { name?: string; size?: number }) {
-  const xml = portraits[(name ?? '').trim().toLowerCase()];
+export function Avatar({ name, size = 38, portrait }: { name?: string; size?: number; portrait?: string }) {
+  const isUri = Boolean(portrait && /^(file|content|https?|data):/i.test(portrait));
+  const xml = isUri || portrait === 'initial' ? undefined : portraits[(portrait ?? name ?? '').trim().toLowerCase()];
   return (
     <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: color.lilac }}>
-      {xml ? <SvgXml xml={xml} width={size} height={size} /> : <Strong>{name?.trim()[0]?.toUpperCase() || 'H'}</Strong>}
+      {isUri ? (
+        <Image source={{ uri: portrait }} style={{ width: size, height: size }} />
+      ) : xml ? (
+        <SvgXml xml={xml} width={size} height={size} />
+      ) : (
+        <Strong>{name?.trim()[0]?.toUpperCase() || 'H'}</Strong>
+      )}
     </View>
   );
 }
