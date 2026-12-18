@@ -58,7 +58,8 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
   const pickFromPhone = () => {
     if (!contactsSupported) return;
     void pickAction.run(async () => {
-      const Contacts = await import('expo-contacts');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Contacts: typeof import('expo-contacts') = require('expo-contacts');
       const permission = await Contacts.requestPermissionsAsync();
       if (!permission.granted) {
         throw new Error('Allow contacts access to pick a phone contact.');

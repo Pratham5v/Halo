@@ -105,7 +105,8 @@ export function InviteSheet({
       if (!requireOptionalNativeModule('ExpoClipboard')) {
         throw new Error('Rebuild the Android app to enable direct clipboard copy.');
       }
-      const Clipboard = await import('expo-clipboard');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Clipboard: typeof import('expo-clipboard') = require('expo-clipboard');
       await Clipboard.setStringAsync(displayCode);
       setCopiedCode(true);
     });

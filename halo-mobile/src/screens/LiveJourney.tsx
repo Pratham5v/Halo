@@ -36,14 +36,16 @@ export function LiveJourney({
     if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoBattery')) return;
     let active = true;
     let sub: { remove: () => void } | undefined;
-    void import('expo-battery').then(async Battery => {
-      if (!active) return;
-      const level = await Battery.getBatteryLevelAsync().catch(() => -1);
-      if (active && level >= 0 && level <= 1) setBattery(Math.round(level * 100));
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Battery: typeof import('expo-battery') = require('expo-battery');
+      void Battery.getBatteryLevelAsync().then(level => {
+        if (active && level >= 0 && level <= 1) setBattery(Math.round(level * 100));
+      }).catch(() => undefined);
       sub = Battery.addBatteryLevelListener(({ batteryLevel }) => {
         if (active && batteryLevel >= 0 && batteryLevel <= 1) setBattery(Math.round(batteryLevel * 100));
       });
-    }).catch(() => undefined);
+    } catch {}
     return () => { active = false; sub?.remove(); };
   }, []);
   const compact = height < 720;

@@ -57,7 +57,8 @@ export async function authorizeWithCognito(): Promise<Tokens | null> {
   }
 
   try {
-    const { AuthRequest, CodeChallengeMethod, Prompt, ResponseType, exchangeCodeAsync } = await import('expo-auth-session');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { AuthRequest, CodeChallengeMethod, Prompt, ResponseType, exchangeCodeAsync }: typeof import('expo-auth-session') = require('expo-auth-session');
     const request = new AuthRequest({
       clientId,
       redirectUri,
@@ -89,7 +90,8 @@ function sessionFor(initial: SavedSession) {
   let closed = false;
 
   async function refreshAccessToken() {
-    const { TokenError, refreshAsync } = await import('expo-auth-session');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { TokenError, refreshAsync }: typeof import('expo-auth-session') = require('expo-auth-session');
     let response: TokenResponse;
     try {
       response = await refreshAsync({ clientId, refreshToken: saved.refreshToken }, discovery);

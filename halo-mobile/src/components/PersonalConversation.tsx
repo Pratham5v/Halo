@@ -14,7 +14,8 @@ async function triggerPingAlert(senderName: string, body: string) {
   if (Platform.OS === 'web') return;
   Vibration.vibrate([0, 260, 140, 260, 140, 420]);
   if (Platform.OS === 'android') {
-    const notifications = await import('expo-notifications');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const notifications: typeof import('expo-notifications') = require('expo-notifications');
     if ((await notifications.getPermissionsAsync()).granted) {
       await notifications.scheduleNotificationAsync({
         content: {

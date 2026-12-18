@@ -21,7 +21,8 @@ async function locationModule() {
   if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoLocation')) {
     throw new Error('Install the latest Halo build to use your location, or search for a place.');
   }
-  return import('expo-location');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-location') as typeof import('expo-location');
 }
 
 async function requestLocationPermission() {

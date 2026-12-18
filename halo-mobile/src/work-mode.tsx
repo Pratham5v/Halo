@@ -51,7 +51,8 @@ export function WorkModeProvider({ children }: { children: ReactNode }) {
       setCheckingKey('');
       setState({ key, complete: value, mayaSafe: false });
       if (value && Platform.OS === 'android') {
-        const notifications = await import('expo-notifications');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const notifications: typeof import('expo-notifications') = require('expo-notifications');
         if ((await notifications.getPermissionsAsync()).granted) {
           await notifications.scheduleNotificationAsync({
             content: { title: 'Demo · Everyone’s home safe.', body: stats(demoReport).summary,
