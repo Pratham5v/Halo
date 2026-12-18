@@ -39,8 +39,11 @@ class Command(BaseCommand):
                 contacts.create(name=name, phone_number=number, halo_user=users[name])
         trip, _ = SavedTrip.objects.get_or_create(
             owner=users["Maya"], name="Work to Home",
-            defaults={"origin_label": "Work", "destination_label": "Home", "estimated_minutes": 22},
+            defaults={"origin_label": "Work", "destination_label": "Home", "estimated_minutes": 22, "default_circle": circle},
         )
+        if trip.default_circle_id is None:
+            trip.default_circle = circle
+            trip.save(update_fields=["default_circle"])
         if not SavedTrip.objects.filter(owner=users["Maya"], is_pinned=True).exists():
             trip.is_pinned = True
             trip.save(update_fields=["is_pinned"])
@@ -51,6 +54,25 @@ class Command(BaseCommand):
             SavedTrip.objects.get_or_create(owner=users["Maya"], name=name, defaults={
                 "origin_label": origin, "destination_label": destination,
                 "estimated_minutes": minutes, "default_circle": circle, "default_mode": Journey.TravelMode.DRIVE,
+            })
+        jaipur_origin = {"label": "Gurugram", "latitude": 28.4595, "longitude": 77.0266}
+        jaipur_city = {"label": "Jaipur", "latitude": 26.9124, "longitude": 75.7873}
+        hotel_pearl = {"label": "Hotel Pearl Palace, Jaipur", "latitude": 26.9195, "longitude": 75.7922}
+        hawa_mahal = {"label": "Hawa Mahal, Jaipur", "latitude": 26.9239, "longitude": 75.8267}
+        for name, origin, destination, minutes, orig_place, dest_place, mode in (
+            ("Gurugram to Jaipur", "Gurugram", "Jaipur", 275, jaipur_origin, jaipur_city, Journey.TravelMode.DRIVE),
+            ("Hawa Mahal", "Hotel Pearl Palace", "Hawa Mahal", 18, hotel_pearl, hawa_mahal, Journey.TravelMode.CAB),
+            ("Hotel Pearl Palace", "Hawa Mahal", "Hotel Pearl Palace", 14, hawa_mahal, hotel_pearl, Journey.TravelMode.CAB),
+        ):
+            SavedTrip.objects.get_or_create(owner=users["Maya"], name=name, defaults={
+                "origin_label": origin,
+                "destination_label": destination,
+                "estimated_minutes": minutes,
+                "origin_place": orig_place,
+                "destination_place": dest_place,
+                "default_circle": circle,
+                "default_mode": mode,
+                "quick_access": False,
             })
         demo_id = UUID("1844fe36-e249-4f5d-9a03-804ee581a836")
         started = timezone.now() - timedelta(days=1, hours=2)
