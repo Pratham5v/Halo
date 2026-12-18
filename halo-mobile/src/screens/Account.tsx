@@ -10,10 +10,12 @@ import {
   PhoneVisibilitySettings,
   PinSettings,
   QuickMessagesSettings,
+  TravelColorSettings,
 } from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useAction, useSession } from '../session';
 import { readSOSPin } from '../sos-pin';
+import { useTravelMode } from '../travel-mode';
 import {
   DEFAULT_JOURNEY_PREFS,
   DEFAULT_MEDICAL_ID,
@@ -28,7 +30,7 @@ import {
 import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
-type Subscreen = 'profile' | 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | null;
+type Subscreen = 'profile' | 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | 'travel-color' | null;
 
 export default function Account() {
   const { account } = useSession();
@@ -37,6 +39,7 @@ export default function Account() {
 
 function AccountContent() {
   const { mode } = useWorkMode();
+  const { travelActive, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const switchAction = useAction();
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
@@ -53,17 +56,29 @@ function AccountContent() {
   useFocusEffect(useCallback(() => {
     let active = true;
     if (userId === undefined) return;
-    void readSOSPin(userId).catch(() => null).then(val => {
-      if (active) setPin(val ?? (isDemo ? '1234' : null));
-    });
-    void readQuickMessages(userId).then(msgs => { if (active) setQuickMessages(msgs); });
-    void readJourneyPrefs(userId).then(prefs => { if (active) setJourneyPrefs(prefs); });
-    void readMedicalId(userId, account === 'Maya').then(med => { if (active) setMedicalId(med); });
-    void readAvatarChoice(userId).then(choice => { if (active) setAvatarChoice(choice); });
-    if (api) {
-      void api.emergencyContacts().then(items => { if (active) setContacts(items); }).catch(() => undefined);
-    }
-    return () => { active = false; };
+    const timer = setTimeout(() => {
+      void Promise.all([
+        readSOSPin(userId).catch(() => null),
+        readQuickMessages(userId).catch(() => DEFAULT_SOS_QUICK_MESSAGES),
+        readJourneyPrefs(userId).catch(() => DEFAULT_JOURNEY_PREFS),
+        readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
+        readAvatarChoice(userId).catch(() => null),
+      ]).then(([storedPin, msgs, prefs, med, choice]) => {
+        if (!active) return;
+        setPin(storedPin ?? (isDemo ? '1234' : null));
+        setQuickMessages(msgs);
+        setJourneyPrefs(prefs);
+        setMedicalId(med);
+        setAvatarChoice(choice);
+      });
+      if (api) {
+        void api.emergencyContacts().then(items => { if (active) setContacts(items); }).catch(() => undefined);
+      }
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [account, api, isDemo, userId]));
 
   if (subscreen === 'profile' && me) {
@@ -114,6 +129,10 @@ function AccountContent() {
 
   if (subscreen === 'journey-defaults' && userId !== undefined) {
     return <JourneyDefaultsSettings userId={userId} initial={journeyPrefs} onSaved={setJourneyPrefs} onBack={() => setSubscreen(null)} />;
+  }
+
+  if (subscreen === 'travel-color') {
+    return <TravelColorSettings onBack={() => setSubscreen(null)} />;
   }
 
   const sharedPhoneCount = data?.circles.filter(c => c.members.some(m => m.user_id === userId && m.share_phone)).length ?? 0;
@@ -193,6 +212,64 @@ function AccountContent() {
                   detail="View your trip history"
                   leading={<Icon name="book-outline" tint={color.violet} />}
                   onPress={() => router.push('/all-journeys')}
+                />
+              </Section>
+
+              <Section title="Travel mode" panel>
+                <Row
+                  title={travelActive ? 'Open Travel Daybook' : 'Jaipur trip mode'}
+                  detail={
+                    travelActive
+                      ? 'Jaipur trip is active · View map & stops'
+                      : 'Prepare Gurugram to Jaipur'
+                  }
+                  leading={<Icon name="route-outline" tint={palette.accent} />}
+                  onPress={() => {
+                    if (travelActive) {
+                      router.navigate('/');
+                    } else {
+                      router.push('/travel-prepare');
+                    }
+                  }}
+                />
+                {travelActive ? (
+                  <>
+                    <Row
+                      title="Trip setup"
+                      detail="Edit trip, offline pack & who gets updates"
+                      leading={<Icon name="pencil-outline" tint={palette.accent} />}
+                      onPress={() => router.push('/travel-prepare')}
+                    />
+                    <Row
+                      title="Back to Home Daybook"
+                      detail="Turn off Travel Mode and restore daily view"
+                      leading={<Icon name="home-outline" tint={color.muted} />}
+                      onPress={() => {
+                        void setTravelActive(false).then(() => router.navigate('/'));
+                      }}
+                    />
+                  </>
+                ) : null}
+                <Row
+                  title="Travel colour"
+                  detail={
+                    colorTheme === 'dusk_indigo'
+                      ? 'Dusk Indigo (#2B3A67) preview'
+                      : 'Halo Violet (#4720EA · Default)'
+                  }
+                  leading={
+                    <View
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: palette.accent,
+                        borderWidth: 1.5,
+                        borderColor: color.line,
+                      }}
+                    />
+                  }
+                  onPress={() => setSubscreen('travel-color')}
                 />
               </Section>
             </>

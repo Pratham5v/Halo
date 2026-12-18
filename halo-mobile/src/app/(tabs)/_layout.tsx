@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName, color } from '../../components/ui';
 import { useSession } from '../../session';
+import { useTravelMode } from '../../travel-mode';
 import { useWorkMode } from '../../work-mode';
 
 const tabs = [
@@ -16,6 +17,9 @@ const tabs = [
 export default function TabLayout() {
   const { employee } = useSession();
   const { mode } = useWorkMode();
+  const { travelActive, palette } = useTravelMode();
+  const accent = travelActive && mode === 'personal' && !employee ? palette.accent : color.violet;
+  const mist = travelActive && mode === 'personal' && !employee ? palette.mist : color.lilac;
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const visibleTabs = tabs.map(tab => {
@@ -29,7 +33,7 @@ export default function TabLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false,
-      tabBarActiveTintColor: color.violet,
+      tabBarActiveTintColor: accent,
       tabBarInactiveTintColor: color.muted,
       tabBarLabelPosition: 'below-icon',
       tabBarStyle: [styles.bar, { height: 72 + bottom + Math.max(0, fontScale - 1) * 20 }],
@@ -43,7 +47,7 @@ export default function TabLayout() {
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && styles.selected]}><Icon name={tab.icon} tint={focused ? color.violet : color.muted} size={21} /></View>
+              <View style={[styles.icon, focused && { backgroundColor: mist }]}><Icon name={tab.icon} tint={focused ? accent : color.muted} size={21} /></View>
             ),
             tabBarLabel: ({ color: tint }) => <Text style={[styles.label, { color: tint }]}>{tab.title}</Text>,
           }}

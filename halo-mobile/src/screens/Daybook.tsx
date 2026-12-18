@@ -8,8 +8,10 @@ import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
+import { useTravelMode } from '../travel-mode';
 import { useSavedDeparture } from '../use-saved-departure';
 import { ActiveDaybook } from './ActiveDaybook';
+import { TravelDaybookScreen } from './travel/TravelDaybookScreen';
 
 export default function Daybook() {
   const { account } = useSession();
@@ -30,6 +32,7 @@ function DaybookContent() {
     close();
   });
   const depart = useSavedDeparture();
+  const { travelActive } = useTravelMode();
   const [selectedId, setSelectedId] = useState<string>();
   const [now, setNow] = useState(Date.now);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -51,6 +54,9 @@ function DaybookContent() {
     const interval = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(interval);
   }, [active]);
+  if (!employee && travelActive && !active) {
+    return <TravelDaybookScreen />;
+  }
   const shift = data?.shift;
   const blocked = employee && data && !active && (!shift || shift.duty!=='travel' ||
     ((shift.completed || shift.trip_status==='arrived') && account!=='WorkMaya') || !circle);

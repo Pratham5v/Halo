@@ -1,15 +1,19 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Circle } from '../api';
+import { MiniTripMap, TravelGlyph } from '../components/TravelChrome';
 import { modes, type TravelMode } from '../saved-journeys';
 import { useAction, useSession } from '../session';
 import { saveSOSPin } from '../sos-pin';
+import { TRAVEL_PALETTES, useTravelMode } from '../travel-mode';
 import {
   DEFAULT_SOS_QUICK_MESSAGES,
   saveJourneyPrefs,
   saveQuickMessages,
   type JourneyPrefs,
+  type TravelColorTheme,
 } from '../user-preferences';
 import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong, Title } from './ui';
 
@@ -265,6 +269,109 @@ export function JourneyDefaultsSettings({
   );
 }
 
+const TRAVEL_COLOR_OPTIONS: { id: TravelColorTheme; label: string; hex: string; note: string }[] = [
+  {
+    id: 'violet',
+    label: 'Halo Violet',
+    hex: '#4720EA',
+    note: 'Default · Matches everyday Halo across buttons, routes, and pins.',
+  },
+  {
+    id: 'dusk_indigo',
+    label: 'Dusk Indigo',
+    hex: '#2B3A67',
+    note: 'Preview · A deeper indigo accent to distinguish Travel Mode.',
+  },
+];
+
+export function TravelColorSettings({ onBack }: { onBack: () => void }) {
+  const { colorTheme, palette, setColorTheme, setTravelActive, prepared } = useTravelMode();
+
+  const openTravelPreview = async () => {
+    await setTravelActive(true);
+    if (prepared) {
+      router.navigate('/');
+      return;
+    }
+    router.push('/travel-prepare');
+  };
+
+  return (
+    <Page onBack={onBack}>
+      <Title compact>Travel colour.</Title>
+      <Copy>
+        Choose the accent palette used across Travel Mode. You can compare Halo Violet with Dusk Indigo live.
+      </Copy>
+
+      <Section title="Palette" panel>
+        {TRAVEL_COLOR_OPTIONS.map((option, index) => {
+          const active = colorTheme === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              onPress={() => {
+                void setColorTheme(option.id);
+              }}
+              style={({ pressed }) => [
+                styles.colorRow,
+                index === TRAVEL_COLOR_OPTIONS.length - 1 && styles.lastRow,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={[styles.swatchCircle, { backgroundColor: option.hex }]} />
+              <View style={styles.colorCopy}>
+                <View style={styles.colorTitleLine}>
+                  <Strong>{option.label}</Strong>
+                  <Text style={styles.hexCode}>{option.hex}</Text>
+                </View>
+                <Quiet>{option.note}</Quiet>
+              </View>
+              <Icon
+                name={active ? 'radio-button-on' : 'radio-button-off'}
+                tint={active ? palette.accent : color.muted}
+                size={21}
+              />
+            </Pressable>
+          );
+        })}
+      </Section>
+
+      <Section title="Live preview">
+        <View style={styles.previewCard}>
+          <View style={styles.previewHeader}>
+            <Text style={styles.previewBrand}>
+              halo<Text style={{ color: palette.accent }}>.</Text>
+            </Text>
+            <View style={[styles.previewModePill, { backgroundColor: palette.mist }]}>
+              <Text style={[styles.previewModeText, { color: palette.mistInk }]}>TRAVEL · JAIPUR</Text>
+            </View>
+          </View>
+          <MiniTripMap
+            palette={TRAVEL_PALETTES[colorTheme]}
+            fromLabel="Gurugram"
+            toLabel="Jaipur"
+          />
+          <View style={[styles.previewAction, { backgroundColor: palette.accent }]}>
+            <Strong style={{ color: color.white, fontSize: 14 }}>Prepare my trip</Strong>
+            <TravelGlyph name="arrow-right" tint={color.white} size={16} />
+          </View>
+        </View>
+      </Section>
+
+      <Button
+        label={prepared ? 'Open Travel Daybook' : 'Preview Travel Mode'}
+        icon="route-outline"
+        style={{ backgroundColor: palette.accent }}
+        onPress={() => {
+          void openTravelPreview();
+        }}
+      />
+    </Page>
+  );
+}
+
 const styles = StyleSheet.create({
   msgRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.line },
   lastRow: { borderBottomWidth: 0 },
@@ -281,4 +388,15 @@ const styles = StyleSheet.create({
   pillText: { color: color.ink, fontSize: 14 },
   pillOnText: { color: color.white, fontSize: 14 },
   pressed: { opacity: 0.7 },
+  colorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderColor: color.line },
+  swatchCircle: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 6px rgba(48, 19, 51, 0.2)' },
+  colorCopy: { flex: 1, gap: 2 },
+  colorTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hexCode: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
+  previewCard: { backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line, borderRadius: 18, padding: 14, gap: 12 },
+  previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  previewBrand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 26, lineHeight: 32, color: color.ink, letterSpacing: -1.2 },
+  previewModePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  previewModeText: { fontFamily: 'DMSans_700Bold', fontSize: 10, letterSpacing: 0.6 },
+  previewAction: { height: 46, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

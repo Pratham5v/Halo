@@ -11,6 +11,7 @@ import { color } from '../components/ui';
 import { demoAccounts } from '../api';
 import { PushNotifications } from '../push-notifications';
 import { SessionProvider, useSession } from '../session';
+import { TravelModeProvider } from '../travel-mode';
 import { WorkModeProvider } from '../work-mode';
 
 export default function Layout() {
@@ -24,7 +25,11 @@ export default function Layout() {
       <View style={styles.app}>
         {loaded ? (
           <SessionProvider>
-            <WorkModeProvider><Navigator /></WorkModeProvider>
+            <WorkModeProvider>
+              <TravelModeProvider>
+                <Navigator />
+              </TravelModeProvider>
+            </WorkModeProvider>
           </SessionProvider>
         ) : null}
       </View>
@@ -58,6 +63,11 @@ function Navigator() {
           <Stack.Screen name="journey/[id]" />
           <Stack.Screen name="trip-sharing" />
           <Stack.Screen name="quick-checkin" />
+          <Stack.Screen name="travel-prepare" />
+          <Stack.Screen name="travel-disruption" />
+          <Stack.Screen name="travel-nearby" />
+          <Stack.Screen name="travel-offline" />
+          <Stack.Screen name="travel-arrival" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="sos-alert/[id]" />
           <Stack.Protected guard={!employee}>
