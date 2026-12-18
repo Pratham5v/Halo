@@ -10,6 +10,36 @@ export const DEFAULT_SOS_QUICK_MESSAGES = [
   "I'm safe right now, stay on with me",
 ];
 
+export type TravelColorTheme = 'violet' | 'dusk_indigo';
+
+export type TravelPersonContact = {
+  id: string;
+  name: string;
+  phone?: string;
+};
+
+export type TravelStatePrefs = {
+  active: boolean;
+  prepared: boolean;
+  offlineSaved: boolean;
+  colorTheme: TravelColorTheme;
+  audienceCustomized: boolean;
+  selectedCircleIds: string[];
+  selectedContactIds: string[];
+  customContacts: TravelPersonContact[];
+};
+
+export const DEFAULT_TRAVEL_STATE: TravelStatePrefs = {
+  active: false,
+  prepared: false,
+  offlineSaved: false,
+  colorTheme: 'violet',
+  audienceCustomized: false,
+  selectedCircleIds: [],
+  selectedContactIds: [],
+  customContacts: [],
+};
+
 export type JourneyPrefs = {
   defaultMode: TravelMode;
   defaultGraceMinutes: 5 | 10 | 15;
@@ -120,4 +150,44 @@ export async function readAvatarChoice(userId: number): Promise<string | null> {
 
 export async function saveAvatarChoice(userId: number, choice: string): Promise<void> {
   await writeItem(`halo.avatar-choice.${userId}`, choice);
+}
+
+export async function readTravelState(userId: number): Promise<TravelStatePrefs> {
+  try {
+    const raw = await readItem(`halo.travel-state.${userId}`);
+    if (!raw) return DEFAULT_TRAVEL_STATE;
+    const parsed = JSON.parse(raw);
+    const customContacts: TravelPersonContact[] = Array.isArray(parsed?.customContacts)
+      ? parsed.customContacts
+          .filter(
+            (item: unknown): item is TravelPersonContact =>
+              Boolean(item && typeof item === 'object' && typeof (item as TravelPersonContact).id === 'string' && typeof (item as TravelPersonContact).name === 'string'),
+          )
+          .map((item: TravelPersonContact) => ({
+            id: item.id,
+            name: item.name,
+            phone: typeof item.phone === 'string' ? item.phone : undefined,
+          }))
+      : [];
+    return {
+      active: Boolean(parsed?.active),
+      prepared: Boolean(parsed?.prepared),
+      offlineSaved: Boolean(parsed?.offlineSaved),
+      colorTheme: parsed?.colorTheme === 'dusk_indigo' ? 'dusk_indigo' : 'violet',
+      audienceCustomized: Boolean(parsed?.audienceCustomized),
+      selectedCircleIds: Array.isArray(parsed?.selectedCircleIds)
+        ? parsed.selectedCircleIds.filter((item: unknown): item is string => typeof item === 'string')
+        : [],
+      selectedContactIds: Array.isArray(parsed?.selectedContactIds)
+        ? parsed.selectedContactIds.filter((item: unknown): item is string => typeof item === 'string')
+        : [],
+      customContacts,
+    };
+  } catch {
+    return DEFAULT_TRAVEL_STATE;
+  }
+}
+
+export async function saveTravelState(userId: number, next: TravelStatePrefs): Promise<void> {
+  await writeItem(`halo.travel-state.${userId}`, JSON.stringify(next));
 }

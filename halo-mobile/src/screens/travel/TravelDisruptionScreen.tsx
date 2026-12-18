@@ -1,0 +1,388 @@
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+
+import {
+  DisruptionRouteMap,
+  TravelGlyph,
+  TravelHeader,
+} from '../../components/TravelChrome';
+import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
+import { jaipurTripSeed } from '../../travel-data';
+import { useTravelAudience, useTravelMode } from '../../travel-mode';
+
+export function TravelDisruptionScreen() {
+  const router = useRouter();
+  const { palette, savedStops, toggleSavedStop, etaNotified, setEtaNotified } = useTravelMode();
+  const { audience } = useTravelAudience();
+
+  const fuelId = 'fuel-nh48';
+  const isSaved = savedStops.includes(fuelId);
+  const disruption = jaipurTripSeed.disruption;
+
+  const openDirections = () => {
+    const query = encodeURIComponent(disruption.address);
+    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <TravelHeader
+        modeTag={jaipurTripSeed.disruptionTag}
+        palette={palette}
+        onSos={() => router.push('/sos')}
+      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerBlock}>
+          <View style={styles.titleRow}>
+            <Pressable
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Back to Travel Daybook"
+              style={({ pressed }) => [styles.roundBack, pressed && { opacity: 0.7 }]}
+            >
+              <Icon name="chevron-back" size={18} tint={color.ink} />
+            </Pressable>
+            <Text style={styles.headline}>{disruption.title}</Text>
+          </View>
+          <Quiet style={styles.lede}>{disruption.subtitle}</Quiet>
+        </View>
+
+        <View
+          style={[
+            styles.needBanner,
+            { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder },
+          ]}
+        >
+          <View style={[styles.fuelBadge, { backgroundColor: palette.accent }]}>
+            <TravelGlyph name="fuel" tint={color.white} size={17} />
+          </View>
+          <View style={styles.bannerCopy}>
+            <Strong style={styles.bannerTitle}>{disruption.bannerTitle}</Strong>
+            <Quiet style={styles.bannerDetail}>{disruption.bannerDetail}</Quiet>
+          </View>
+        </View>
+
+        <DisruptionRouteMap
+          palette={palette}
+          originLabel={disruption.mapOriginLabel}
+          aheadLabel={disruption.mapAheadLabel}
+          routeBadge={disruption.routeBadge}
+        />
+
+        <View style={styles.resultHead}>
+          <Strong style={styles.resultHeadTitle}>One nearby option</Strong>
+          <Quiet style={styles.resultHeadRight}>{disruption.metaLeft}</Quiet>
+        </View>
+
+        <View style={[styles.resultCard, { borderColor: palette.accent }]}>
+          <View style={styles.resultTop}>
+            <Strong style={styles.resultTitle}>{disruption.stopName}</Strong>
+            <View style={[styles.aheadPill, { backgroundColor: palette.mist }]}>
+              <Text style={[styles.aheadText, { color: palette.mistInk }]}>
+                {disruption.distanceBadge}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.metaRow}>
+            <Text style={styles.metaText}>{disruption.metaLeft}</Text>
+            <View style={styles.bullet} />
+            <Text style={styles.metaText}>{disruption.metaRight}</Text>
+          </View>
+
+          <Strong style={{ fontSize: 12.5, color: palette.accent }}>
+            {disruption.detourNote}
+          </Strong>
+
+          <View style={styles.actionsRow}>
+            <Pressable
+              onPress={openDirections}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.directionsBtn,
+                { backgroundColor: palette.accent },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <TravelGlyph name="navigation" tint={color.white} size={15} />
+              <Strong style={styles.directionsText}>Directions</Strong>
+            </Pressable>
+
+            <Pressable
+              onPress={() => toggleSavedStop(fuelId)}
+              accessibilityRole="button"
+              accessibilityLabel={isSaved ? 'Remove fuel stop bookmark' : 'Bookmark fuel stop'}
+              style={({ pressed }) => [
+                styles.saveBtn,
+                isSaved && { backgroundColor: palette.mist, borderColor: palette.accent },
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <TravelGlyph
+                name="bookmark"
+                tint={isSaved ? palette.accent : color.ink}
+                size={16}
+                filled={isSaved}
+              />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.notifyCard}>
+          {audience.names.length ? (
+            <AvatarStack names={audience.names} size={30} />
+          ) : (
+            <View style={[styles.fuelBadge, { backgroundColor: palette.mist }]}>
+              <Icon name="people-outline" tint={palette.mistInk} size={17} />
+            </View>
+          )}
+          <View style={styles.notifyCopy}>
+            <Strong style={styles.notifyTitle}>Keep your people in the loop?</Strong>
+            <Quiet style={styles.notifySub}>
+              {etaNotified
+                ? `Quick ETA update sent to ${audience.title}.`
+                : `Send a quick ETA update to ${audience.title}.`}
+            </Quiet>
+          </View>
+          <Pressable
+            onPress={() => setEtaNotified(!etaNotified)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.updatePill,
+              etaNotified
+                ? { backgroundColor: '#E4F2ED' }
+                : { backgroundColor: palette.mist },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <Text
+              style={[
+                styles.updateText,
+                { color: etaNotified ? '#16745D' : palette.accent },
+              ]}
+            >
+              {etaNotified ? 'SENT ✓' : 'UPDATE'}
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'all' } })}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.quietBtn, pressed && { opacity: 0.75 }]}
+        >
+          <TravelGlyph name="menu" tint={color.ink} size={16} />
+          <Strong style={styles.quietBtnText}>See other nearby help</Strong>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/sos')}
+          accessibilityRole="button"
+          style={styles.allHelpLink}
+        >
+          <Text style={styles.allHelpText}>
+            For immediate danger, <Text style={styles.allHelpBold}>open SOS</Text>
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scroll: { flex: 1 },
+  content: {
+    flexGrow: 1,
+    justifyContent: 'flex-start',
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 18,
+    gap: 16,
+  },
+  headerBlock: { gap: 4 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  roundBack: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -1,
+    color: color.ink,
+    flex: 1,
+  },
+  lede: {
+    fontSize: 14.5,
+    lineHeight: 20,
+  },
+  needBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  fuelBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerCopy: { flex: 1, minWidth: 0 },
+  bannerTitle: { fontSize: 13.5 },
+  bannerDetail: { fontSize: 13, lineHeight: 18 },
+  resultHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 2,
+  },
+  resultHeadTitle: { fontSize: 13.5 },
+  resultHeadRight: { fontSize: 11.5 },
+  resultCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1.5,
+    borderRadius: 19,
+    padding: 15,
+    gap: 9,
+  },
+  resultTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  resultTitle: { fontSize: 17.5, letterSpacing: -0.2 },
+  aheadPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  aheadText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11.5,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  metaText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12.5,
+    color: color.muted,
+  },
+  bullet: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: color.muted,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  directionsBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  directionsText: {
+    color: color.white,
+    fontSize: 13.5,
+  },
+  saveBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  notifyCopy: { flex: 1, minWidth: 0 },
+  notifyTitle: { fontSize: 14 },
+  notifySub: { fontSize: 13, lineHeight: 18 },
+  updatePill: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  updateText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11.5,
+  },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: color.paper,
+    borderTopWidth: 1,
+    borderColor: color.line,
+    gap: 8,
+  },
+  quietBtn: {
+    height: 46,
+    borderRadius: 13,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  quietBtnText: { fontSize: 13.5 },
+  allHelpLink: { alignSelf: 'center', paddingVertical: 2 },
+  allHelpText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: color.muted,
+  },
+  allHelpBold: {
+    fontFamily: 'DMSans_700Bold',
+    color: '#972B33',
+  },
+});
