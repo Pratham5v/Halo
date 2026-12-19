@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
+import type { TravelTripStopRecord } from '../../api';
+import { PlacePicker, type JourneyStop } from '../../components/PlacePicker';
 import { TravelAudienceSheet } from '../../components/TravelAudienceSheet';
 import {
   MiniTripMap,
@@ -10,22 +12,245 @@ import {
   TravelHeader,
   TravelPrimaryButton,
 } from '../../components/TravelChrome';
-import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
+import { AvatarStack, Icon, Notice, Quiet, Strong, color } from '../../components/ui';
+import { directions, type Coordinate } from '../../directions';
 import { jaipurTripSeed } from '../../travel-data';
-import { useTravelAudience, useTravelMode } from '../../travel-mode';
+import {
+  buildDefaultJaipurTripInput,
+  useTravelAudience,
+  useTravelMode,
+} from '../../travel-mode';
 
-const RETURN_OPTIONS = ['Mon, 21 Dec', 'Tue, 22 Dec', 'Sun, 20 Dec'] as const;
+const DURATION_OPTIONS = [1, 2, 3, 5, 7] as const;
+
+function formatDateBadge(iso: string, includeTime = false) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const datePart = date.toLocaleDateString([], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  if (!includeTime) return datePart;
+  const timePart = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `${datePart} · ${timePart}`;
+}
+
+function formatDurationLabel(minutes: number | null) {
+  if (!minutes || minutes <= 0) return jaipurTripSeed.destinationSubtitle;
+  if (minutes < 60) return `About ${minutes} min`;
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `About ${hrs} hr ${mins} min` : `About ${hrs} hr`;
+}
 
 export function TravelPrepareScreen() {
+  const { activeTrip } = useTravelMode();
+  return <TravelPrepareForm key={activeTrip?.id ?? 'new'} />;
+}
+
+function TravelPrepareForm() {
   const router = useRouter();
-  const { palette, offlineSaved, prepared, prepareTrip } = useTravelMode();
+  const {
+    palette,
+    offlineSaved,
+    prepared,
+    activeTrip,
+    originPlace: initialOrigin,
+    destinationPlace: initialDestination,
+    stayPlace: initialStay,
+    stops: initialStops,
+    routePoints: contextRoutePoints,
+    routeMinutes: contextRouteMinutes,
+    saveTripPlan,
+    endActiveTrip,
+    syncBusy,
+    syncError,
+  } = useTravelMode();
   const { audience } = useTravelAudience();
+
+  const [originPlace, setOriginPlace] = useState(initialOrigin);
+  const [destinationPlace, setDestinationPlace] = useState(initialDestination);
+  const [stayPlace, setStayPlace] = useState(initialStay);
+  const [stops, setStops] = useState<TravelTripStopRecord[]>(() =>
+    initialStops.map(s => ({
+      id: s.id,
+      title: s.title,
+      address: s.address,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      eta_minutes: s.eta_minutes,
+      arrived_at: s.arrived_at,
+    })),
+  );
+  const [leavingOffsetDays, setLeavingOffsetDays] = useState<0 | 1>(0);
+  const [durationIdx, setDurationIdx] = useState(2); // 3 days default
   const [saveOffline, setSaveOffline] = useState(offlineSaved);
   const [audienceOpen, setAudienceOpen] = useState(false);
-  const [returnIdx, setReturnIdx] = useState(0);
+  const [pickerTarget, setPickerTarget] = useState<'from' | 'to' | 'stay' | 'add-stop' | null>(null);
+  const [previewRoute, setPreviewRoute] = useState<Coordinate[] | null>(null);
+  const [previewMinutes, setPreviewMinutes] = useState<number | null>(null);
+
+  const matchesContextRoute =
+    originPlace.latitude === initialOrigin.latitude &&
+    originPlace.longitude === initialOrigin.longitude &&
+    destinationPlace.latitude === initialDestination.latitude &&
+    destinationPlace.longitude === initialDestination.longitude;
+
+  useEffect(() => {
+    if (matchesContextRoute && contextRoutePoints?.length) {
+      return;
+    }
+    const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
+    if (!token) return;
+    const start: Coordinate = [originPlace.longitude, originPlace.latitude];
+    const end: Coordinate = [destinationPlace.longitude, destinationPlace.latitude];
+    if (start[0] === end[0] && start[1] === end[1]) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let active = true;
+    void directions(start, end, false, controller.signal)
+      .then(result => {
+        if (active) {
+          setPreviewRoute(result.points);
+          setPreviewMinutes(result.minutes);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPreviewRoute(null);
+          setPreviewMinutes(null);
+        }
+      })
+      .finally(() => clearTimeout(timer));
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    contextRoutePoints,
+    destinationPlace.latitude,
+    destinationPlace.longitude,
+    matchesContextRoute,
+    originPlace.latitude,
+    originPlace.longitude,
+  ]);
+
+  const displayedRoute = matchesContextRoute && contextRoutePoints?.length ? contextRoutePoints : previewRoute;
+  const displayedMinutes = matchesContextRoute && contextRouteMinutes ? contextRouteMinutes : previewMinutes;
+
+  const leavingDate = (() => {
+    const base = new Date();
+    if (leavingOffsetDays === 1) {
+      base.setDate(base.getDate() + 1);
+      base.setHours(8, 0, 0, 0);
+    }
+    return base;
+  })();
+  const durationDays = DURATION_OPTIONS[durationIdx] ?? 3;
+  const returningDate = new Date(leavingDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+  const handleChoosePlace = (chosen: JourneyStop) => {
+    const place = chosen.place ?? {
+      name: chosen.label,
+      address: chosen.label,
+      latitude: destinationPlace.latitude,
+      longitude: destinationPlace.longitude,
+    };
+    const named = { ...place, name: chosen.label };
+    if (pickerTarget === 'from') {
+      setOriginPlace(named);
+    } else if (pickerTarget === 'to') {
+      setDestinationPlace(named);
+      if (stops.length === 0 || stops.every(s => s.id === 'hawa-mahal' || s.id === 'amber-fort' || s.id === 'hotel-pearl')) {
+        setStops([
+          {
+            id: `dest-${Date.now()}`,
+            title: named.name,
+            address: named.address,
+            latitude: named.latitude,
+            longitude: named.longitude,
+            eta_minutes: previewMinutes ?? 25,
+            arrived_at: null,
+          },
+        ]);
+        setStayPlace(named);
+      }
+    } else if (pickerTarget === 'stay') {
+      setStayPlace(named);
+    } else if (pickerTarget === 'add-stop') {
+      setStops(prev => [
+        ...prev,
+        {
+          id: `stop-${Date.now()}`,
+          title: named.name,
+          address: named.address,
+          latitude: named.latitude,
+          longitude: named.longitude,
+          eta_minutes: 20,
+          arrived_at: null,
+        },
+      ]);
+    }
+    setPickerTarget(null);
+  };
+
+  if (pickerTarget) {
+    return (
+      <PlacePicker
+        origin={pickerTarget === 'from'}
+        onChoose={handleChoosePlace}
+        onBack={() => setPickerTarget(null)}
+      />
+    );
+  }
+
+  const handleLoadJaipurPreset = () => {
+    const preset = buildDefaultJaipurTripInput(audience.selectedCircleIds);
+    if (preset.origin_place) setOriginPlace(preset.origin_place);
+    if (preset.destination_place) setDestinationPlace(preset.destination_place);
+    if (preset.stay_place) setStayPlace(preset.stay_place);
+    if (preset.stops) setStops(preset.stops);
+    setLeavingOffsetDays(0);
+    setDurationIdx(2);
+  };
 
   const handlePrepare = async () => {
-    await prepareTrip(saveOffline);
+    const { error } = await saveTripPlan(
+      {
+        title: `${originPlace.name} to ${destinationPlace.name}`,
+        origin_label: originPlace.name,
+        origin_place: originPlace,
+        destination_label: destinationPlace.name,
+        destination_place: destinationPlace,
+        leaving_at: leavingDate.toISOString(),
+        returning_at: returningDate.toISOString(),
+        stay_name: stayPlace.name,
+        stay_place: stayPlace,
+        stops:
+          stops.length > 0
+            ? stops
+            : [
+                {
+                  id: 'primary-destination',
+                  title: destinationPlace.name,
+                  address: destinationPlace.address,
+                  latitude: destinationPlace.latitude,
+                  longitude: destinationPlace.longitude,
+                  eta_minutes: displayedMinutes ?? 25,
+                  arrived_at: null,
+                },
+              ],
+        audience_circle_ids: audience.selectedCircleIds,
+        audience_contacts: audience.selectedContactRecords,
+        offline_saved: saveOffline,
+      },
+      saveOffline,
+    );
+    if (error) return;
     if (saveOffline && !prepared) {
       router.replace({ pathname: '/travel-offline', params: { setup: '1' } });
       return;
@@ -47,17 +272,28 @@ export function TravelPrepareScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>TRAVEL PLAN</Text>
+          <View style={styles.eyebrowRow}>
+            <Text style={styles.eyebrow}>TRAVEL PLAN</Text>
+            {destinationPlace.name !== 'Jaipur' ? (
+              <Pressable onPress={handleLoadJaipurPreset} accessibilityRole="button">
+                <Text style={[styles.presetLink, { color: palette.accent }]}>
+                  Use Jaipur sample
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Text style={styles.headline}>A few days away.</Text>
-          <Quiet style={styles.lede}>Set the trip up once. Keep the rest simple.</Quiet>
+          <Quiet style={styles.lede}>Tap any place or stop to plan your own trip.</Quiet>
         </View>
+
+        <Notice text={syncError} />
 
         <View style={styles.tripCard}>
           <View style={styles.routeTop}>
-            <Text style={styles.routeHeading}>
-              {jaipurTripSeed.routeLabelFrom}{' '}
+            <Text style={styles.routeHeading} numberOfLines={1}>
+              {originPlace.name}{' '}
               <Text style={styles.routeConnector}>to</Text>{' '}
-              {jaipurTripSeed.routeLabelTo}
+              {destinationPlace.name}
             </Text>
             <View style={[styles.roundIcon, { backgroundColor: palette.mist }]}>
               <TravelGlyph name="route" tint={palette.mistInk} size={17} />
@@ -66,35 +302,106 @@ export function TravelPrepareScreen() {
 
           <MiniTripMap
             palette={palette}
-            fromLabel={jaipurTripSeed.routeLabelFrom}
-            toLabel={jaipurTripSeed.routeLabelTo}
+            fromLabel={originPlace.name}
+            toLabel={destinationPlace.name}
+            originCoord={[originPlace.longitude, originPlace.latitude]}
+            destinationCoord={[destinationPlace.longitude, destinationPlace.latitude]}
+            routePoints={displayedRoute}
           />
 
           <View style={styles.routePoints}>
-            <View>
-              <Strong style={styles.pointTitle}>{jaipurTripSeed.routeLabelFrom}</Strong>
-              <Quiet style={styles.pointSub}>{jaipurTripSeed.originSubtitle}</Quiet>
-            </View>
-            <View style={styles.pointRight}>
-              <Strong style={styles.pointTitle}>{jaipurTripSeed.routeLabelTo}</Strong>
-              <Quiet style={styles.pointSub}>{jaipurTripSeed.destinationSubtitle}</Quiet>
-            </View>
+            <Pressable
+              onPress={() => setPickerTarget('from')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.pointBtn, pressed && { opacity: 0.7 }]}
+            >
+              <View style={styles.pointTitleRow}>
+                <Strong style={styles.pointTitle}>{originPlace.name}</Strong>
+                <Icon name="pencil-outline" size={13} tint={palette.mistInk} />
+              </View>
+              <Quiet style={styles.pointSub}>Starting point</Quiet>
+            </Pressable>
+            <Pressable
+              onPress={() => setPickerTarget('to')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.pointBtn, styles.pointRight, pressed && { opacity: 0.7 }]}
+            >
+              <View style={styles.pointTitleRow}>
+                <Strong style={styles.pointTitle}>{destinationPlace.name}</Strong>
+                <Icon name="pencil-outline" size={13} tint={palette.mistInk} />
+              </View>
+              <Quiet style={styles.pointSub}>{formatDurationLabel(displayedMinutes)}</Quiet>
+            </Pressable>
           </View>
         </View>
 
         <View style={styles.whenRow}>
-          <View style={styles.dateBox}>
-            <Text style={styles.dateLabel}>LEAVING</Text>
-            <Strong style={styles.dateValue}>{jaipurTripSeed.leavingLabel}</Strong>
-          </View>
           <Pressable
-            onPress={() => setReturnIdx(prev => (prev + 1) % RETURN_OPTIONS.length)}
+            onPress={() => setLeavingOffsetDays(prev => (prev === 0 ? 1 : 0))}
             accessibilityRole="button"
-            accessibilityLabel="Change return date"
             style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.78 }]}
           >
-            <Text style={styles.dateLabel}>RETURNING</Text>
-            <Strong style={styles.dateValue}>{RETURN_OPTIONS[returnIdx]}</Strong>
+            <Text style={styles.dateLabel}>LEAVING</Text>
+            <Strong style={styles.dateValue}>
+              {formatDateBadge(leavingDate.toISOString(), true)}
+            </Strong>
+          </Pressable>
+          <Pressable
+            onPress={() => setDurationIdx(prev => (prev + 1) % DURATION_OPTIONS.length)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.78 }]}
+          >
+            <Text style={styles.dateLabel}>RETURNING ({durationDays}D)</Text>
+            <Strong style={styles.dateValue}>
+              {formatDateBadge(returningDate.toISOString())}
+            </Strong>
+          </Pressable>
+        </View>
+
+        <View style={styles.stopsCard}>
+          <View style={styles.stopsHead}>
+            <Strong style={styles.shareTitle}>Planned stops &amp; stay</Strong>
+            <Pressable
+              onPress={() => setPickerTarget('add-stop')}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.editPill,
+                { backgroundColor: palette.mist },
+                pressed && { opacity: 0.72 },
+              ]}
+            >
+              <Text style={[styles.editText, { color: palette.mistInk }]}>+ ADD STOP</Text>
+            </Pressable>
+          </View>
+
+          {stops.map((stop, idx) => (
+            <View key={stop.id} style={styles.stopChipRow}>
+              <Text style={styles.stopIndex}>{idx + 1}</Text>
+              <Text style={styles.stopName} numberOfLines={1}>
+                {stop.title}
+              </Text>
+              {stops.length > 1 ? (
+                <Pressable
+                  onPress={() => setStops(prev => prev.filter(s => s.id !== stop.id))}
+                  accessibilityLabel={`Remove ${stop.title}`}
+                  style={styles.removeIcon}
+                >
+                  <Icon name="close-circle-outline" size={16} tint={color.muted} />
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+
+          <Pressable
+            onPress={() => setPickerTarget('stay')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.stayRow, pressed && { opacity: 0.75 }]}
+          >
+            <TravelGlyph name="home" tint={palette.mistInk} size={15} />
+            <Text style={styles.stayText} numberOfLines={1}>
+              Safe base: <Strong style={{ fontSize: 12.5 }}>{stayPlace.name}</Strong>
+            </Text>
+            <Text style={[styles.presetLink, { color: palette.accent }]}>Change</Text>
           </Pressable>
         </View>
 
@@ -115,7 +422,7 @@ export function TravelPrepareScreen() {
               <Strong style={styles.shareTitle}>{audience.title}</Strong>
               <Quiet style={styles.shareSub}>
                 {audience.peopleCount > 0
-                  ? 'Departure, ETA and arrival updates'
+                  ? 'Departure, ETA and arrival updates · Auto-expires on return'
                   : 'Choose a circle or contacts for updates'}
               </Quiet>
             </View>
@@ -126,7 +433,7 @@ export function TravelPrepareScreen() {
           <View style={styles.privacyRow}>
             <TravelGlyph name="lock" tint={color.muted} size={15} />
             <Text style={styles.privacyText}>
-              Live location is off. You choose if it’s shared during the trip.
+              Live location stays off unless you share it. Temporary access ends {formatDateBadge(returningDate.toISOString())}.
             </Text>
           </View>
         </View>
@@ -145,9 +452,9 @@ export function TravelPrepareScreen() {
             <TravelGlyph name="signal" tint={palette.mistInk} size={17} />
           </View>
           <View style={styles.offlineCopy}>
-            <Strong style={styles.offlineTitle}>Save Jaipur for offline</Strong>
+            <Strong style={styles.offlineTitle}>Save {destinationPlace.name} for offline</Strong>
             <Quiet style={styles.offlineSub}>
-              {saveOffline ? 'Included · map, stay & help numbers' : 'Optional · map and key details'}
+              {saveOffline ? 'Included · route, stays & help numbers' : 'Optional · map and key details'}
             </Quiet>
           </View>
           <View
@@ -164,18 +471,30 @@ export function TravelPrepareScreen() {
                 { color: saveOffline ? '#16745D' : palette.accent },
               ]}
             >
-              {saveOffline ? '84 MB ✓' : '84 MB ↓'}
+              {saveOffline ? 'Saved ✓' : 'Save'}
             </Text>
           </View>
         </Pressable>
+
+        {activeTrip ? (
+          <Pressable
+            onPress={() => {
+              void endActiveTrip().then(() => router.navigate('/'));
+            }}
+            accessibilityRole="button"
+            style={styles.endTripLink}
+          >
+            <Text style={styles.endTripText}>End &amp; expire active trip now</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
         <TravelPrimaryButton
-          label={prepared ? 'Save trip plan' : 'Prepare my trip'}
+          label={syncBusy ? 'Saving…' : prepared ? 'Save trip plan' : 'Prepare my trip'}
           palette={palette}
           onPress={() => {
-            void handlePrepare();
+            if (!syncBusy) void handlePrepare();
           }}
         />
       </View>
@@ -192,13 +511,13 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     flexGrow: 1,
-    justifyContent: 'space-between',
     paddingHorizontal: 22,
     paddingTop: 8,
     paddingBottom: 18,
-    gap: 14,
+    gap: 13,
   },
   titleBlock: { gap: 4 },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eyebrow: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 11,
@@ -206,6 +525,7 @@ const styles = StyleSheet.create({
     color: color.muted,
     marginBottom: 4,
   },
+  presetLink: { fontFamily: 'DMSans_700Bold', fontSize: 12 },
   headline: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 34,
@@ -233,6 +553,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   routeHeading: {
+    flex: 1,
     fontFamily: 'DMSans_700Bold',
     fontSize: 16,
     color: color.ink,
@@ -254,8 +575,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 2,
   },
+  pointBtn: { flex: 1 },
   pointRight: { alignItems: 'flex-end' },
-  pointTitle: { fontSize: 12.5 },
+  pointTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pointTitle: { fontSize: 13 },
   pointSub: { fontSize: 11.5, lineHeight: 16 },
   whenRow: {
     flexDirection: 'row',
@@ -278,6 +601,53 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   dateValue: { fontSize: 13 },
+  stopsCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 18,
+    padding: 13,
+    gap: 8,
+  },
+  stopsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stopChipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderColor: color.line,
+  },
+  stopIndex: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11.5,
+    color: color.muted,
+    width: 16,
+  },
+  stopName: {
+    flex: 1,
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13.5,
+    color: color.ink,
+  },
+  removeIcon: {
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 2,
+  },
+  stayText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    color: color.muted,
+    fontSize: 12.5,
+  },
   shareCard: {
     backgroundColor: '#FFFCFA',
     borderWidth: 1,
@@ -293,7 +663,7 @@ const styles = StyleSheet.create({
   },
   shareCopy: { flex: 1, minWidth: 0 },
   shareTitle: { fontSize: 13.5 },
-  shareSub: { fontSize: 13, lineHeight: 18 },
+  shareSub: { fontSize: 12.5, lineHeight: 17 },
   editPill: {
     paddingHorizontal: 11,
     paddingVertical: 6,
@@ -315,8 +685,8 @@ const styles = StyleSheet.create({
   privacyText: {
     flex: 1,
     fontFamily: 'DMSans_400Regular',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: color.muted,
   },
   offlineCard: {
@@ -342,6 +712,8 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_700Bold',
     fontSize: 11.5,
   },
+  endTripLink: { alignSelf: 'center', paddingVertical: 6 },
+  endTripText: { fontFamily: 'DMSans_700Bold', fontSize: 12.5, color: '#972B33' },
   footer: {
     paddingHorizontal: 22,
     paddingTop: 10,

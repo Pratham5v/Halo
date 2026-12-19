@@ -1,74 +1,162 @@
-import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import type { NearbyTravelPlace } from '../../api';
 import {
   NearbyPlacesMap,
   TravelGlyph,
   TravelHeader,
 } from '../../components/TravelChrome';
 import { Quiet, Strong, color } from '../../components/ui';
-import { jaipurTripSeed, type TravelNearbyCategory, type TravelPlace } from '../../travel-data';
+import type { Coordinate } from '../../directions';
+import { findCurrentCoordinate } from '../../foreground-place';
+import { useSession } from '../../session';
+import { jaipurTripSeed } from '../../travel-data';
 import { useTravelMode } from '../../travel-mode';
 
-const CATEGORIES: { id: TravelNearbyCategory; label: string }[] = [
+type NearbyFilter = 'all' | 'fuel' | 'food' | 'rest' | 'medical';
+
+const CATEGORIES: { id: NearbyFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'fuel', label: 'Fuel' },
   { id: 'food', label: 'Food' },
   { id: 'rest', label: 'Rest' },
+  { id: 'medical', label: 'Medical' },
 ];
+
+const FALLBACK_NEARBY: NearbyTravelPlace[] = jaipurTripSeed.nearbyPlaces.map(item => ({
+  id: item.id,
+  name: item.name,
+  category: item.id === 'sms-hospital' ? 'medical' : item.category,
+  address: item.address,
+  phone: item.phone ?? '',
+  latitude: 26.9124 + (item.markerY - 110) * 0.00025,
+  longitude: 75.7873 + (item.markerX - 150) * 0.00025,
+  distance_km: 2.1,
+  distance_label: item.distanceLabel,
+  detour_label: item.detourLabel,
+  subtitle: item.subtitle,
+}));
 
 export function TravelNearbyScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
-  const { palette } = useTravelMode();
+  const { api } = useSession();
+  const { palette, destinationPlace, routePoints, offlinePack } = useTravelMode();
 
-  const initialCategory: TravelNearbyCategory =
-    params.category === 'fuel' || params.category === 'food' || params.category === 'rest'
+  const initialCategory: NearbyFilter =
+    params.category === 'fuel' ||
+    params.category === 'food' ||
+    params.category === 'rest' ||
+    params.category === 'medical'
       ? params.category
       : 'all';
 
-  const [category, setCategory] = useState<TravelNearbyCategory>(initialCategory);
-  const filteredPlaces = useMemo(
-    () =>
-      category === 'all'
-        ? jaipurTripSeed.nearbyPlaces
-        : jaipurTripSeed.nearbyPlaces.filter(place => place.category === category),
-    [category],
-  );
+  const [category, setCategory] = useState<NearbyFilter>(initialCategory);
+  const [userLocation, setUserLocation] = useState<Coordinate | null>(null);
+  const [hasGps, setHasGps] = useState(false);
+  const [livePlaces, setLivePlaces] = useState<NearbyTravelPlace[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [sourceNote, setSourceNote] = useState('Searching nearby…');
+  const cacheRef = useRef<Map<string, NearbyTravelPlace[]>>(new Map());
 
-  const [selectedId, setSelectedId] = useState<string>(
-    filteredPlaces[0]?.id ?? jaipurTripSeed.nearbyPlaces[0].id,
-  );
+  // Resolve GPS once on mount (fast last-known coordinate, no reverse geocoding).
+  useEffect(() => {
+    let active = true;
+    void findCurrentCoordinate()
+      .then(coords => {
+        if (!active) return;
+        setUserLocation([coords.longitude, coords.latitude]);
+        setHasGps(true);
+      })
+      .catch(() => {
+        if (active) {
+          setUserLocation([destinationPlace.longitude, destinationPlace.latitude]);
+          setHasGps(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [destinationPlace.latitude, destinationPlace.longitude]);
 
+  useEffect(() => {
+    if (!userLocation) return;
+    const cached = cacheRef.current.get(category);
+    if (cached) {
+      setLivePlaces(cached);
+      setSourceNote(hasGps ? 'Live near your GPS' : `Near ${destinationPlace.name}`);
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    const [lon, lat] = userLocation;
+    async function load() {
+      setLoading(true);
+      if (api) {
+        try {
+          const found = await api.nearbyTravelPlaces({
+            latitude: lat,
+            longitude: lon,
+            category,
+            radius_meters: 9000,
+          });
+          if (!active) return;
+          if (found.length > 0) {
+            cacheRef.current.set(category, found);
+            setLivePlaces(found);
+            setSourceNote(hasGps ? 'Live near your GPS' : `Near ${destinationPlace.name}`);
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // Fall back seamlessly to cached offline pack / sample data.
+        }
+      }
+
+      if (!active) return;
+      if (offlinePack?.cachedPlaces?.length) {
+        setLivePlaces(offlinePack.cachedPlaces);
+        setSourceNote('Saved offline places');
+      } else {
+        setLivePlaces(null);
+        setSourceNote(`Sample places · ${destinationPlace.name}`);
+      }
+      setLoading(false);
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [api, category, destinationPlace.name, hasGps, offlinePack?.cachedPlaces, userLocation]);
+
+  const filteredPlaces = useMemo(() => {
+    const base = livePlaces ?? FALLBACK_NEARBY;
+    if (category === 'all') return base;
+    return base.filter(place => place.category === category);
+  }, [category, livePlaces]);
+
+  const [selectedId, setSelectedId] = useState<string>(filteredPlaces[0]?.id ?? '');
   const activeSelectedId = filteredPlaces.some(place => place.id === selectedId)
     ? selectedId
     : (filteredPlaces[0]?.id ?? '');
 
-  const selectCategory = (next: TravelNearbyCategory) => {
-    setCategory(next);
-    const nextList =
-      next === 'all'
-        ? jaipurTripSeed.nearbyPlaces
-        : jaipurTripSeed.nearbyPlaces.filter(place => place.category === next);
-    if (nextList[0]) {
-      setSelectedId(nextList[0].id);
-    }
+  const openPlaceDirections = (place: NearbyTravelPlace) => {
+    const target = `${place.latitude},${place.longitude}`;
+    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`);
   };
 
-  const openPlaceDirections = (place: TravelPlace) => {
-    const query = encodeURIComponent(place.address);
-    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
-  };
-
-  const placeIcon = (cat: TravelPlace['category']) =>
+  const placeIcon = (cat: NearbyTravelPlace['category']) =>
     cat === 'fuel' ? 'fuel' : cat === 'food' ? 'food' : 'rest';
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
       <TravelHeader
-        modeTag={jaipurTripSeed.modeTag}
+        modeTag={`TRAVEL · ${destinationPlace.name.toUpperCase()}`}
         palette={palette}
         onBack={() => router.back()}
         onSos={() => router.push('/sos')}
@@ -90,7 +178,7 @@ export function TravelNearbyScreen() {
             return (
               <Pressable
                 key={item.id}
-                onPress={() => selectCategory(item.id)}
+                onPress={() => setCategory(item.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 style={({ pressed }) => [
@@ -112,13 +200,16 @@ export function TravelNearbyScreen() {
           places={filteredPlaces}
           selectedId={activeSelectedId}
           onSelect={setSelectedId}
+          userLocation={userLocation}
+          routePoints={routePoints}
         />
 
         <View style={styles.listHead}>
           <Strong style={styles.listHeadTitle}>Closest to you</Strong>
-          <Quiet style={styles.listHeadCount}>
-            {filteredPlaces.length} {filteredPlaces.length === 1 ? 'place' : 'places'}
-          </Quiet>
+          <View style={styles.statusMeta}>
+            {loading ? <ActivityIndicator size="small" color={palette.accent} /> : null}
+            <Quiet style={styles.listHeadCount}>{sourceNote}</Quiet>
+          </View>
         </View>
 
         <View style={styles.placeList}>
@@ -207,7 +298,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 16,
+    gap: 15,
   },
   titleBlock: { gap: 4 },
   eyebrow: {
@@ -230,7 +321,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 6,
   },
   filterPill: {
     flex: 1,
@@ -258,6 +349,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   listHeadTitle: { fontSize: 13 },
+  statusMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   listHeadCount: { fontSize: 11.5 },
   placeList: { gap: 9 },
   placeCard: {

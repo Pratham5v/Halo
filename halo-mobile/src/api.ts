@@ -29,6 +29,77 @@ export type WorkIncident = {
 export type SOSLocation = Schema['SOSLocation'];
 export type SOSAlert = Schema['SOSAlert'];
 
+export type TravelTripStopRecord = {
+  id: string;
+  title: string;
+  address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  eta_minutes?: number;
+  arrived_at?: string | null;
+};
+
+export type TravelTripContactRecord = {
+  id: string;
+  name: string;
+  phone?: string;
+  halo_user_id?: number | null;
+};
+
+export type TravelTripRecord = {
+  id: string;
+  title: string;
+  origin_label: string;
+  origin_place: Place | null;
+  destination_label: string;
+  destination_place: Place | null;
+  leaving_at: string;
+  returning_at: string;
+  stay_name: string;
+  stay_place: Place | null;
+  stops: TravelTripStopRecord[];
+  active_stop_index: number;
+  audience_circle_ids: string[];
+  audience_contacts: TravelTripContactRecord[];
+  offline_saved: boolean;
+  status: 'active' | 'completed' | 'expired';
+  created_at: string;
+  updated_at: string;
+};
+
+export type TravelTripInput = {
+  title?: string;
+  origin_label: string;
+  origin_place?: Place | null;
+  destination_label: string;
+  destination_place?: Place | null;
+  leaving_at: string;
+  returning_at: string;
+  stay_name?: string;
+  stay_place?: Place | null;
+  stops?: TravelTripStopRecord[];
+  active_stop_index?: number;
+  audience_circle_ids?: string[];
+  audience_contacts?: TravelTripContactRecord[];
+  offline_saved?: boolean;
+};
+
+export type NearbyTravelPlace = {
+  id: string;
+  name: string;
+  category: 'fuel' | 'food' | 'rest' | 'medical';
+  address: string;
+  phone: string;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+  distance_label: string;
+  detour_label: string;
+  subtitle: string;
+};
+
+export type TripUpdateKind = 'departed' | 'arrived_stop' | 'eta_update' | 'im_ok' | 'completed';
+
 export const apiBase = (
   process.env.EXPO_PUBLIC_HALO_API_URL ??
   (Platform.OS === 'android' ? 'http://10.0.2.2:8000/api/v1' : 'http://127.0.0.1:8000/api/v1')
@@ -141,7 +212,27 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     createTrip: (body: Omit<SavedTrip, 'id'>) => request<SavedTrip>('/saved-trips/', 'POST', body),
     updateTrip: (id: string, body: Schema['PatchedSavedTrip']) => request<SavedTrip>(`/saved-trips/${id}/`, 'PATCH', body),
     deleteTrip: (id: string) => request<void>(`/saved-trips/${id}/`, 'DELETE'),
+    travelTrips: () => request<TravelTripRecord[]>('/trips/'),
+    createTravelTrip: (body: TravelTripInput) => request<TravelTripRecord>('/trips/', 'POST', body),
+    updateTravelTrip: (id: string, body: Partial<TravelTripInput>) =>
+      request<TravelTripRecord>(`/trips/${id}/`, 'PATCH', body),
+    deleteTravelTrip: (id: string) => request<void>(`/trips/${id}/`, 'DELETE'),
+    postTravelTripUpdate: (
+      id: string,
+      body: { kind: TripUpdateKind; stop_index?: number; message?: string },
+    ) =>
+      request<{ trip: TravelTripRecord; posted_threads: string[]; delivered_count: number }>(
+        `/trips/${id}/update/`,
+        'POST',
+        body,
+      ),
     searchPlaces: (query: string) => request<Place[]>('/places/search/', 'POST', { query }),
+    nearbyTravelPlaces: (body: {
+      latitude: number;
+      longitude: number;
+      category?: 'all' | 'fuel' | 'food' | 'rest' | 'medical';
+      radius_meters?: number;
+    }) => request<NearbyTravelPlace[]>('/places/nearby/', 'POST', body),
     journeys: () => request<JourneySummary[]>('/journeys/?overview=true'),
     journeyHistory: (all = false) => request<JourneyHistory>(`/journeys/history/${all ? '?all=true' : ''}`),
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),

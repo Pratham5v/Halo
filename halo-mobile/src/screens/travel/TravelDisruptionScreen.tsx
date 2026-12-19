@@ -1,34 +1,119 @@
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
+import type { NearbyTravelPlace } from '../../api';
 import {
   DisruptionRouteMap,
   TravelGlyph,
   TravelHeader,
 } from '../../components/TravelChrome';
 import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
+import type { Coordinate } from '../../directions';
+import { findCurrentCoordinate } from '../../foreground-place';
+import { useSession } from '../../session';
 import { jaipurTripSeed } from '../../travel-data';
 import { useTravelAudience, useTravelMode } from '../../travel-mode';
 
 export function TravelDisruptionScreen() {
   const router = useRouter();
-  const { palette, savedStops, toggleSavedStop, etaNotified, setEtaNotified } = useTravelMode();
+  const { api } = useSession();
+  const {
+    palette,
+    activeTrip,
+    originPlace,
+    destinationPlace,
+    routePoints,
+    savedStops,
+    toggleSavedStop,
+    etaNotified,
+    setEtaNotified,
+    postTripUpdate,
+    syncBusy,
+  } = useTravelMode();
   const { audience } = useTravelAudience();
 
-  const fuelId = 'fuel-nh48';
-  const isSaved = savedStops.includes(fuelId);
+  const [userLocation, setUserLocation] = useState<Coordinate | null>(null);
+  const [fuelPlace, setFuelPlace] = useState<NearbyTravelPlace | null>(null);
+  const [deliveryLabel, setDeliveryLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadNearestFuel() {
+      let lat = (originPlace.latitude + destinationPlace.latitude) / 2;
+      let lon = (originPlace.longitude + destinationPlace.longitude) / 2;
+      try {
+        const gps = await findCurrentCoordinate();
+        if (!active) return;
+        lat = gps.latitude;
+        lon = gps.longitude;
+        setUserLocation([lon, lat]);
+      } catch {
+        // Fallback cleanly to corridor midpoint.
+      }
+      if (!api) return;
+      try {
+        const found = await api.nearbyTravelPlaces({
+          latitude: lat,
+          longitude: lon,
+          category: 'fuel',
+          radius_meters: 10000,
+        });
+        if (active && found.length > 0) {
+          setFuelPlace(found[0]);
+        }
+      } catch {
+        // Keep seeded fallback cleanly when offline.
+      }
+    }
+    void loadNearestFuel();
+    return () => {
+      active = false;
+    };
+  }, [api, destinationPlace.latitude, destinationPlace.longitude, originPlace.latitude, originPlace.longitude]);
+
   const disruption = jaipurTripSeed.disruption;
+  const stopId = fuelPlace?.id ?? 'fuel-nh48';
+  const isSaved = savedStops.includes(stopId);
+
+  const displayName = fuelPlace?.name || disruption.stopName;
+  const displayDistance = fuelPlace?.distance_label || disruption.distanceBadge;
+  const displayDetour = fuelPlace ? `About ${fuelPlace.detour_label} off your route` : disruption.detourNote;
+  const displayAddress = fuelPlace?.address || disruption.address;
 
   const openDirections = () => {
-    const query = encodeURIComponent(disruption.address);
-    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+    if (fuelPlace) {
+      void Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${fuelPlace.latitude},${fuelPlace.longitude}`,
+      );
+      return;
+    }
+    void Linking.openURL(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(displayAddress)}`,
+    );
+  };
+
+  const handleSendEtaUpdate = async () => {
+    if (etaNotified || syncBusy) return;
+    setEtaNotified(true);
+    const tripLabel = activeTrip?.title || `${originPlace.name} to ${destinationPlace.name}`;
+    const res = await postTripUpdate(
+      'eta_update',
+      undefined,
+      `Stopping for fuel (${displayName}) on ${tripLabel}. Expecting a short detour.`,
+    );
+    if (res.deliveredCount > 0) {
+      setDeliveryLabel(`Delivered to ${res.deliveredCount} · Posted in Inbox`);
+    } else {
+      setDeliveryLabel(`ETA update recorded for ${audience.title}`);
+    }
   };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
       <TravelHeader
-        modeTag={jaipurTripSeed.disruptionTag}
+        modeTag={`TRAVEL · ${(activeTrip?.destination_label || destinationPlace.name).toUpperCase()}`}
         palette={palette}
         onSos={() => router.push('/sos')}
       />
@@ -62,41 +147,43 @@ export function TravelDisruptionScreen() {
             <TravelGlyph name="fuel" tint={color.white} size={17} />
           </View>
           <View style={styles.bannerCopy}>
-            <Strong style={styles.bannerTitle}>{disruption.bannerTitle}</Strong>
+            <Strong style={styles.bannerTitle}>
+              {userLocation ? 'Near your current route' : `On your way to ${destinationPlace.name}`}
+            </Strong>
             <Quiet style={styles.bannerDetail}>{disruption.bannerDetail}</Quiet>
           </View>
         </View>
 
         <DisruptionRouteMap
           palette={palette}
-          originLabel={disruption.mapOriginLabel}
-          aheadLabel={disruption.mapAheadLabel}
+          originLabel={`${originPlace.name.toUpperCase()} → ${destinationPlace.name.toUpperCase()}`}
+          aheadLabel={displayDistance}
           routeBadge={disruption.routeBadge}
+          userLocation={userLocation ?? [originPlace.longitude, originPlace.latitude]}
+          stopCoord={fuelPlace ? [fuelPlace.longitude, fuelPlace.latitude] : null}
+          destinationCoord={[destinationPlace.longitude, destinationPlace.latitude]}
+          routePoints={routePoints}
         />
 
         <View style={styles.resultHead}>
-          <Strong style={styles.resultHeadTitle}>One nearby option</Strong>
-          <Quiet style={styles.resultHeadRight}>{disruption.metaLeft}</Quiet>
+          <Strong style={styles.resultHeadTitle}>Closest fuel stop</Strong>
+          <Quiet style={styles.resultHeadRight}>{fuelPlace ? 'Live nearby' : disruption.metaLeft}</Quiet>
         </View>
 
         <View style={[styles.resultCard, { borderColor: palette.accent }]}>
           <View style={styles.resultTop}>
-            <Strong style={styles.resultTitle}>{disruption.stopName}</Strong>
+            <Strong style={styles.resultTitle}>{displayName}</Strong>
             <View style={[styles.aheadPill, { backgroundColor: palette.mist }]}>
               <Text style={[styles.aheadText, { color: palette.mistInk }]}>
-                {disruption.distanceBadge}
+                {displayDistance}
               </Text>
             </View>
           </View>
 
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{disruption.metaLeft}</Text>
-            <View style={styles.bullet} />
-            <Text style={styles.metaText}>{disruption.metaRight}</Text>
-          </View>
+          <Quiet style={styles.metaText}>{displayAddress}</Quiet>
 
           <Strong style={{ fontSize: 12.5, color: palette.accent }}>
-            {disruption.detourNote}
+            {displayDetour}
           </Strong>
 
           <View style={styles.actionsRow}>
@@ -114,7 +201,7 @@ export function TravelDisruptionScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => toggleSavedStop(fuelId)}
+              onPress={() => toggleSavedStop(stopId)}
               accessibilityRole="button"
               accessibilityLabel={isSaved ? 'Remove fuel stop bookmark' : 'Bookmark fuel stop'}
               style={({ pressed }) => [
@@ -144,13 +231,15 @@ export function TravelDisruptionScreen() {
           <View style={styles.notifyCopy}>
             <Strong style={styles.notifyTitle}>Keep your people in the loop?</Strong>
             <Quiet style={styles.notifySub}>
-              {etaNotified
-                ? `Quick ETA update sent to ${audience.title}.`
+              {etaNotified && deliveryLabel
+                ? deliveryLabel
                 : `Send a quick ETA update to ${audience.title}.`}
             </Quiet>
           </View>
           <Pressable
-            onPress={() => setEtaNotified(!etaNotified)}
+            onPress={() => {
+              if (!syncBusy) void handleSendEtaUpdate();
+            }}
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.updatePill,
@@ -205,7 +294,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 8,
     paddingBottom: 18,
-    gap: 16,
+    gap: 15,
   },
   headerBlock: { gap: 4 },
   titleRow: {
@@ -275,7 +364,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  resultTitle: { fontSize: 17.5, letterSpacing: -0.2 },
+  resultTitle: { fontSize: 17, letterSpacing: -0.2, flex: 1 },
   aheadPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -285,21 +374,9 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_700Bold',
     fontSize: 11.5,
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
   metaText: {
-    fontFamily: 'DMSans_400Regular',
     fontSize: 12.5,
-    color: color.muted,
-  },
-  bullet: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: color.muted,
+    lineHeight: 17,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -375,7 +452,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   quietBtnText: { fontSize: 13.5 },
-  allHelpLink: { alignSelf: 'center', paddingVertical: 2 },
+  allHelpLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingVertical: 4 },
   allHelpText: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,

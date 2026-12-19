@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { MedicalIDCard, medicalIdSummaryLine } from '../../components/MedicalIDCard';
 import {
   OfflineKitHero,
   TravelGlyph,
@@ -10,52 +11,118 @@ import {
   TravelPrimaryButton,
 } from '../../components/TravelChrome';
 import { Icon, Quiet, Strong, color } from '../../components/ui';
-import { jaipurTripSeed } from '../../travel-data';
+import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
+import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../../user-preferences';
 
 const OFFLINE_NUMBERS = [
   { label: 'National Emergency', number: '112' },
   { label: 'Ambulance', number: '108' },
-  { label: 'Highway Helpline (NH-48)', number: '1033' },
+  { label: 'Highway Helpline', number: '1033' },
 ] as const;
 
 export function TravelOfflineScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ setup?: string }>();
   const isSetupFlow = params.setup === '1';
+  const { api, data, account } = useSession();
+  const userId = data?.me.id;
 
-  const { palette, offlineSaved, toggleOfflineSaved, setTravelActive } = useTravelMode();
+  const {
+    palette,
+    offlineSaved,
+    offlinePack,
+    originPlace,
+    destinationPlace,
+    stayPlace,
+    stops,
+    saveOfflineBundle,
+    removeOfflineBundle,
+    setTravelActive,
+  } = useTravelMode();
+
   const [expandedItemId, setExpandedItemId] = useState<string | null>('stay-details');
-  const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
+  const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
+  const [medicalOpen, setMedicalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (userId === undefined) return;
+    void Promise.all([
+      readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
+      readAvatarChoice(userId).catch(() => null),
+    ]).then(([med, choice]) => {
+      if (!active) return;
+      setMedicalId(med);
+      setAvatarChoice(choice);
+    });
+    return () => { active = false; };
+  }, [account, userId]);
+
+  const handleSaveOrRefresh = async () => {
+    setBusy(true);
+    try {
+      let cachedPlaces = offlinePack?.cachedPlaces;
+      if (api) {
+        try {
+          cachedPlaces = await api.nearbyTravelPlaces({
+            latitude: destinationPlace.latitude,
+            longitude: destinationPlace.longitude,
+            category: 'all',
+            radius_meters: 9000,
+          });
+        } catch {
+          // Proceed cleanly with route + stops even if nearby fetch fails.
+        }
+      }
+      await saveOfflineBundle(cachedPlaces);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleContinueSetup = async () => {
     if (!offlineSaved) {
-      await toggleOfflineSaved();
+      await handleSaveOrRefresh();
     }
     await setTravelActive(true);
     router.navigate('/');
-  };
-
-  const handleRefreshPack = async () => {
-    if (!offlineSaved) {
-      await toggleOfflineSaved();
-    }
-    const now = new Date();
-    const formatted = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setRefreshedAt(`Updated ${formatted} · ${jaipurTripSeed.offlineSizeLabel}`);
   };
 
   const iconFor = (id: string) =>
     id === 'area-map' ? 'map' : id === 'stay-details' ? 'home' : 'phone';
 
   const savedLabel = offlineSaved
-    ? refreshedAt ?? jaipurTripSeed.offlineSavedAt
-    : `Available to download · ${jaipurTripSeed.offlineSizeLabel}`;
+    ? `${offlinePack?.savedAt || 'Saved'} · Route & ${stops.length} stops`
+    : 'Save route, stops & help contacts for offline use';
+
+  const items = [
+    {
+      id: 'area-map',
+      title: 'Area map & stops',
+      detail: `${originPlace.name} → ${destinationPlace.name} (${stops.length} stops)`,
+      status: offlineSaved ? 'Saved' : 'Ready',
+    },
+    {
+      id: 'stay-details',
+      title: 'Stay details',
+      detail: stayPlace.name,
+      status: offlineSaved ? 'Saved' : 'Ready',
+    },
+    {
+      id: 'help-contacts',
+      title: 'Help contacts',
+      detail: `${OFFLINE_NUMBERS.length} numbers + nearby places`,
+      status: offlineSaved ? 'Saved' : 'Ready',
+    },
+  ];
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
       <TravelHeader
-        modeTag={jaipurTripSeed.modeTag}
+        modeTag={`TRAVEL · ${destinationPlace.name.toUpperCase()}`}
         palette={palette}
         onBack={() => router.back()}
         onSos={() => router.push('/sos')}
@@ -72,14 +139,14 @@ export function TravelOfflineScreen() {
           </Text>
           <Quiet style={styles.lede}>
             {offlineSaved
-              ? 'Your saved essentials stay on this phone for this trip.'
-              : 'Download Jaipur maps, stay address, and local help numbers.'}
+              ? 'Your saved trip route, stops, and contacts stay stored on this device.'
+              : `Download ${destinationPlace.name} route, stay address, and local help numbers.`}
           </Quiet>
         </View>
 
         <OfflineKitHero
           palette={palette}
-          packTitle="Jaipur trip pack"
+          packTitle={`${destinationPlace.name} trip pack`}
           savedDetail={savedLabel}
         />
 
@@ -91,7 +158,7 @@ export function TravelOfflineScreen() {
         </View>
 
         <View style={styles.kitList}>
-          {jaipurTripSeed.offlineItems.map(item => {
+          {items.map(item => {
             const isOpen = expandedItemId === item.id;
             return (
               <View key={item.id} style={styles.kitCard}>
@@ -120,7 +187,7 @@ export function TravelOfflineScreen() {
                         !offlineSaved && { color: palette.mistInk },
                       ]}
                     >
-                      {offlineSaved ? item.status : 'Ready'}
+                      {item.status}
                     </Text>
                   </View>
                 </Pressable>
@@ -129,20 +196,24 @@ export function TravelOfflineScreen() {
                   <View style={styles.kitDrawer}>
                     {item.id === 'area-map' ? (
                       <Quiet style={styles.drawerCopy}>
-                        Corridor: Gurugram → NH-48 → Jaipur · Stops: {jaipurTripSeed.stops.map(s => s.title).join(', ')}
+                        Corridor: {originPlace.name} → {destinationPlace.name} · Stops: {stops.map(s => s.title).join(', ')}
                       </Quiet>
                     ) : item.id === 'stay-details' ? (
                       <View style={styles.stayDetailRow}>
                         <View style={styles.stayCopy}>
-                          <Strong style={styles.stayTitle}>{jaipurTripSeed.stayName}</Strong>
-                          <Quiet style={styles.drawerCopy}>{jaipurTripSeed.stayAddress}</Quiet>
+                          <Strong style={styles.stayTitle}>{stayPlace.name}</Strong>
+                          <Quiet style={styles.drawerCopy}>{stayPlace.address || stayPlace.name}</Quiet>
                         </View>
                         <Pressable
-                          onPress={() =>
+                          onPress={() => {
+                            const query =
+                              stayPlace.latitude && stayPlace.longitude
+                                ? `${stayPlace.latitude},${stayPlace.longitude}`
+                                : stayPlace.address || stayPlace.name;
                             void Linking.openURL(
-                              `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(jaipurTripSeed.stayAddress)}`,
-                            )
-                          }
+                              `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+                            );
+                          }}
                           accessibilityRole="button"
                           style={({ pressed }) => [
                             styles.miniAction,
@@ -181,6 +252,24 @@ export function TravelOfflineScreen() {
               </View>
             );
           })}
+          <View style={styles.kitCard}>
+            <Pressable
+              onPress={() => setMedicalOpen(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.kitRow, pressed && { opacity: 0.78 }]}
+            >
+              <View style={[styles.kitIcon, { backgroundColor: '#FAE9E5' }]}>
+                <Icon name="person-circle-outline" tint="#AE301D" size={19} />
+              </View>
+              <View style={styles.kitCopy}>
+                <Strong style={styles.kitTitle}>Medical ID</Strong>
+                <Quiet style={styles.kitSub}>{medicalIdSummaryLine(medicalId)}</Quiet>
+              </View>
+              <View style={[styles.savedPill, { backgroundColor: '#FAE9E5' }]}>
+                <Text style={[styles.savedText, { color: '#AE301D' }]}>View</Text>
+              </View>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.noteStrip}>
@@ -193,27 +282,27 @@ export function TravelOfflineScreen() {
       <View style={styles.footer}>
         {isSetupFlow ? (
           <TravelPrimaryButton
-            label="Continue to Travel Daybook"
+            label={busy ? 'Saving pack…' : 'Continue to Travel Daybook'}
             icon="arrow-right"
             palette={palette}
             onPress={() => {
-              void handleContinueSetup();
+              if (!busy) void handleContinueSetup();
             }}
           />
         ) : !offlineSaved ? (
           <TravelPrimaryButton
-            label={`Download Jaipur pack (${jaipurTripSeed.offlineSizeLabel})`}
+            label={busy ? 'Saving…' : `Save ${destinationPlace.name} offline`}
             icon="signal"
             palette={palette}
             onPress={() => {
-              void handleRefreshPack();
+              if (!busy) void handleSaveOrRefresh();
             }}
           />
         ) : (
           <View style={styles.manageFooterRow}>
             <Pressable
               onPress={() => {
-                void handleRefreshPack();
+                if (!busy) void handleSaveOrRefresh();
               }}
               accessibilityRole="button"
               style={({ pressed }) => [
@@ -223,13 +312,14 @@ export function TravelOfflineScreen() {
               ]}
             >
               <Icon name="checkmark-circle-outline" tint={palette.accent} size={17} />
-              <Strong style={{ fontSize: 14, color: palette.accent }}>Update pack</Strong>
+              <Strong style={{ fontSize: 14, color: palette.accent }}>
+                {busy ? 'Updating…' : 'Update pack'}
+              </Strong>
             </Pressable>
 
             <Pressable
               onPress={() => {
-                setRefreshedAt(null);
-                void toggleOfflineSaved();
+                void removeOfflineBundle();
               }}
               accessibilityRole="button"
               style={({ pressed }) => [styles.removeBtn, pressed && { opacity: 0.75 }]}
@@ -239,6 +329,20 @@ export function TravelOfflineScreen() {
           </View>
         )}
       </View>
+      <Modal visible={medicalOpen} animationType="slide" onRequestClose={() => setMedicalOpen(false)}>
+        <MedicalIDCard
+          fullName={[data?.me.first_name, data?.me.last_name].filter(Boolean).join(' ') || 'Halo user'}
+          phoneNumber={data?.me.phone_number || undefined}
+          portrait={avatarChoice ?? undefined}
+          medicalId={medicalId}
+          contacts={data?.emergencyContacts ?? []}
+          onClose={() => setMedicalOpen(false)}
+          onEditProfile={() => {
+            setMedicalOpen(false);
+            router.navigate('/account');
+          }}
+        />
+      </Modal>
     </SafeAreaView>
   );
 }

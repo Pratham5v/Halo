@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import type { NearbyTravelPlace, TravelTripRecord } from './api';
 import type { TravelMode } from './saved-journeys';
 
 export const DEFAULT_SOS_QUICK_MESSAGES = [
@@ -190,4 +191,43 @@ export async function readTravelState(userId: number): Promise<TravelStatePrefs>
 
 export async function saveTravelState(userId: number, next: TravelStatePrefs): Promise<void> {
   await writeItem(`halo.travel-state.${userId}`, JSON.stringify(next));
+}
+
+export type TravelOfflinePack = {
+  tripId: string;
+  savedAt: string;
+  routePoints: [number, number][];
+  cachedPlaces: NearbyTravelPlace[];
+  cachedTrip: TravelTripRecord | null;
+};
+
+export async function readTravelOfflinePack(userId: number): Promise<TravelOfflinePack | null> {
+  try {
+    const raw = await readItem(`halo.travel-offline-pack.${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.tripId !== 'string') return null;
+    return {
+      tripId: parsed.tripId,
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : '',
+      routePoints: Array.isArray(parsed.routePoints) ? parsed.routePoints : [],
+      cachedPlaces: Array.isArray(parsed.cachedPlaces) ? parsed.cachedPlaces : [],
+      cachedTrip: parsed.cachedTrip && typeof parsed.cachedTrip === 'object' ? parsed.cachedTrip : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveTravelOfflinePack(
+  userId: number,
+  pack: TravelOfflinePack | null,
+): Promise<void> {
+  const key = `halo.travel-offline-pack.${userId}`;
+  if (!pack) {
+    if (Platform.OS === 'web') globalThis.localStorage?.removeItem(key);
+    else await SecureStore.deleteItemAsync(key).catch(() => undefined);
+    return;
+  }
+  await writeItem(key, JSON.stringify(pack));
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,19 +9,41 @@ import {
   TravelPrimaryButton,
 } from '../../components/TravelChrome';
 import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
-import { jaipurTripSeed } from '../../travel-data';
 import { useTravelAudience, useTravelMode } from '../../travel-mode';
 
 export function TravelArrivalScreen() {
   const router = useRouter();
-  const { palette, stopIndex, setStopIndex } = useTravelMode();
+  const { palette, activeTrip, stops, stopIndex, setStopIndex, postTripUpdate } = useTravelMode();
   const { audience } = useTravelAudience();
-  const stop = jaipurTripSeed.stops[stopIndex] ?? jaipurTripSeed.stops[0];
-  const isFinalStop = stopIndex >= jaipurTripSeed.stops.length - 1;
-  const nextStop = jaipurTripSeed.stops[(stopIndex + 1) % jaipurTripSeed.stops.length];
+
+  const [arrivedIndex] = useState(stopIndex);
+  const recordedKeyRef = useRef<string | null>(null);
+  const [deliveredCount, setDeliveredCount] = useState<number | null>(null);
+  const [arrivedClock] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+  );
+
+  const stop = stops[arrivedIndex] ?? stops[0];
+  const isFinalStop = arrivedIndex >= stops.length - 1;
+  const nextStop = stops[(arrivedIndex + 1) % stops.length];
+  const displayedClock = stop.arrived_at
+    ? new Date(stop.arrived_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : arrivedClock;
+
+  useEffect(() => {
+    if (stop.arrived_at) return;
+    const key = `${activeTrip?.id ?? 'local'}:${arrivedIndex}`;
+    if (recordedKeyRef.current === key) return;
+    recordedKeyRef.current = key;
+    void postTripUpdate('arrived_stop', arrivedIndex).then(result => {
+      setDeliveredCount(result.deliveredCount);
+    });
+  }, [activeTrip?.id, arrivedIndex, postTripUpdate, stop.arrived_at]);
 
   const handleBackToDaybook = () => {
-    setStopIndex((stopIndex + 1) % jaipurTripSeed.stops.length);
+    if (!isFinalStop) {
+      setStopIndex(arrivedIndex + 1);
+    }
     router.navigate('/');
   };
 
@@ -49,7 +72,7 @@ export function TravelArrivalScreen() {
           <Text style={styles.eyebrow}>JOURNEY COMPLETE</Text>
           <Text style={styles.headline}>Arrived safe.</Text>
           <Quiet style={styles.lede}>
-            {stop.title} · {stop.arrivedAt} AM
+            {stop.title} · {displayedClock}
           </Quiet>
         </View>
 
@@ -65,7 +88,13 @@ export function TravelArrivalScreen() {
             <Strong style={styles.rowTitle}>
               {audience.peopleCount > 0 ? `${audience.title} were notified` : 'You checked in safely'}
             </Strong>
-            <Quiet style={styles.rowSub}>Arrival update recorded at {stop.arrivedAt} AM</Quiet>
+            <Quiet style={styles.rowSub}>
+              {deliveredCount && deliveredCount > 0
+                ? `Posted to Inbox & pushed to ${deliveredCount} ${deliveredCount === 1 ? 'person' : 'people'} at ${displayedClock}`
+                : stop.arrived_at
+                  ? `Already recorded safe at ${displayedClock}`
+                  : `Arrival update recorded at ${displayedClock}`}
+            </Quiet>
           </View>
           <View style={styles.okCircle}>
             <TravelGlyph name="check" tint="#16745D" size={14} />
@@ -84,15 +113,17 @@ export function TravelArrivalScreen() {
 
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
-            <Strong style={styles.statValue}>{stop.durationLabel}</Strong>
+            <Strong style={styles.statValue}>{stop.etaLabel}</Strong>
             <Text style={styles.statLabel}>Trip time</Text>
           </View>
           <View style={styles.statBox}>
-            <Strong style={styles.statValue}>{stop.departedAt}</Strong>
-            <Text style={styles.statLabel}>Departed</Text>
+            <Strong style={styles.statValue}>
+              {arrivedIndex + 1}/{stops.length}
+            </Strong>
+            <Text style={styles.statLabel}>Stops</Text>
           </View>
           <View style={styles.statBox}>
-            <Strong style={styles.statValue}>{stop.arrivedAt}</Strong>
+            <Strong style={styles.statValue}>{displayedClock}</Strong>
             <Text style={styles.statLabel}>Arrived</Text>
           </View>
         </View>

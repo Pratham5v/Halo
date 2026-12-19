@@ -1,14 +1,36 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
-import type { Circle } from './api';
+import type {
+  Circle,
+  NearbyTravelPlace,
+  Place,
+  TravelTripContactRecord,
+  TravelTripInput,
+  TravelTripRecord,
+  TravelTripStopRecord,
+  TripUpdateKind,
+} from './api';
+import { directions, type Coordinate } from './directions';
 import { eligibleCircles } from './saved-journeys';
 import { useSession } from './session';
 import { jaipurTripSeed } from './travel-data';
 import {
   DEFAULT_TRAVEL_STATE,
+  readTravelOfflinePack,
   readTravelState,
+  saveTravelOfflinePack,
   saveTravelState,
   type TravelColorTheme,
+  type TravelOfflinePack,
   type TravelPersonContact,
   type TravelStatePrefs,
 } from './user-preferences';
@@ -87,6 +109,7 @@ export type TravelContactOption = {
   id: string;
   name: string;
   phone?: string;
+  haloUserId?: number | null;
   sourceLabel: string;
   removable?: boolean;
 };
@@ -101,7 +124,71 @@ export type TravelAudienceSummary = {
   availableContacts: TravelContactOption[];
   selectedCircleIds: string[];
   selectedContactIds: string[];
+  selectedContactRecords: TravelTripContactRecord[];
 };
+
+export function buildDefaultJaipurTripInput(circleIds: string[] = []): TravelTripInput {
+  const now = new Date();
+  const returning = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  return {
+    title: `${jaipurTripSeed.routeLabelFrom} to ${jaipurTripSeed.routeLabelTo}`,
+    origin_label: jaipurTripSeed.routeLabelFrom,
+    origin_place: {
+      name: 'Gurugram',
+      address: 'Gurugram, Haryana',
+      latitude: 28.4595,
+      longitude: 77.0266,
+    },
+    destination_label: jaipurTripSeed.routeLabelTo,
+    destination_place: {
+      name: 'Jaipur',
+      address: 'Jaipur, Rajasthan',
+      latitude: 26.9124,
+      longitude: 75.7873,
+    },
+    leaving_at: now.toISOString(),
+    returning_at: returning.toISOString(),
+    stay_name: jaipurTripSeed.stayName,
+    stay_place: {
+      name: jaipurTripSeed.stayName,
+      address: jaipurTripSeed.stayAddress,
+      latitude: 26.9195,
+      longitude: 75.7922,
+    },
+    stops: [
+      {
+        id: 'hawa-mahal',
+        title: 'Hawa Mahal',
+        address: 'Badi Choupad, Pink City, Jaipur',
+        latitude: 26.9239,
+        longitude: 75.8267,
+        eta_minutes: 18,
+        arrived_at: null,
+      },
+      {
+        id: 'amber-fort',
+        title: 'Amber Fort',
+        address: 'Devisinghpura, Amer, Jaipur',
+        latitude: 26.9855,
+        longitude: 75.8513,
+        eta_minutes: 26,
+        arrived_at: null,
+      },
+      {
+        id: 'hotel-pearl',
+        title: 'Hotel Pearl Palace',
+        address: 'Hathroi Fort, Hari Kishan Sangal Marg, Jaipur',
+        latitude: 26.9195,
+        longitude: 75.7922,
+        eta_minutes: 14,
+        arrived_at: null,
+      },
+    ],
+    audience_circle_ids: circleIds,
+    audience_contacts: [],
+    offline_saved: false,
+  };
+}
 
 const FALLBACK_AUDIENCE: TravelAudienceSummary = {
   title: 'Riya & Dev',
@@ -113,13 +200,13 @@ const FALLBACK_AUDIENCE: TravelAudienceSummary = {
   availableContacts: [],
   selectedCircleIds: [],
   selectedContactIds: [],
+  selectedContactRecords: [],
 };
 
 function buildDefaultCircleIds(circles: Circle[], meId?: number): string[] {
   const personal = meId !== undefined ? eligibleCircles(circles, meId) : circles;
   const preferred =
-    personal.find(circle => circle.name.toLowerCase().includes('flatmates')) ??
-    personal[0];
+    personal.find(circle => circle.name.toLowerCase().includes('flatmates')) ?? personal[0];
   return preferred ? [preferred.id] : [];
 }
 
@@ -129,6 +216,13 @@ function joinShortList(items: string[]): string {
   if (items.length === 2) return `${items[0]} & ${items[1]}`;
   return `${items[0]}, ${items[1]} +${items.length - 2}`;
 }
+
+export type ActiveTripStop = TravelTripStopRecord & {
+  eyebrow: string;
+  statusLine: string;
+  etaLabel: string;
+  mapLabel: string;
+};
 
 type TravelContextValue = {
   ready: boolean;
@@ -140,11 +234,35 @@ type TravelContextValue = {
   stopIndex: number;
   savedStops: string[];
   etaNotified: boolean;
+  activeTrip: TravelTripRecord | null;
+  stops: ActiveTripStop[];
+  originPlace: Place;
+  destinationPlace: Place;
+  stayPlace: Place;
+  routePoints: Coordinate[] | null;
+  routeMinutes: number | null;
+  routeKm: number | null;
+  offlinePack: TravelOfflinePack | null;
+  syncBusy: boolean;
+  syncError: string | null;
   customContacts: TravelPersonContact[];
   audienceCustomized: boolean;
   selectedCircleIds: string[];
   selectedContactIds: string[];
   setTravelActive: (active: boolean) => Promise<void>;
+  refreshTrips: () => Promise<void>;
+  saveTripPlan: (
+    input: TravelTripInput,
+    offlineOptIn: boolean,
+  ) => Promise<{ trip: TravelTripRecord | null; error: string | null }>;
+  postTripUpdate: (
+    kind: TripUpdateKind,
+    stopIndexOverride?: number,
+    message?: string,
+  ) => Promise<{ deliveredCount: number; postedThreads: string[] }>;
+  saveOfflineBundle: (places?: NearbyTravelPlace[]) => Promise<void>;
+  removeOfflineBundle: () => Promise<void>;
+  endActiveTrip: () => Promise<void>;
   prepareTrip: (offlineSaved: boolean) => Promise<void>;
   toggleOfflineSaved: () => Promise<void>;
   setColorTheme: (theme: TravelColorTheme) => Promise<void>;
@@ -153,9 +271,76 @@ type TravelContextValue = {
   setEtaNotified: (sent: boolean) => void;
   toggleAudienceCircle: (circleId: string, defaultCircleIds: string[]) => Promise<void>;
   toggleAudienceContact: (contactId: string, defaultCircleIds: string[]) => Promise<void>;
-  addCustomAudienceContact: (name: string, phone: string | undefined, defaultCircleIds: string[]) => Promise<void>;
+  addCustomAudienceContact: (
+    name: string,
+    phone: string | undefined,
+    defaultCircleIds: string[],
+  ) => Promise<void>;
   removeCustomAudienceContact: (contactId: string) => Promise<void>;
 };
+
+const DEFAULT_ORIGIN: Place = {
+  name: 'Gurugram',
+  address: 'Gurugram, Haryana',
+  latitude: 28.4595,
+  longitude: 77.0266,
+};
+
+const DEFAULT_DESTINATION: Place = {
+  name: 'Jaipur',
+  address: 'Jaipur, Rajasthan',
+  latitude: 26.9124,
+  longitude: 75.7873,
+};
+
+const DEFAULT_STAY: Place = {
+  name: jaipurTripSeed.stayName,
+  address: jaipurTripSeed.stayAddress,
+  latitude: 26.9195,
+  longitude: 75.7922,
+};
+
+function normalizeStops(rawStops?: TravelTripStopRecord[], destinationFallback?: Place): ActiveTripStop[] {
+  const source: TravelTripStopRecord[] =
+    rawStops && rawStops.length > 0
+      ? rawStops
+      : destinationFallback
+        ? [
+            {
+              id: 'primary-dest',
+              title: destinationFallback.name,
+              address: destinationFallback.address,
+              latitude: destinationFallback.latitude,
+              longitude: destinationFallback.longitude,
+              eta_minutes: 20,
+              arrived_at: null,
+            },
+          ]
+        : jaipurTripSeed.stops.map(stop => ({
+            id: stop.id,
+            title: stop.title,
+            address: stop.title,
+            latitude: 26.9239,
+            longitude: 75.8267,
+            eta_minutes: parseInt(stop.etaLabel, 10) || 18,
+            arrived_at: null,
+          }));
+
+  return source.map((stop, index) => {
+    const mins = stop.eta_minutes ?? 20;
+    const isLast = index === source.length - 1;
+    const prefix = isLast && source.length > 1 ? 'FINAL STOP' : 'NEXT STOP';
+    return {
+      ...stop,
+      eyebrow: `${prefix} · ${stop.title.toUpperCase()}`,
+      statusLine: stop.arrived_at
+        ? 'Arrived'
+        : stop.address || 'Leave when you’re ready',
+      etaLabel: `${mins} min`,
+      mapLabel: stop.title.toUpperCase(),
+    };
+  });
+}
 
 const Context = createContext<TravelContextValue>({
   ready: false,
@@ -167,11 +352,28 @@ const Context = createContext<TravelContextValue>({
   stopIndex: 0,
   savedStops: [],
   etaNotified: false,
+  activeTrip: null,
+  stops: normalizeStops(),
+  originPlace: DEFAULT_ORIGIN,
+  destinationPlace: DEFAULT_DESTINATION,
+  stayPlace: DEFAULT_STAY,
+  routePoints: null,
+  routeMinutes: null,
+  routeKm: null,
+  offlinePack: null,
+  syncBusy: false,
+  syncError: null,
   customContacts: [],
   audienceCustomized: false,
   selectedCircleIds: [],
   selectedContactIds: [],
   setTravelActive: async () => undefined,
+  refreshTrips: async () => undefined,
+  saveTripPlan: async () => ({ trip: null, error: null }),
+  postTripUpdate: async () => ({ deliveredCount: 0, postedThreads: [] }),
+  saveOfflineBundle: async () => undefined,
+  removeOfflineBundle: async () => undefined,
+  endActiveTrip: async () => undefined,
   prepareTrip: async () => undefined,
   toggleOfflineSaved: async () => undefined,
   setColorTheme: async () => undefined,
@@ -185,120 +387,486 @@ const Context = createContext<TravelContextValue>({
 });
 
 export function TravelModeProvider({ children }: { children: ReactNode }) {
-  const { data } = useSession();
+  const { api, data, refresh: refreshSession } = useSession();
   const userId = data?.me.id;
+
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
   const [prefs, setPrefs] = useState<TravelStatePrefs>(DEFAULT_TRAVEL_STATE);
+  const prefsRef = useRef<TravelStatePrefs>(DEFAULT_TRAVEL_STATE);
+  const [offlinePack, setOfflinePack] = useState<TravelOfflinePack | null>(null);
+  const offlineRouteRef = useRef<Coordinate[] | null>(null);
+  const [trips, setTrips] = useState<TravelTripRecord[]>([]);
   const [stopIndex, setStopIndex] = useState(0);
   const [savedStops, setSavedStops] = useState<string[]>([]);
   const [etaNotified, setEtaNotified] = useState(false);
+  const [routePoints, setRoutePoints] = useState<Coordinate[] | null>(null);
+  const [routeMinutes, setRouteMinutes] = useState<number | null>(null);
+  const [routeKm, setRouteKm] = useState<number | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
     if (userId === undefined) return;
-    void readTravelState(userId).then(stored => {
-      if (!mounted) return;
-      setPrefs(stored);
-      setLoadedFor(userId);
-    }).catch(() => {
-      if (mounted) setLoadedFor(userId);
-    });
-    return () => { mounted = false; };
+    void Promise.all([readTravelState(userId), readTravelOfflinePack(userId)])
+      .then(([stored, pack]) => {
+        if (!mounted) return;
+        prefsRef.current = stored;
+        setPrefs(stored);
+        setOfflinePack(pack);
+        offlineRouteRef.current = pack?.routePoints?.length ? pack.routePoints : null;
+        if (pack?.routePoints?.length) {
+          setRoutePoints(pack.routePoints);
+        }
+        setLoadedFor(userId);
+      })
+      .catch(() => {
+        if (mounted) setLoadedFor(userId);
+      });
+    return () => {
+      mounted = false;
+    };
   }, [userId]);
 
-  const persist = useCallback(async (updater: (current: TravelStatePrefs) => TravelStatePrefs) => {
-    let nextState = DEFAULT_TRAVEL_STATE;
-    setPrefs(current => {
-      nextState = updater(current);
-      return nextState;
-    });
-    if (userId !== undefined) {
-      await saveTravelState(userId, nextState);
+  const refreshTrips = useCallback(async () => {
+    if (!api) return;
+    try {
+      const list = await api.travelTrips();
+      setTrips(list);
+      const currentActive = list.find(item => item.status === 'active') ?? null;
+      if (currentActive) {
+        setStopIndex(currentActive.active_stop_index ?? 0);
+      }
+    } catch {
+      // Keep local / cached offline trip seamlessly when offline.
     }
-  }, [userId]);
+  }, [api]);
 
-  const setTravelActive = useCallback(async (active: boolean) => {
-    await persist(current => ({ ...current, active }));
-  }, [persist]);
+  useEffect(() => {
+    let active = true;
+    if (!api || userId === undefined) return;
+    void api.travelTrips()
+      .then(list => {
+        if (!active) return;
+        setTrips(list);
+        const currentActive = list.find(item => item.status === 'active') ?? null;
+        if (currentActive) {
+          setStopIndex(currentActive.active_stop_index ?? 0);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api, userId]);
 
-  const prepareTrip = useCallback(async (offlineSaved: boolean) => {
-    await persist(current => ({ ...current, prepared: true, active: true, offlineSaved }));
-  }, [persist]);
+  const activeTrip = useMemo<TravelTripRecord | null>(() => {
+    const serverActive = trips.find(item => item.status === 'active') ?? null;
+    if (serverActive) return serverActive;
+    if (offlinePack?.cachedTrip && offlinePack.cachedTrip.status === 'active') {
+      return offlinePack.cachedTrip;
+    }
+    return null;
+  }, [offlinePack?.cachedTrip, trips]);
+
+  const originPlace = useMemo<Place>(() => {
+    if (activeTrip?.origin_place) return activeTrip.origin_place;
+    return DEFAULT_ORIGIN;
+  }, [activeTrip]);
+
+  const destinationPlace = useMemo<Place>(() => {
+    if (activeTrip?.destination_place) return activeTrip.destination_place;
+    return DEFAULT_DESTINATION;
+  }, [activeTrip]);
+
+  const stayPlace = useMemo<Place>(() => {
+    if (activeTrip?.stay_place) return activeTrip.stay_place;
+    if (activeTrip?.stay_name) {
+      return {
+        name: activeTrip.stay_name,
+        address: activeTrip.destination_place?.address || activeTrip.destination_label,
+        latitude: destinationPlace.latitude,
+        longitude: destinationPlace.longitude,
+      };
+    }
+    return DEFAULT_STAY;
+  }, [activeTrip, destinationPlace.latitude, destinationPlace.longitude]);
+
+  const stops = useMemo<ActiveTripStop[]>(
+    () => normalizeStops(activeTrip?.stops, destinationPlace),
+    [activeTrip?.stops, destinationPlace],
+  );
+
+  // Fetch real Mapbox directions for the active trip route when coordinates & token exist.
+  useEffect(() => {
+    const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
+    if (!token) return;
+    const start: Coordinate = [originPlace.longitude, originPlace.latitude];
+    const end: Coordinate = [destinationPlace.longitude, destinationPlace.latitude];
+    if (start[0] === end[0] && start[1] === end[1]) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    let current = true;
+
+    void directions(start, end, false, controller.signal)
+      .then(result => {
+        if (!current) return;
+        setRoutePoints(result.points);
+        setRouteMinutes(result.minutes);
+        setRouteKm(result.km);
+      })
+      .catch(() => {
+        // Fallback to cached offline pack route if offline.
+        if (current && offlineRouteRef.current?.length) {
+          setRoutePoints(offlineRouteRef.current);
+        }
+      })
+      .finally(() => clearTimeout(timer));
+
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    destinationPlace.latitude,
+    destinationPlace.longitude,
+    originPlace.latitude,
+    originPlace.longitude,
+  ]);
+
+  const persist = useCallback(
+    async (updater: (current: TravelStatePrefs) => TravelStatePrefs): Promise<TravelStatePrefs> => {
+      const nextState = updater(prefsRef.current);
+      prefsRef.current = nextState;
+      setPrefs(nextState);
+      if (userId !== undefined) {
+        await saveTravelState(userId, nextState);
+      }
+      return nextState;
+    },
+    [userId],
+  );
+
+  const setTravelActive = useCallback(
+    async (active: boolean) => {
+      await persist(current => ({ ...current, active }));
+    },
+    [persist],
+  );
+
+  const syncAudienceToBackend = useCallback(
+    async (nextCircleIds: string[], nextContacts: TravelTripContactRecord[]) => {
+      if (!api || !activeTrip || activeTrip.status === 'expired') return;
+      try {
+        const updated = await api.updateTravelTrip(activeTrip.id, {
+          audience_circle_ids: nextCircleIds,
+          audience_contacts: nextContacts,
+        });
+        setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+      } catch {
+        // Non-blocking; local prefs still persist.
+      }
+    },
+    [activeTrip, api],
+  );
+
+  const saveOfflineBundle = useCallback(
+    async (places?: NearbyTravelPlace[]) => {
+      if (userId === undefined) return;
+      const nowLabel = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const cachedTripSnapshot = activeTrip;
+      const pack: TravelOfflinePack = {
+        tripId: activeTrip?.id ?? 'jaipur-local',
+        savedAt: `Saved at ${nowLabel}`,
+        routePoints: routePoints ?? [],
+        cachedPlaces: places ?? offlinePack?.cachedPlaces ?? [],
+        cachedTrip: cachedTripSnapshot,
+      };
+      offlineRouteRef.current = pack.routePoints.length ? pack.routePoints : null;
+      setOfflinePack(pack);
+      await saveTravelOfflinePack(userId, pack);
+      await persist(current => ({ ...current, offlineSaved: true }));
+      if (api && activeTrip && !activeTrip.offline_saved) {
+        try {
+          const updated = await api.updateTravelTrip(activeTrip.id, { offline_saved: true });
+          setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+        } catch {
+          // Offline mode allowed.
+        }
+      }
+    },
+    [activeTrip, api, offlinePack, persist, routePoints, userId],
+  );
+
+  const removeOfflineBundle = useCallback(async () => {
+    if (userId === undefined) return;
+    offlineRouteRef.current = null;
+    setOfflinePack(null);
+    await saveTravelOfflinePack(userId, null);
+    await persist(current => ({ ...current, offlineSaved: false }));
+    if (api && activeTrip && activeTrip.offline_saved) {
+      try {
+        const updated = await api.updateTravelTrip(activeTrip.id, { offline_saved: false });
+        setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+      } catch {
+        // Ignore when offline.
+      }
+    }
+  }, [activeTrip, api, persist, userId]);
+
+  const saveTripPlan = useCallback(
+    async (
+      input: TravelTripInput,
+      offlineOptIn: boolean,
+    ): Promise<{ trip: TravelTripRecord | null; error: string | null }> => {
+      setSyncBusy(true);
+      setSyncError(null);
+      try {
+        let saved: TravelTripRecord | null = null;
+        if (api) {
+          if (activeTrip && activeTrip.status === 'active') {
+            saved = await api.updateTravelTrip(activeTrip.id, {
+              ...input,
+              offline_saved: offlineOptIn,
+            });
+            setTrips(prev => prev.map(item => (item.id === saved!.id ? saved! : item)));
+          } else {
+            saved = await api.createTravelTrip({
+              ...input,
+              offline_saved: offlineOptIn,
+            });
+            setTrips([saved]);
+            setStopIndex(0);
+          }
+        }
+        await persist(current => ({
+          ...current,
+          prepared: true,
+          active: true,
+          offlineSaved: offlineOptIn,
+        }));
+        if (offlineOptIn && userId !== undefined) {
+          const nowLabel = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+          const pack: TravelOfflinePack = {
+            tripId: saved?.id ?? 'local-trip',
+            savedAt: `Saved at ${nowLabel}`,
+            routePoints: routePoints ?? [],
+            cachedPlaces: offlinePack?.cachedPlaces ?? [],
+            cachedTrip: saved,
+          };
+          offlineRouteRef.current = pack.routePoints.length ? pack.routePoints : null;
+          setOfflinePack(pack);
+          await saveTravelOfflinePack(userId, pack);
+        }
+        return { trip: saved, error: null };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Couldn’t save your trip plan right now.';
+        setSyncError(msg);
+        return { trip: null, error: msg };
+      } finally {
+        setSyncBusy(false);
+      }
+    },
+    [activeTrip, api, offlinePack, persist, routePoints, userId],
+  );
+
+  const postTripUpdate = useCallback(
+    async (kind: TripUpdateKind, stopIndexOverride?: number, message?: string) => {
+      setSyncError(null);
+      if (!api || !activeTrip) {
+        return { deliveredCount: 0, postedThreads: [] };
+      }
+      setSyncBusy(true);
+      try {
+        const result = await api.postTravelTripUpdate(activeTrip.id, {
+          kind,
+          stop_index: stopIndexOverride,
+          message,
+        });
+        setTrips(prev => prev.map(item => (item.id === result.trip.id ? result.trip : item)));
+        if (kind === 'arrived_stop') {
+          setStopIndex(result.trip.active_stop_index ?? 0);
+        }
+        void refreshSession();
+        return {
+          deliveredCount: result.delivered_count,
+          postedThreads: result.posted_threads,
+        };
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Couldn’t send trip update.');
+        return { deliveredCount: 0, postedThreads: [] };
+      } finally {
+        setSyncBusy(false);
+      }
+    },
+    [activeTrip, api, refreshSession],
+  );
+
+  const endActiveTrip = useCallback(async () => {
+    setSyncBusy(true);
+    try {
+      if (api && activeTrip) {
+        await api.deleteTravelTrip(activeTrip.id);
+      }
+      setTrips([]);
+      setStopIndex(0);
+      setEtaNotified(false);
+      if (userId !== undefined) {
+        offlineRouteRef.current = null;
+        setOfflinePack(null);
+        await saveTravelOfflinePack(userId, null);
+      }
+      await persist(current => ({
+        ...current,
+        active: false,
+        prepared: false,
+        offlineSaved: false,
+      }));
+    } finally {
+      setSyncBusy(false);
+    }
+  }, [activeTrip, api, persist, userId]);
+
+  const prepareTrip = useCallback(
+    async (offlineSavedFlag: boolean) => {
+      await persist(current => ({
+        ...current,
+        prepared: true,
+        active: true,
+        offlineSaved: offlineSavedFlag,
+      }));
+    },
+    [persist],
+  );
 
   const toggleOfflineSaved = useCallback(async () => {
-    await persist(current => ({ ...current, offlineSaved: !current.offlineSaved }));
-  }, [persist]);
+    if (prefs.offlineSaved) {
+      await removeOfflineBundle();
+    } else {
+      await saveOfflineBundle();
+    }
+  }, [prefs.offlineSaved, removeOfflineBundle, saveOfflineBundle]);
 
-  const setColorTheme = useCallback(async (colorTheme: TravelColorTheme) => {
-    await persist(current => ({ ...current, colorTheme }));
-  }, [persist]);
+  const setColorTheme = useCallback(
+    async (colorTheme: TravelColorTheme) => {
+      await persist(current => ({ ...current, colorTheme }));
+    },
+    [persist],
+  );
 
   const toggleSavedStop = useCallback((id: string) => {
-    setSavedStops(current => (current.includes(id) ? current.filter(item => item !== id) : [...current, id]));
+    setSavedStops(current =>
+      current.includes(id) ? current.filter(item => item !== id) : [...current, id],
+    );
   }, []);
 
-  const toggleAudienceCircle = useCallback(async (circleId: string, defaultCircleIds: string[]) => {
-    await persist(current => {
-      const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
-      const nextCircles = baseCircles.includes(circleId)
-        ? baseCircles.filter(id => id !== circleId)
-        : [...baseCircles, circleId];
-      return {
+  const toggleAudienceCircle = useCallback(
+    async (circleId: string, defaultCircleIds: string[]) => {
+      const next = await persist(current => {
+        const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
+        const nextCircleIds = baseCircles.includes(circleId)
+          ? baseCircles.filter(id => id !== circleId)
+          : [...baseCircles, circleId];
+        return {
+          ...current,
+          audienceCustomized: true,
+          selectedCircleIds: nextCircleIds,
+        };
+      });
+      if (activeTrip) {
+        void syncAudienceToBackend(next.selectedCircleIds, activeTrip.audience_contacts ?? []);
+      }
+    },
+    [activeTrip, persist, syncAudienceToBackend],
+  );
+
+  const toggleAudienceContact = useCallback(
+    async (contactId: string, defaultCircleIds: string[]) => {
+      const next = await persist(current => {
+        const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
+        const nextContactIds = current.selectedContactIds.includes(contactId)
+          ? current.selectedContactIds.filter(id => id !== contactId)
+          : [...current.selectedContactIds, contactId];
+        return {
+          ...current,
+          audienceCustomized: true,
+          selectedCircleIds: baseCircles,
+          selectedContactIds: nextContactIds,
+        };
+      });
+      // Build lightweight contact records for backend DM resolution.
+      const contactsPayload: TravelTripContactRecord[] = next.selectedContactIds
+        .map((cid): TravelTripContactRecord | null => {
+          const custom = next.customContacts.find(c => c.id === cid);
+          if (custom) return { id: custom.id, name: custom.name, phone: custom.phone ?? '' };
+          if (cid.startsWith('ec:')) {
+            const rawId = cid.slice(3);
+            const ec = data?.emergencyContacts.find(e => String(e.id) === rawId);
+            if (ec) return { id: cid, name: ec.name, phone: ec.phone_number, halo_user_id: ec.halo_user_id };
+          }
+          if (cid.startsWith('member:')) {
+            const uid = Number(cid.slice(7));
+            const member = data?.circles.flatMap(c => c.members).find(m => m.user_id === uid);
+            if (member) return { id: cid, name: member.name, halo_user_id: uid };
+          }
+          return null;
+        })
+        .filter((x): x is TravelTripContactRecord => x !== null);
+      if (activeTrip) {
+        void syncAudienceToBackend(next.selectedCircleIds, contactsPayload);
+      }
+    },
+    [activeTrip, data?.circles, data?.emergencyContacts, persist, syncAudienceToBackend],
+  );
+
+  const addCustomAudienceContact = useCallback(
+    async (name: string, phone: string | undefined, defaultCircleIds: string[]) => {
+      const cleanName = name.trim();
+      if (!cleanName) return;
+      const id = `custom:${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const newContact: TravelPersonContact = {
+        id,
+        name: cleanName,
+        phone: phone?.trim() || undefined,
+      };
+      const next = await persist(current => {
+        const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
+        return {
+          ...current,
+          audienceCustomized: true,
+          selectedCircleIds: baseCircles,
+          customContacts: [...current.customContacts, newContact],
+          selectedContactIds: [...current.selectedContactIds, id],
+        };
+      });
+      if (activeTrip) {
+        const contactsPayload = [
+          ...(activeTrip.audience_contacts ?? []),
+          { id, name: cleanName, phone: phone?.trim() || '' },
+        ];
+        void syncAudienceToBackend(next.selectedCircleIds, contactsPayload);
+      }
+    },
+    [activeTrip, persist, syncAudienceToBackend],
+  );
+
+  const removeCustomAudienceContact = useCallback(
+    async (contactId: string) => {
+      await persist(current => ({
         ...current,
         audienceCustomized: true,
-        selectedCircleIds: nextCircles,
-      };
-    });
-  }, [persist]);
-
-  const toggleAudienceContact = useCallback(async (contactId: string, defaultCircleIds: string[]) => {
-    await persist(current => {
-      const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
-      const nextContacts = current.selectedContactIds.includes(contactId)
-        ? current.selectedContactIds.filter(id => id !== contactId)
-        : [...current.selectedContactIds, contactId];
-      return {
-        ...current,
-        audienceCustomized: true,
-        selectedCircleIds: baseCircles,
-        selectedContactIds: nextContacts,
-      };
-    });
-  }, [persist]);
-
-  const addCustomAudienceContact = useCallback(async (
-    name: string,
-    phone: string | undefined,
-    defaultCircleIds: string[],
-  ) => {
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    const id = `custom:${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const newContact: TravelPersonContact = {
-      id,
-      name: cleanName,
-      phone: phone?.trim() || undefined,
-    };
-    await persist(current => {
-      const baseCircles = current.audienceCustomized ? current.selectedCircleIds : defaultCircleIds;
-      return {
-        ...current,
-        audienceCustomized: true,
-        selectedCircleIds: baseCircles,
-        customContacts: [...current.customContacts, newContact],
-        selectedContactIds: [...current.selectedContactIds, id],
-      };
-    });
-  }, [persist]);
-
-  const removeCustomAudienceContact = useCallback(async (contactId: string) => {
-    await persist(current => ({
-      ...current,
-      audienceCustomized: true,
-      customContacts: current.customContacts.filter(item => item.id !== contactId),
-      selectedContactIds: current.selectedContactIds.filter(id => id !== contactId),
-    }));
-  }, [persist]);
+        customContacts: current.customContacts.filter(item => item.id !== contactId),
+        selectedContactIds: current.selectedContactIds.filter(id => id !== contactId),
+      }));
+      if (activeTrip) {
+        const remaining = (activeTrip.audience_contacts ?? []).filter(c => c.id !== contactId);
+        void syncAudienceToBackend(activeTrip.audience_circle_ids ?? [], remaining);
+      }
+    },
+    [activeTrip, persist, syncAudienceToBackend],
+  );
 
   const palette = TRAVEL_PALETTES[prefs.colorTheme];
   const ready = userId !== undefined && loadedFor === userId;
@@ -307,18 +875,35 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       travelActive: prefs.active,
-      prepared: prefs.prepared,
-      offlineSaved: prefs.offlineSaved,
+      prepared: prefs.prepared || Boolean(activeTrip),
+      offlineSaved: prefs.offlineSaved || Boolean(activeTrip?.offline_saved),
       colorTheme: prefs.colorTheme,
       palette,
       stopIndex,
       savedStops,
       etaNotified,
+      activeTrip,
+      stops,
+      originPlace,
+      destinationPlace,
+      stayPlace,
+      routePoints,
+      routeMinutes,
+      routeKm,
+      offlinePack,
+      syncBusy,
+      syncError,
       customContacts: prefs.customContacts,
       audienceCustomized: prefs.audienceCustomized,
       selectedCircleIds: prefs.selectedCircleIds,
       selectedContactIds: prefs.selectedContactIds,
       setTravelActive,
+      refreshTrips,
+      saveTripPlan,
+      postTripUpdate,
+      saveOfflineBundle,
+      removeOfflineBundle,
+      endActiveTrip,
       prepareTrip,
       toggleOfflineSaved,
       setColorTheme,
@@ -340,11 +925,28 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
       prefs.audienceCustomized,
       prefs.selectedCircleIds,
       prefs.selectedContactIds,
+      activeTrip,
       palette,
       stopIndex,
       savedStops,
       etaNotified,
+      stops,
+      originPlace,
+      destinationPlace,
+      stayPlace,
+      routePoints,
+      routeMinutes,
+      routeKm,
+      offlinePack,
+      syncBusy,
+      syncError,
       setTravelActive,
+      refreshTrips,
+      saveTripPlan,
+      postTripUpdate,
+      saveOfflineBundle,
+      removeOfflineBundle,
+      endActiveTrip,
       prepareTrip,
       toggleOfflineSaved,
       setColorTheme,
@@ -364,6 +966,7 @@ export const useTravelMode = () => useContext(Context);
 export function useTravelAudience() {
   const { data } = useSession();
   const {
+    activeTrip,
     customContacts,
     audienceCustomized,
     selectedCircleIds,
@@ -398,6 +1001,7 @@ export function useTravelAudience() {
         id,
         name: contact.name,
         phone: contact.phone_number,
+        haloUserId: contact.halo_user_id,
         sourceLabel: contact.relationship?.trim() || 'Emergency contact',
       });
     }
@@ -414,6 +1018,7 @@ export function useTravelAudience() {
             contactMap.set(id, {
               id,
               name: memberName,
+              haloUserId: member.user_id,
               sourceLabel: circle.name,
             });
           }
@@ -431,15 +1036,30 @@ export function useTravelAudience() {
     }
     const availableContacts = [...contactMap.values()];
 
+    const serverCircles = activeTrip?.audience_circle_ids?.filter(id =>
+      availableCircles.some(circle => circle.id === id),
+    );
     const effectiveCircleIds = audienceCustomized
       ? selectedCircleIds.filter(id => availableCircles.some(circle => circle.id === id))
-      : defaultCircleIds;
+      : serverCircles && serverCircles.length > 0
+        ? serverCircles
+        : defaultCircleIds;
+
     const effectiveContactIds = audienceCustomized
       ? selectedContactIds.filter(id => contactMap.has(id))
-      : [];
+      : (activeTrip?.audience_contacts ?? [])
+          .map(c => c.id)
+          .filter(id => contactMap.has(id));
 
     const selectedCircles = availableCircles.filter(circle => effectiveCircleIds.includes(circle.id));
     const selectedContacts = availableContacts.filter(contact => effectiveContactIds.includes(contact.id));
+
+    const selectedContactRecords: TravelTripContactRecord[] = selectedContacts.map(contact => ({
+      id: contact.id,
+      name: contact.name,
+      phone: contact.phone ?? '',
+      halo_user_id: contact.haloUserId ?? null,
+    }));
 
     const namesSet = new Set<string>();
     for (const circle of selectedCircles) {
@@ -495,8 +1115,20 @@ export function useTravelAudience() {
       availableContacts,
       selectedCircleIds: effectiveCircleIds,
       selectedContactIds: effectiveContactIds,
+      selectedContactRecords,
     };
-  }, [audienceCustomized, customContacts, data?.circles, data?.emergencyContacts, data?.me.id, defaultCircleIds, selectedCircleIds, selectedContactIds]);
+  }, [
+    activeTrip?.audience_circle_ids,
+    activeTrip?.audience_contacts,
+    audienceCustomized,
+    customContacts,
+    data?.circles,
+    data?.emergencyContacts,
+    data?.me.id,
+    defaultCircleIds,
+    selectedCircleIds,
+    selectedContactIds,
+  ]);
 
   const toggleAudienceCircle = useCallback(
     (circleId: string) => rawToggleCircle(circleId, defaultCircleIds),

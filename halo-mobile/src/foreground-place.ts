@@ -47,6 +47,28 @@ export async function readSOSLocation(): Promise<SOSLocation> {
   return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, captured_at: new Date(timestamp).toISOString() };
 }
 
+export async function findCurrentCoordinate(): Promise<{ latitude: number; longitude: number }> {
+  const Location = await locationModule();
+  const permission = await requestLocationPermission();
+  if (!permission.granted) throw new LocationPermissionError(permission.canAskAgain);
+  if (!await Location.hasServicesEnabledAsync()) {
+    throw new Error('Turn on your device’s location services.');
+  }
+  const recent = await Location.getLastKnownPositionAsync({
+    maxAge: 60_000,
+    requiredAccuracy: 500,
+  }).catch(() => null);
+  if (recent) {
+    return { latitude: recent.coords.latitude, longitude: recent.coords.longitude };
+  }
+  const { coords } = await within(
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }),
+    10_000,
+    'Location is unavailable.',
+  );
+  return { latitude: coords.latitude, longitude: coords.longitude };
+}
+
 export async function findForegroundPlace(): Promise<Place> {
   const Location = await locationModule();
   const permission = await requestLocationPermission();
