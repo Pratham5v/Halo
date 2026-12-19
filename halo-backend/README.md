@@ -64,3 +64,17 @@ If Ubuntu has `virtualenv` instead of the Python venv module, use `virtualenv .v
 - Use `GET /api/v1/sos-alerts/` to read your recent SOS alerts. The sender can use `POST /api/v1/sos-incidents/<id>/resolve/` to close an incident and record a resolution alert for the original recipients who are still active Circle members.
 - Start and resolve requests require an `Idempotency-Key`. Halo records Inbox alerts and queues event-specific Expo pushes for registered recipient devices. Run `python manage.py run_worker` with push enabled. Push payloads link to the incident without including coordinates.
 - After sending an SOS, the sender can attach one timestamped foreground location with `PUT /api/v1/sos-incidents/<id>/location/`. Active incident details return the reading to the sender and authorized recipients. Resolving the SOS clears the location.
+
+## Railway beta deployment
+
+The beta runs the Django API and PostgreSQL only. The notification worker remains available for local development and is not started by the container.
+
+1. Add the GitHub repository as a Railway service and set its root directory to `/halo-backend`. Railway builds the included Dockerfile.
+2. Add a PostgreSQL service in the same project. Reference its `DATABASE_URL` in the API service.
+3. Provide the hosted application settings for the existing Cognito sign-in flow. The example environment file describes the settings used by Halo.
+4. Deploy the API service and generate its public domain in Railway. The container runs migrations before starting Gunicorn.
+5. Use the public domain followed by `/api/v1` as `EXPO_PUBLIC_HALO_API_URL` in the EAS preview environment when preparing the Android beta.
+
+The Dockerfile uses `deploy/start-api.sh`. Local WSL development can continue using the existing `PG*` variables and commands above. When `DATABASE_URL` is present, it takes precedence.
+
+The hosted beta does not send push notifications or automatically process overdue journeys without the worker. Use the local worker for notification development. The free plan has a shared monthly usage allowance, and services stop when it is exhausted.

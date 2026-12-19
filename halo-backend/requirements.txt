@@ -5,3 +5,4 @@ psycopg[binary]==3.3.9
 PyJWT[crypto]==2.15.1
 python-dotenv==1.2.4
 django-cors-headers==4.9.0
+gunicorn==23.0.0

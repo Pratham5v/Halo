@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
@@ -52,8 +53,24 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
 CORS_URLS_REGEX = r"^/api/v1/"
 
-DATABASES = {
-    "default": {
+def database_config():
+    # Railway provides a connection URL. Keep PG* variables for local WSL use.
+    url = os.getenv("DATABASE_URL", "").strip()
+    if url:
+        parsed = urlsplit(url)
+        if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or not parsed.path.strip("/"):
+            raise ImproperlyConfigured("DATABASE_URL must be a PostgreSQL connection URL.")
+        query = parse_qs(parsed.query)
+        return {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote(parsed.path.lstrip("/")),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": parsed.hostname,
+            "PORT": str(parsed.port or 5432),
+            "OPTIONS": {"sslmode": query.get("sslmode", [os.getenv("PGSSLMODE", "prefer")])[0]},
+        }
+    return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("PGDATABASE", "halo"),
         "USER": os.getenv("PGUSER", "halo"),
@@ -62,7 +79,9 @@ DATABASES = {
         "PORT": os.getenv("PGPORT", "5432"),
         "OPTIONS": {"sslmode": os.getenv("PGSSLMODE", "prefer")},
     }
-}
+
+
+DATABASES = {"default": database_config()}
 
 COGNITO_ISSUER = os.getenv("HALO_COGNITO_ISSUER", "").rstrip("/")
 COGNITO_CLIENT_ID = os.getenv("HALO_COGNITO_CLIENT_ID", "")
