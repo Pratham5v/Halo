@@ -1,0 +1,601 @@
+import { requireOptionalNativeModule } from 'expo';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+
+import type { Place } from '../../api';
+import {
+  TravelGlyph,
+  TravelHeader,
+  TravelPrimaryButton,
+} from '../../components/TravelChrome';
+import { TravelMapCanvas } from '../../components/TravelRealMap';
+import { AvatarStack, Icon, Notice, Quiet, Strong, color } from '../../components/ui';
+import { directions, type Coordinate } from '../../directions';
+import { findForegroundPlace } from '../../foreground-place';
+import { eligibleCircles } from '../../saved-journeys';
+import { useSession } from '../../session';
+import { useTravelAudience, useTravelMode } from '../../travel-mode';
+
+type RideMode = 'cab' | 'walk' | 'transit';
+
+export function TravelStayScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ placeId?: string }>();
+  const { api, data, refresh } = useSession();
+  const {
+    palette,
+    tripScope,
+    countryPack,
+    stayPlace,
+    safePlaces,
+    destinationPlace,
+  } = useTravelMode();
+  const { audience } = useTravelAudience();
+
+  const chosenSafe = params.placeId
+    ? safePlaces.find(item => item.id === params.placeId)
+    : safePlaces.find(item => item.kind === 'stay');
+
+  const targetPlace: Place = chosenSafe
+    ? {
+        name: chosenSafe.label,
+        address: chosenSafe.address || stayPlace.address,
+        latitude: chosenSafe.latitude ?? stayPlace.latitude,
+        longitude: chosenSafe.longitude ?? stayPlace.longitude,
+      }
+    : stayPlace;
+
+  const localDriverNote =
+    chosenSafe?.local_note ||
+    (tripScope === 'abroad'
+      ? countryPack.phrases.find(p => p.category === 'stay')?.local
+      : undefined);
+
+  const [originPlace, setOriginPlace] = useState<Place>(destinationPlace);
+  const [routePoints, setRoutePoints] = useState<Coordinate[] | null>(null);
+  const [etaMinutes, setEtaMinutes] = useState<number>(18);
+  const [distanceKm, setDistanceKm] = useState<number | null>(null);
+  const [rideMode, setRideMode] = useState<RideMode>('cab');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [driverCardOpen, setDriverCardOpen] = useState(false);
+  const [addressCopied, setAddressCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyDriverAddress = async () => {
+    try {
+      const value = `${targetPlace.name}, ${targetPlace.address}`;
+      if (Platform.OS === 'web') {
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(value);
+        }
+      } else if (requireOptionalNativeModule('ExpoClipboard')) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const Clipboard: typeof import('expo-clipboard') = require('expo-clipboard');
+        await Clipboard.setStringAsync(value);
+      }
+      setAddressCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setAddressCopied(false), 2000);
+    } catch {
+      // Ignore if clipboard unavailable.
+    }
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void findForegroundPlace()
+      .then(place => {
+        if (active) setOriginPlace(place);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
+    if (!token || rideMode === 'transit') {
+      return;
+    }
+    const start: Coordinate = [originPlace.longitude, originPlace.latitude];
+    const end: Coordinate = [targetPlace.longitude, targetPlace.latitude];
+    if (start[0] === end[0] && start[1] === end[1]) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let active = true;
+    void directions(start, end, rideMode === 'walk', controller.signal)
+      .then(res => {
+        if (!active) return;
+        setRoutePoints(res.points);
+        setEtaMinutes(Math.max(5, Math.round(res.minutes)));
+        setDistanceKm(res.km);
+      })
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    originPlace.latitude,
+    originPlace.longitude,
+    rideMode,
+    targetPlace.latitude,
+    targetPlace.longitude,
+  ]);
+
+  const isPrimaryStay = !chosenSafe || chosenSafe.kind === 'stay';
+
+  const personalCircles = data
+    ? eligibleCircles(data.circles, data.me.id)
+    : [];
+  const primaryCircle =
+    personalCircles.find(c => audience.selectedCircleIds.includes(c.id)) ??
+    personalCircles[0] ??
+    null;
+  const circleMemberNames = primaryCircle
+    ? primaryCircle.members
+        .filter(m => m.user_id !== data?.me.id)
+        .map(m => m.name)
+    : [];
+
+  const arrivalTime = new Date(nowMs + etaMinutes * 60_000).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  const activeRoutePoints = rideMode === 'transit' ? null : routePoints;
+  const activeDistanceKm = rideMode === 'transit' ? null : distanceKm;
+
+  const handleStartJourney = async () => {
+    if (!api || !primaryCircle) {
+      setError('Add or join a Halo circle first to share your return journey.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const expected = new Date(Date.now() + Math.max(5, etaMinutes) * 60_000).toISOString();
+      const result = await api.start({
+        circle_id: primaryCircle.id,
+        route: {
+          origin_label: originPlace.name || 'Current location',
+          origin_place: originPlace,
+          destination_label: targetPlace.name,
+          destination_place: targetPlace,
+        },
+        expected_arrival_at: expected,
+        is_checkin: false,
+        note: `Heading back to ${targetPlace.name}`,
+        grace_minutes: 10,
+        travel_mode: rideMode,
+        vehicle_plate: '',
+        sharing_mode: 'updates_only',
+      });
+      void refresh();
+      router.replace({ pathname: '/journey/[id]', params: { id: result.id } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Couldn’t start journey right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openExternalMaps = () => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${targetPlace.latitude},${targetPlace.longitude}`;
+    void Linking.openURL(url).catch(() => undefined);
+  };
+
+  const svgFallback = (
+    <Svg width="100%" height={220} viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice">
+      <Rect width={360} height={220} fill={palette.mapBg} />
+      <Path
+        d="M-10 56H370M-10 124H370M-10 182H370M68-10v240M176-10v240M286-10v240"
+        stroke="#FFFFFF"
+        strokeWidth={6}
+      />
+      <Path
+        d="M52 162c44-16 86-42 132-52 38-8 78-22 122-48"
+        fill="none"
+        stroke={palette.accent}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+      />
+      <Circle cx={52} cy={162} r={8} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3.5} />
+      <Circle cx={306} cy={62} r={9} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3.5} />
+    </Svg>
+  );
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <TravelHeader
+        modeTag={isPrimaryStay ? 'MY STAY' : 'MY PLACE'}
+        palette={palette}
+        onBack={() => router.back()}
+        onSos={() => router.push('/sos')}
+      />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.titleBlock}>
+          <Text style={styles.eyebrow}>{isPrimaryStay ? 'GETTING BACK' : 'HEADING TO'}</Text>
+          <Text style={styles.headline}>{targetPlace.name}</Text>
+          <Text style={styles.addressLine} numberOfLines={2}>
+            {targetPlace.address}
+          </Text>
+        </View>
+
+        <View style={styles.mapCard}>
+          <TravelMapCanvas
+            palette={palette}
+            height={200}
+            origin={[originPlace.longitude, originPlace.latitude]}
+            destination={[targetPlace.longitude, targetPlace.latitude]}
+            routePoints={activeRoutePoints}
+            bottomPadding={44}
+            fallback={svgFallback}
+          />
+          <View style={styles.etaBadge}>
+            <View style={[styles.etaDot, { backgroundColor: palette.accent }]} />
+            <Text style={styles.etaBadgeText}>
+              {rideMode === 'transit'
+                ? `Transit · Arrive ~${arrivalTime}`
+                : `${etaMinutes} min · Arrive ${arrivalTime}${activeDistanceKm ? ` · ${activeDistanceKm.toFixed(1)} km` : ''}`}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.modeRow}>
+          {([
+            { id: 'cab' as const, label: 'Ride / Cab' },
+            { id: 'walk' as const, label: 'Walk' },
+            { id: 'transit' as const, label: 'Transit' },
+          ]).map(item => {
+            const selected = rideMode === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => setRideMode(item.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.modePill,
+                  selected && { backgroundColor: palette.mist, borderColor: palette.accent },
+                  pressed && { opacity: 0.78 },
+                ]}
+              >
+                <Strong
+                  style={
+                    selected
+                      ? { ...styles.modeLabel, color: palette.mistInk }
+                      : styles.modeLabel
+                  }
+                >
+                  {item.label}
+                </Strong>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.audienceCard}>
+          {circleMemberNames.length > 0 ? (
+            <AvatarStack names={circleMemberNames} size={32} />
+          ) : (
+            <View style={[styles.circleIcon, { backgroundColor: palette.mist }]}>
+              <Icon name="people-outline" tint={palette.mistInk} size={17} />
+            </View>
+          )}
+          <View style={styles.audienceCopy}>
+            <Strong style={{ fontSize: 14 }}>
+              {primaryCircle ? primaryCircle.name : 'Choose a circle'}
+            </Strong>
+            <Quiet style={{ fontSize: 12.5 }}>
+              {primaryCircle
+                ? `Notifies this circle: departure, ETA (${arrivalTime}) & arrival`
+                : 'Uses your Halo live Journey tracker once a circle is added'}
+            </Quiet>
+          </View>
+        </View>
+
+        <View style={styles.quickRow}>
+          <Pressable
+            onPress={() => setDriverCardOpen(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.78 }]}
+          >
+            <TravelGlyph name="home" tint={palette.mistInk} size={17} />
+            <Strong style={styles.quickLabel}>Show to driver</Strong>
+          </Pressable>
+          <Pressable
+            onPress={openExternalMaps}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.quickBtn, pressed && { opacity: 0.78 }]}
+          >
+            <TravelGlyph name="navigation" tint={palette.mistInk} size={17} />
+            <Strong style={styles.quickLabel}>Directions</Strong>
+          </Pressable>
+        </View>
+
+        <Notice text={error} />
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <TravelPrimaryButton
+          label={busy ? 'Starting journey…' : `Start journey · ${arrivalTime}`}
+          palette={palette}
+          onPress={() => {
+            if (!busy) void handleStartJourney();
+          }}
+        />
+      </View>
+
+      <Modal
+        visible={driverCardOpen}
+        animationType="slide"
+        onRequestClose={() => setDriverCardOpen(false)}
+      >
+        <SafeAreaView edges={['top', 'bottom']} style={styles.driverModal}>
+          <View style={styles.driverTop}>
+            <Text style={styles.eyebrow}>SHOW TO DRIVER</Text>
+            <Pressable
+              onPress={() => setDriverCardOpen(false)}
+              accessibilityRole="button"
+              style={styles.closeBtn}
+            >
+              <Icon name="close-circle-outline" size={20} tint={color.ink} />
+            </Pressable>
+          </View>
+          <View style={styles.driverBody}>
+            {localDriverNote ? (
+              <Text style={styles.driverPrompt}>{localDriverNote}</Text>
+            ) : null}
+            <Text style={styles.driverPlaceName}>{targetPlace.name}</Text>
+            <Text style={styles.driverAddress}>{targetPlace.address}</Text>
+            <View style={styles.driverActionRow}>
+              <Pressable
+                onPress={() => void handleCopyDriverAddress()}
+                accessibilityRole="button"
+                style={[styles.driverPhonePill, { backgroundColor: palette.mist }]}
+              >
+                <TravelGlyph
+                  name={addressCopied ? 'check' : 'pin'}
+                  tint={palette.mistInk}
+                  size={16}
+                />
+                <Strong style={{ color: palette.mistInk, fontSize: 15 }}>
+                  {addressCopied ? 'Copied' : 'Copy address'}
+                </Strong>
+              </Pressable>
+              {chosenSafe?.phone ? (
+                <Pressable
+                  onPress={() =>
+                    void Linking.openURL(`tel:${chosenSafe.phone!.replace(/\s+/g, '')}`).catch(() => undefined)
+                  }
+                  accessibilityRole="button"
+                  style={[styles.driverPhonePill, { backgroundColor: palette.softBg, borderWidth: 1, borderColor: color.line }]}
+                >
+                  <TravelGlyph name="phone" tint={color.ink} size={16} />
+                  <Strong style={{ color: color.ink, fontSize: 15 }}>
+                    Call reception
+                  </Strong>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+          <Pressable
+            onPress={() => setDriverCardOpen(false)}
+            style={styles.driverDoneBtn}
+          >
+            <Strong style={{ fontSize: 15 }}>Done</Strong>
+          </Pressable>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 14,
+  },
+  titleBlock: { gap: 4 },
+  eyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: color.muted,
+  },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.9,
+    color: color.ink,
+  },
+  addressLine: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    lineHeight: 20,
+    color: color.muted,
+  },
+  mapCard: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#EFEAF6',
+    position: 'relative',
+  },
+  etaBadge: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 252, 250, 0.96)',
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  etaDot: { width: 7, height: 7, borderRadius: 4 },
+  etaBadgeText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: color.ink,
+  },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modePill: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeLabel: { fontSize: 13 },
+  audienceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 17,
+    padding: 13,
+  },
+  circleIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  audienceCopy: { flex: 1, gap: 2 },
+  quickRow: { flexDirection: 'row', gap: 10 },
+  quickBtn: {
+    flex: 1,
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+  },
+  quickLabel: { fontSize: 14 },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: color.paper,
+    borderTopWidth: 1,
+    borderColor: color.line,
+  },
+  driverModal: {
+    flex: 1,
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 26,
+    paddingVertical: 18,
+    justifyContent: 'space-between',
+  },
+  driverTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: color.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverBody: { gap: 18 },
+  driverPrompt: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 20,
+    lineHeight: 28,
+    color: color.muted,
+  },
+  driverPlaceName: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 40,
+    lineHeight: 46,
+    letterSpacing: -1.1,
+    color: color.ink,
+  },
+  driverAddress: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 22,
+    lineHeight: 30,
+    color: color.ink,
+  },
+  driverActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  driverPhonePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  driverDoneBtn: {
+    minHeight: 50,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: color.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

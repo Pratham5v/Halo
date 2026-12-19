@@ -43,8 +43,10 @@ export function TravelArrivalScreen() {
   const handleBackToDaybook = () => {
     if (!isFinalStop) {
       setStopIndex(arrivedIndex + 1);
+      router.navigate('/');
+      return;
     }
-    router.navigate('/');
+    router.replace('/travel-city-arrival');
   };
 
   return (
@@ -131,7 +133,7 @@ export function TravelArrivalScreen() {
 
       <View style={styles.footer}>
         <TravelPrimaryButton
-          label={isFinalStop ? 'Back to Travel Daybook' : `Continue to ${nextStop.title}`}
+          label={isFinalStop ? 'Open local companion' : `Continue to ${nextStop.title}`}
           icon={isFinalStop ? 'check' : 'arrow-right'}
           palette={palette}
           onPress={handleBackToDaybook}

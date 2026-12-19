@@ -1,0 +1,259 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+
+import {
+  TravelGlyph,
+  TravelHeader,
+  TravelPrimaryButton,
+} from '../../components/TravelChrome';
+import { AvatarStack, Quiet, Strong, color } from '../../components/ui';
+import { getCallWindowStatus } from '../../country-packs';
+import { useTravelAudience, useTravelMode } from '../../travel-mode';
+
+export function TravelCityArrivalScreen() {
+  const router = useRouter();
+  const {
+    palette,
+    tripScope,
+    countryPack,
+    homeTimezone,
+    destinationTimezone,
+    callWindowStartHour,
+    callWindowEndHour,
+    destinationPlace,
+    stayPlace,
+    markArrivedInCity,
+  } = useTravelMode();
+  const { audience } = useTravelAudience();
+
+  const [busy, setBusy] = useState(false);
+  const [notified, setNotified] = useState(false);
+
+  const clocks = getCallWindowStatus(
+    homeTimezone,
+    destinationTimezone,
+    new Date(),
+    callWindowStartHour,
+    callWindowEndHour,
+  );
+
+  const handleArriveAndNotify = async () => {
+    setBusy(true);
+    try {
+      await markArrivedInCity(true);
+      setNotified(true);
+      router.navigate('/');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleQuietContinue = async () => {
+    await markArrivedInCity(false);
+    router.navigate('/');
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <TravelHeader
+        modeTag={tripScope === 'abroad' ? countryPack.name.toUpperCase() : 'ARRIVED'}
+        palette={palette}
+        onBack={() => router.back()}
+        onSos={() => router.push('/sos')}
+      />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.badge, { backgroundColor: palette.mist }]}>
+          <TravelGlyph name="check" tint={palette.mistInk} size={13} />
+          <Text style={[styles.badgeText, { color: palette.mistInk }]}>
+            {tripScope === 'abroad' ? `Welcome to ${countryPack.name}` : 'Reached destination'}
+          </Text>
+        </View>
+
+        <View style={styles.titleBlock}>
+          <Text style={styles.headline}>Welcome to {destinationPlace.name}.</Text>
+          <Quiet style={styles.lede}>
+            Your local essentials are ready. Let trusted people know you’ve landed safely whenever you’d like.
+          </Quiet>
+        </View>
+
+        <View style={styles.factsPanel}>
+          <View style={styles.factRow}>
+            <View style={[styles.factIcon, { backgroundColor: palette.mist }]}>
+              <TravelGlyph name="rest" tint={palette.mistInk} size={17} />
+            </View>
+            <View style={styles.factCopy}>
+              <Text style={styles.factLabel}>Local time</Text>
+              <Strong style={styles.factValue}>{clocks.localTime}</Strong>
+              {tripScope === 'abroad' ? (
+                <Quiet style={{ fontSize: 12.5 }}>
+                  Home {clocks.homeTime} · {clocks.statusLabel}
+                </Quiet>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.factRow}>
+            <View style={[styles.factIcon, { backgroundColor: palette.mist }]}>
+              <TravelGlyph name="phone" tint={palette.mistInk} size={17} />
+            </View>
+            <View style={styles.factCopy}>
+              <Text style={styles.factLabel}>Emergency number</Text>
+              <Strong style={styles.factValue}>{countryPack.emergencyNumber}</Strong>
+              <Quiet style={{ fontSize: 12.5 }}>{countryPack.emergencySummary}</Quiet>
+            </View>
+          </View>
+
+          <View style={[styles.factRow, styles.lastRow]}>
+            <View style={[styles.factIcon, { backgroundColor: palette.mist }]}>
+              <TravelGlyph name="home" tint={palette.mistInk} size={17} />
+            </View>
+            <View style={styles.factCopy}>
+              <Text style={styles.factLabel}>Saved stay</Text>
+              <Strong style={styles.factValue}>{stayPlace.name}</Strong>
+              <Text style={styles.factSub} numberOfLines={1}>
+                {stayPlace.address}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {audience.peopleCount > 0 ? (
+          <View style={styles.circleCard}>
+            <AvatarStack names={audience.names} size={32} />
+            <Quiet style={{ flex: 1, fontSize: 13 }}>
+              <Strong style={{ fontSize: 13 }}>{audience.shortTitle}</Strong> get a short calm note when you send “I’ve arrived”.
+            </Quiet>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <TravelPrimaryButton
+          label={
+            notified
+              ? 'Sent ✓'
+              : busy
+                ? 'Sending…'
+                : audience.peopleCount > 0
+                  ? 'I’ve arrived · Send update'
+                  : 'Open daybook'
+          }
+          palette={palette}
+          onPress={() => {
+            if (busy) return;
+            if (audience.peopleCount > 0) void handleArriveAndNotify();
+            else void handleQuietContinue();
+          }}
+        />
+        <Pressable
+          onPress={() => void handleQuietContinue()}
+          accessibilityRole="button"
+          style={styles.skipBtn}
+        >
+          <Text style={styles.skipText}>Continue without sending</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 20,
+    gap: 16,
+  },
+  badge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  badgeText: { fontFamily: 'DMSans_700Bold', fontSize: 12 },
+  titleBlock: { gap: 6 },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: -1,
+    color: color.ink,
+  },
+  lede: { fontSize: 15, lineHeight: 22 },
+  factsPanel: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+  },
+  factRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderColor: color.line,
+  },
+  lastRow: { borderBottomWidth: 0 },
+  factIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  factCopy: { flex: 1, minWidth: 0, gap: 2 },
+  factLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: color.muted,
+  },
+  factValue: { fontSize: 16 },
+  factSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12.5,
+    color: color.muted,
+  },
+  circleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 17,
+    padding: 13,
+  },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.paper,
+    gap: 10,
+  },
+  skipBtn: {
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13.5,
+    color: color.muted,
+  },
+});
