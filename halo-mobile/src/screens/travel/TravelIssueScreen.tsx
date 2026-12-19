@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -116,6 +116,13 @@ export function TravelIssueScreen() {
   );
   const [hasExactGps, setHasExactGps] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const [sharedStatus, setSharedStatus] = useState<string | null>(null);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
@@ -175,7 +182,8 @@ export function TravelIssueScreen() {
         await Clipboard.setStringAsync(value);
       }
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2200);
     } catch {
       // Ignore if clipboard unavailable.
     }

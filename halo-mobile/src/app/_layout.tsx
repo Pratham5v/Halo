@@ -68,6 +68,13 @@ function Navigator() {
           <Stack.Screen name="travel-nearby" />
           <Stack.Screen name="travel-offline" />
           <Stack.Screen name="travel-arrival" />
+          <Stack.Screen name="travel-city-arrival" />
+          <Stack.Screen name="travel-stay" />
+          <Stack.Screen name="travel-local-help" />
+          <Stack.Screen name="travel-places" />
+          <Stack.Screen name="travel-phrases" />
+          <Stack.Screen name="travel-pocket-check" />
+          <Stack.Screen name="travel-walkthrough" />
           <Stack.Screen name="travel-help" />
           <Stack.Screen name="travel-issue" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />

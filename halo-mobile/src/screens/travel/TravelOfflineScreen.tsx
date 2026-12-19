@@ -15,7 +15,7 @@ import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../../user-preferences';
 
-const OFFLINE_NUMBERS = [
+const INDIA_OFFLINE_NUMBERS = [
   { label: 'National Emergency', number: '112' },
   { label: 'Ambulance', number: '108' },
   { label: 'Highway Helpline', number: '1033' },
@@ -30,6 +30,8 @@ export function TravelOfflineScreen() {
 
   const {
     palette,
+    countryPack,
+    pocketChecklist,
     offlineSaved,
     offlinePack,
     originPlace,
@@ -40,6 +42,18 @@ export function TravelOfflineScreen() {
     removeOfflineBundle,
     setTravelActive,
   } = useTravelMode();
+
+  const offlineNumbers = countryPack.embassy
+    ? [
+        { label: `${countryPack.name} Emergency`, number: countryPack.emergencyNumber },
+        { label: countryPack.embassy.shortName, number: countryPack.embassy.phone },
+        ...(countryPack.embassy.emergencyPhone
+          ? [{ label: 'Embassy emergency line', number: countryPack.embassy.emergencyPhone }]
+          : []),
+      ]
+    : INDIA_OFFLINE_NUMBERS;
+
+  const pocketDone = pocketChecklist.filter(item => item.checked).length;
 
   const [expandedItemId, setExpandedItemId] = useState<string | null>('stay-details');
   const [busy, setBusy] = useState(false);
@@ -114,7 +128,7 @@ export function TravelOfflineScreen() {
     {
       id: 'help-contacts',
       title: 'Help contacts',
-      detail: `${OFFLINE_NUMBERS.length} numbers + nearby places`,
+      detail: `${offlineNumbers.length} numbers + nearby places`,
       status: offlineSaved ? 'Saved' : 'Ready',
     },
   ];
@@ -229,10 +243,10 @@ export function TravelOfflineScreen() {
                       </View>
                     ) : (
                       <View style={styles.numbersList}>
-                        {OFFLINE_NUMBERS.map(entry => (
+                        {offlineNumbers.map(entry => (
                           <Pressable
                             key={entry.number}
-                            onPress={() => void Linking.openURL(`tel:${entry.number}`)}
+                            onPress={() => void Linking.openURL(`tel:${entry.number.replace(/\s+/g, '')}`)}
                             accessibilityRole="button"
                             style={({ pressed }) => [styles.numberRow, pressed && { opacity: 0.72 }]}
                           >
@@ -267,6 +281,27 @@ export function TravelOfflineScreen() {
               </View>
               <View style={[styles.savedPill, { backgroundColor: '#FAE9E5' }]}>
                 <Text style={[styles.savedText, { color: '#AE301D' }]}>View</Text>
+              </View>
+            </Pressable>
+          </View>
+
+          <View style={styles.kitCard}>
+            <Pressable
+              onPress={() => router.push('/travel-pocket-check')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.kitRow, pressed && { opacity: 0.78 }]}
+            >
+              <View style={[styles.kitIcon, { backgroundColor: palette.mist }]}>
+                <TravelGlyph name="check" tint={palette.mistInk} size={17} />
+              </View>
+              <View style={styles.kitCopy}>
+                <Strong style={styles.kitTitle}>Pocket check</Strong>
+                <Quiet style={styles.kitSub}>
+                  {pocketDone} of {pocketChecklist.length} essentials checked
+                </Quiet>
+              </View>
+              <View style={[styles.savedPill, { backgroundColor: palette.mist }]}>
+                <Text style={[styles.savedText, { color: palette.mistInk }]}>Open</Text>
               </View>
             </Pressable>
           </View>

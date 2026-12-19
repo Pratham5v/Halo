@@ -11,12 +11,12 @@ import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
 import { useTravelAudience, useTravelMode } from '../../travel-mode';
 
 type HelpOption = {
-  id: 'breakdown' | 'fuel' | 'flat-tyre' | 'unwell' | 'unsafe' | 'other';
+  id: 'breakdown' | 'fuel' | 'flat-tyre' | 'passport' | 'phone' | 'stranded' | 'unwell' | 'unsafe' | 'other';
   label: string;
   glyph: TravelGlyphName;
 };
 
-const HELP_OPTIONS: HelpOption[] = [
+const ROAD_OPTIONS: HelpOption[] = [
   { id: 'breakdown', label: 'Breakdown', glyph: 'car' },
   { id: 'fuel', label: 'Out of fuel', glyph: 'fuel' },
   { id: 'flat-tyre', label: 'Flat tyre', glyph: 'tyre' },
@@ -25,14 +25,33 @@ const HELP_OPTIONS: HelpOption[] = [
   { id: 'other', label: 'Something else', glyph: 'dots' },
 ];
 
+const ABROAD_OPTIONS: HelpOption[] = [
+  { id: 'passport', label: 'Lost passport or wallet', glyph: 'lock' },
+  { id: 'phone', label: 'Phone lost or stolen', glyph: 'phone' },
+  { id: 'unsafe', label: 'Feeling unsafe', glyph: 'shield' },
+  { id: 'unwell', label: 'Feeling unwell', glyph: 'medical' },
+  { id: 'stranded', label: 'Lost or stranded', glyph: 'navigation' },
+  { id: 'other', label: 'Something else', glyph: 'dots' },
+];
+
 export function TravelHelpScreen() {
   const router = useRouter();
-  const { palette, destinationPlace } = useTravelMode();
+  const { palette, tripScope, destinationPlace } = useTravelMode();
   const { audience } = useTravelAudience();
+
+  const options = tripScope === 'abroad' ? ABROAD_OPTIONS : ROAD_OPTIONS;
 
   const handlePick = (option: HelpOption) => {
     if (option.id === 'fuel') {
       router.push('/travel-disruption');
+      return;
+    }
+    if (option.id === 'passport' || option.id === 'phone') {
+      router.push({ pathname: '/travel-walkthrough', params: { kind: option.id } });
+      return;
+    }
+    if (option.id === 'stranded') {
+      router.push('/travel-stay');
       return;
     }
     router.push({ pathname: '/travel-issue', params: { kind: option.id } });
@@ -59,7 +78,7 @@ export function TravelHelpScreen() {
         </View>
 
         <View style={styles.grid}>
-          {HELP_OPTIONS.map(option => (
+          {options.map(option => (
             <Pressable
               key={option.id}
               onPress={() => handlePick(option)}

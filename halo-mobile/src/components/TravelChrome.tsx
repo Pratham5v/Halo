@@ -28,7 +28,10 @@ export type TravelGlyphName =
   | 'tyre'
   | 'medical'
   | 'shield'
-  | 'dots';
+  | 'dots'
+  | 'expand'
+  | 'speaker'
+  | 'stop';
 
 export function TravelGlyph({
   name,
@@ -120,6 +123,31 @@ export function TravelGlyph({
           <Circle cx={12} cy={12} r={1.4} fill={tint} />
           <Circle cx={17.5} cy={12} r={1.4} fill={tint} />
         </>
+      ) : name === 'expand' ? (
+        <Path
+          d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"
+          stroke={tint}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : name === 'speaker' ? (
+        <>
+          <Path
+            d="M11 5 6 9H3v6h3l5 4V5Z"
+            stroke={tint}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"
+            stroke={tint}
+            strokeWidth={1.7}
+            strokeLinecap="round"
+          />
+        </>
+      ) : name === 'stop' ? (
+        <Rect x={7} y={7} width={10} height={10} rx={2} fill={tint} />
       ) : (
         <Path d="M4 12h15m-6-6 6 6-6 6" stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       )}
@@ -286,9 +314,7 @@ export const MiniTripMap = memo(function MiniTripMap({
 export const DaybookCityMap = memo(function DaybookCityMap({
   palette,
   dayPill,
-  stopsPlannedLabel,
   activeStopLabel,
-  updatedLabel,
   stopIndex,
   height = 306,
   originCoord,
@@ -296,13 +322,15 @@ export const DaybookCityMap = memo(function DaybookCityMap({
   userLocation,
   stopMarkers = [],
   routePoints,
+  offlineBadgeLabel,
   onNeedHand,
+  bottomOffset = 40,
 }: {
   palette: TravelPalette;
   dayPill: string;
-  stopsPlannedLabel: string;
+  stopsPlannedLabel?: string;
   activeStopLabel: string;
-  updatedLabel: string;
+  updatedLabel?: string;
   stopIndex: number;
   height?: number;
   originCoord?: Coordinate | null;
@@ -310,7 +338,9 @@ export const DaybookCityMap = memo(function DaybookCityMap({
   userLocation?: Coordinate | null;
   stopMarkers?: { id: string; coordinate: Coordinate; selected?: boolean }[];
   routePoints?: Coordinate[] | null;
+  offlineBadgeLabel?: string | null;
   onNeedHand?: () => void;
+  bottomOffset?: number;
 }) {
   const pinCoords =
     stopIndex === 1
@@ -319,7 +349,7 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         ? { left: '54%' as const, top: '42%' as const, labelLeft: '24%' as const, labelTop: '44%' as const }
         : { left: '70%' as const, top: '27%' as const, labelLeft: '41%' as const, labelTop: '29%' as const };
 
-  const showSvgOverlays = !hasTravelRealMaps || (!routePoints?.length && !destinationCoord);
+  const showSvgOverlays = !hasTravelRealMaps || (!routePoints?.length && !destinationCoord && !stopMarkers.length);
 
   const svgFallback = (
     <>
@@ -390,7 +420,7 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         markers={stopMarkers.map(item => ({ ...item, kind: 'stop' as const }))}
         routePoints={routePoints}
         interactive
-        bottomPadding={56}
+        bottomPadding={Math.max(56, Math.min(260, bottomOffset + 16))}
         fallback={svgFallback}
       />
 
@@ -399,30 +429,44 @@ export const DaybookCityMap = memo(function DaybookCityMap({
           <View style={[styles.tripDot, { backgroundColor: palette.accent }]} />
           <Text style={styles.tripMetaText}>{dayPill}</Text>
         </View>
-        <View style={styles.tripMetaPill}>
-          <Text style={styles.tripMetaText}>{stopsPlannedLabel}</Text>
-        </View>
+        {!showSvgOverlays ? (
+          <View style={styles.tripMetaPill}>
+            <Text numberOfLines={1} style={styles.tripMetaNextText}>
+              NEXT · {activeStopLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
-      {!showSvgOverlays ? (
-        <View style={[styles.mapLandmarkTag, { left: 14, top: 56 }]}>
-          <Text style={styles.mapLandmarkText}>NEXT · {activeStopLabel}</Text>
-        </View>
-      ) : null}
-
-      <View pointerEvents="box-none" style={styles.mapBottomRow}>
-        <View style={styles.mapCaptionPill}>
-          <Text numberOfLines={1} style={styles.mapCaptionText}>{updatedLabel}</Text>
-        </View>
+      <View pointerEvents="box-none" style={[styles.mapBottomRow, { bottom: bottomOffset }]}>
+        {offlineBadgeLabel ? (
+          <View style={[styles.mapCaptionPill, styles.offlineCaptionPill]}>
+            <View style={styles.offlineDot} />
+            <Text numberOfLines={1} style={[styles.mapCaptionText, styles.offlineCaptionText]}>
+              {offlineBadgeLabel}
+            </Text>
+          </View>
+        ) : (
+          <View />
+        )}
         {onNeedHand ? (
           <Pressable
             onPress={onNeedHand}
             accessibilityRole="button"
             accessibilityLabel="Need a hand"
-            style={({ pressed }) => [styles.needHandPill, pressed && { opacity: 0.78 }]}
+            style={({ pressed }) => [
+              styles.needHandPill,
+              {
+                backgroundColor: palette.mist,
+                borderColor: palette.dashBorder,
+              },
+              pressed && { opacity: 0.78 },
+            ]}
           >
             <TravelGlyph name="shield" tint={palette.mistInk} size={14} />
-            <Text style={styles.needHandText}>Need a hand?</Text>
+            <Text style={[styles.needHandText, { color: palette.mistInk }]}>
+              Need a hand?
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -825,6 +869,13 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: color.ink,
   },
+  tripMetaNextText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.4,
+    color: color.ink,
+    maxWidth: 185,
+  },
   mapPinWrap: {
     position: 'absolute',
     width: 44,
@@ -868,15 +919,32 @@ const styles = StyleSheet.create({
   },
   mapCaptionPill: {
     flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: 'rgba(255, 252, 250, 0.92)',
   },
+  offlineCaptionPill: {
+    backgroundColor: '#FEF4E2',
+    borderWidth: 1,
+    borderColor: '#EBD1A0',
+  },
+  offlineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#A96B11',
+  },
   mapCaptionText: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 11,
     color: color.muted,
+  },
+  offlineCaptionText: {
+    color: '#7A4C09',
   },
   needHandPill: {
     flexDirection: 'row',
