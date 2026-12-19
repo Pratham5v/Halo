@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 
 import { TravelAudienceSheet } from '../../components/TravelAudienceSheet';
 import { DaybookCityMap, TravelGlyph, TravelHeader } from '../../components/TravelChrome';
+import { TravelPostcardSheet } from '../../components/TravelPostcardSheet';
 import { TravelTimesSheet } from '../../components/TravelTimesSheet';
 import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
 import { formatClockLabel, getCallWindowStatus } from '../../country-packs';
@@ -52,6 +53,7 @@ export function TravelDaybookScreen() {
 
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [timesOpen, setTimesOpen] = useState(false);
+  const [postcardOpen, setPostcardOpen] = useState(false);
   const [sheetDetent, setSheetDetent] = useState<'peek' | 'resting' | 'expanded'>('resting');
   const expanded = sheetDetent === 'expanded';
   const [userLocation, setUserLocation] = useState<Coordinate | null>(null);
@@ -648,6 +650,23 @@ export function TravelDaybookScreen() {
               ) : null}
 
               <Pressable
+                onPress={() => setPostcardOpen(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
+              >
+                <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
+                  <TravelGlyph name="camera" tint={palette.mistInk} size={16} />
+                </View>
+                <View style={styles.stopCopy}>
+                  <Strong style={{ fontSize: 14 }}>Send a postcard</Strong>
+                  <Quiet style={{ fontSize: 12.5 }}>
+                    Share a moment, short line or snapshot with your circle
+                  </Quiet>
+                </View>
+                <Icon name="chevron-forward" tint={color.ink} size={16} />
+              </Pressable>
+
+              <Pressable
                 onPress={() => setTimesOpen(true)}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
@@ -806,6 +825,10 @@ export function TravelDaybookScreen() {
 
       {timesOpen ? (
         <TravelTimesSheet visible onClose={() => setTimesOpen(false)} />
+      ) : null}
+
+      {postcardOpen ? (
+        <TravelPostcardSheet visible onClose={() => setPostcardOpen(false)} />
       ) : null}
     </SafeAreaView>
   );

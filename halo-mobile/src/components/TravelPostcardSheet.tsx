@@ -1,0 +1,716 @@
+import { requireOptionalNativeModule } from 'expo';
+import * as SecureStore from 'expo-secure-store';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import type { TravelPostcardPayload } from '../api';
+import {
+  compressImageWeb,
+  isSupportedRasterDataUrl,
+  normalizePostcardImage,
+} from '../postcard-image';
+import { TravelAudienceSheet } from './TravelAudienceSheet';
+import { TravelGlyph, TravelPrimaryButton } from './TravelChrome';
+import { AvatarStack, Icon, Notice, Quiet, Strong, color } from './ui';
+import { getCallWindowStatus } from '../country-packs';
+import { useSession } from '../session';
+import { useTravelAudience, useTravelMode } from '../travel-mode';
+
+function getMomentsForHour(hour24: number): string[] {
+  if (hour24 >= 5 && hour24 < 12) {
+    return ['Slow morning', 'Heading out', 'At breakfast', 'All good'];
+  }
+  if (hour24 >= 12 && hour24 < 18) {
+    return ['Out exploring', 'Grabbing food', 'Taking a break', 'All good'];
+  }
+  return ['Back at my stay', 'At dinner', 'Winding down', 'All good'];
+}
+
+function customMomentsKey(userId: number) {
+  return `halo.postcard-custom-moments.${userId}`;
+}
+
+async function readCustomMoments(userId: number): Promise<string[]> {
+  try {
+    const raw =
+      Platform.OS === 'web'
+        ? globalThis.localStorage?.getItem(customMomentsKey(userId))
+        : await SecureStore.getItemAsync(customMomentsKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeCustomMoments(userId: number, items: string[]): Promise<void> {
+  const payload = JSON.stringify(items.slice(0, 12));
+  if (Platform.OS === 'web') globalThis.localStorage?.setItem(customMomentsKey(userId), payload);
+  else await SecureStore.setItemAsync(customMomentsKey(userId), payload).catch(() => undefined);
+}
+
+export function TravelPostcardSheet({
+  visible,
+  onClose,
+  onSent,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSent?: () => void;
+}) {
+  const { data } = useSession();
+  const userId = data?.me.id;
+  const {
+    palette,
+    tripScope,
+    destinationPlace,
+    stayPlace,
+    homeTimezone,
+    destinationTimezone,
+    postTripUpdate,
+    syncBusy,
+  } = useTravelMode();
+  const { audience } = useTravelAudience();
+
+  const localNow = useMemo(() => {
+    const now = new Date();
+    const status = getCallWindowStatus(homeTimezone, destinationTimezone, now);
+    let hour = now.getHours();
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: destinationTimezone,
+        hour: '2-digit',
+        hour12: false,
+      }).formatToParts(now);
+      hour = Number(parts.find(p => p.type === 'hour')?.value ?? hour) % 24;
+    } catch {
+      // Fallback to device hour.
+    }
+    return { timeLabel: status.localTime, hour };
+  }, [destinationTimezone, homeTimezone]);
+
+  const builtInMoments = useMemo(() => getMomentsForHour(localNow.hour), [localNow.hour]);
+  const [customMoments, setCustomMoments] = useState<string[]>([]);
+  const [moment, setMoment] = useState<string>(builtInMoments[0]);
+  const [note, setNote] = useState('');
+  const [includeArea, setIncludeArea] = useState(false);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [audienceOpen, setAudienceOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (userId === undefined) return;
+    void readCustomMoments(userId).then(items => {
+      if (active) setCustomMoments(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const cleanMoment = moment.trim();
+  const allPresets = useMemo(
+    () => [...new Set([...customMoments, ...builtInMoments])],
+    [builtInMoments, customMoments],
+  );
+  const canSaveCustomMoment =
+    cleanMoment.length >= 2 &&
+    !allPresets.some(item => item.toLowerCase() === cleanMoment.toLowerCase());
+
+  const areaLabel = cleanMoment.toLowerCase().includes('stay')
+    ? stayPlace.name
+    : destinationPlace.name;
+  const senderName = data?.me.first_name || 'You';
+  const timeChip = tripScope === 'abroad' ? `${localNow.timeLabel} local` : localNow.timeLabel;
+
+  const handleSaveCustomMoment = async () => {
+    if (!canSaveCustomMoment || userId === undefined) return;
+    const next = [cleanMoment, ...customMoments].slice(0, 8);
+    setCustomMoments(next);
+    await writeCustomMoments(userId, next);
+  };
+
+  const handleRemoveCustomMoment = async (value: string) => {
+    if (userId === undefined) return;
+    const next = customMoments.filter(item => item !== value);
+    setCustomMoments(next);
+    await writeCustomMoments(userId, next);
+  };
+
+  const handlePickPhoto = async () => {
+    setError(null);
+    try {
+      if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExponentImagePicker')) {
+        setError('Photo picker isn’t available on this build yet.');
+        return;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const ImagePicker: typeof import('expo-image-picker') = require('expo-image-picker');
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError('Allow photo access to attach a snapshot.');
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: Platform.OS === 'web' ? 0.8 : 0.25,
+        base64: true,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      const mime = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
+      let dataUrl = asset.base64 ? `data:${mime};base64,${asset.base64}` : asset.uri;
+      dataUrl = normalizePostcardImage(dataUrl);
+      if (Platform.OS === 'web' && dataUrl) {
+        dataUrl = await compressImageWeb(dataUrl, 960, 0.68);
+      }
+      if (!dataUrl || !isSupportedRasterDataUrl(dataUrl)) {
+        setError('Choose a JPEG, PNG or WebP photo.');
+        return;
+      }
+      if (dataUrl.length > 1_950_000) {
+        setError('That photo is still very large. Try cropping it closer or picking another photo.');
+        return;
+      }
+      setPhotoDataUrl(dataUrl);
+    } catch {
+      setError('Could not open photo picker right now.');
+    }
+  };
+
+  const handleSend = async () => {
+    if (syncBusy) return;
+    const headline = cleanMoment || builtInMoments[0];
+    setError(null);
+    const trimmedNote = note.trim();
+    const postcard: TravelPostcardPayload = {
+      moment: headline,
+      area: includeArea ? areaLabel : '',
+      local_time: timeChip,
+      note: trimmedNote,
+      photo_data_url: photoDataUrl ?? '',
+    };
+    const headerParts = [includeArea ? areaLabel : null, timeChip].filter(Boolean).join(' · ');
+    const summaryLine = trimmedNote ? `${headline} — ${trimmedNote}` : headline;
+    const readableBody = headerParts ? `${headerParts}: ${summaryLine}` : summaryLine;
+
+    const result = await postTripUpdate('postcard', undefined, readableBody, postcard);
+    if (result.deliveredCount === 0 && result.postedThreads.length === 0) {
+      setError('Couldn’t send right now. Check your connection or recipients.');
+      return;
+    }
+    setNote('');
+    setPhotoDataUrl(null);
+    onSent?.();
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.header}>
+            <View style={styles.headerCopy}>
+              <Text style={styles.eyebrow}>DAILY POSTCARD</Text>
+              <Text style={styles.headline}>Send a moment.</Text>
+            </View>
+            <Pressable
+              onPress={onClose}
+              accessibilityLabel="Close postcard"
+              style={styles.closeBtn}
+            >
+              <Icon name="close-circle-outline" tint={color.ink} size={20} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Hero Postcard — edit directly on the card */}
+            <View style={styles.postcard}>
+              {photoDataUrl ? (
+                <View style={styles.photoWrap}>
+                  <Image
+                    source={{ uri: photoDataUrl }}
+                    style={styles.photo}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.photoOverlayRow}>
+                    <Pressable
+                      onPress={() => void handlePickPhoto()}
+                      accessibilityRole="button"
+                      style={styles.photoPill}
+                    >
+                      <TravelGlyph name="camera" tint={color.ink} size={13} />
+                      <Text style={styles.photoPillText}>Change</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setPhotoDataUrl(null)}
+                      accessibilityLabel="Remove photo"
+                      style={styles.photoRemoveBtn}
+                    >
+                      <Icon name="close-circle-outline" tint={color.white} size={17} />
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => void handlePickPhoto()}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.photoEmpty,
+                    { backgroundColor: palette.softBg },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={[styles.photoIconCircle, { backgroundColor: palette.mist }]}>
+                    <TravelGlyph name="camera" tint={palette.mistInk} size={18} />
+                  </View>
+                  <Text style={[styles.photoEmptyTitle, { color: palette.mistInk }]}>
+                    Add a snapshot
+                  </Text>
+                  <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
+                </Pressable>
+              )}
+
+              <View style={styles.postcardBody}>
+                <View style={styles.stampRow}>
+                  <Text style={styles.stampText} numberOfLines={1}>
+                    {senderName.toUpperCase()} · {timeChip.toUpperCase()}
+                  </Text>
+                  <Pressable
+                    onPress={() => setIncludeArea(prev => !prev)}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: includeArea }}
+                    style={[
+                      styles.areaPill,
+                      includeArea ? { backgroundColor: palette.mist } : styles.areaPillOff,
+                    ]}
+                  >
+                    <TravelGlyph
+                      name="pin"
+                      tint={includeArea ? palette.mistInk : color.muted}
+                      size={11}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.areaPillText,
+                        { color: includeArea ? palette.mistInk : color.muted },
+                      ]}
+                    >
+                      {includeArea ? areaLabel : 'Area hidden'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.momentInputRow}>
+                  <TextInput
+                    value={moment}
+                    onChangeText={setMoment}
+                    placeholder="Write your own moment…"
+                    placeholderTextColor="#B6A8BA"
+                    style={styles.momentInput}
+                    maxLength={60}
+                  />
+                  <Icon name="pencil-outline" tint={color.muted} size={14} />
+                </View>
+
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Add a short line (optional)…"
+                  placeholderTextColor="#A999AE"
+                  style={styles.noteInput}
+                  multiline
+                  maxLength={220}
+                />
+              </View>
+            </View>
+
+            {/* Quick Moments + Save custom */}
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionLabel}>QUICK MOMENTS</Text>
+                {canSaveCustomMoment ? (
+                  <Pressable
+                    onPress={() => void handleSaveCustomMoment()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.saveLink, { color: palette.accent }]}>
+                      + Save “{cleanMoment.slice(0, 18)}{cleanMoment.length > 18 ? '…' : ''}”
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {allPresets.map(item => {
+                  const active = cleanMoment === item;
+                  const isCustom = customMoments.includes(item);
+                  return (
+                    <View
+                      key={item}
+                      style={[
+                        styles.chip,
+                        active && { backgroundColor: palette.accent, borderColor: palette.accent },
+                      ]}
+                    >
+                      <Pressable
+                        onPress={() => setMoment(item)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.chipText, active && { color: color.white }]}>
+                          {item}
+                        </Text>
+                      </Pressable>
+                      {isCustom ? (
+                        <Pressable
+                          onPress={() => void handleRemoveCustomMoment(item)}
+                          accessibilityLabel={`Remove saved moment ${item}`}
+                          style={styles.chipRemove}
+                        >
+                          <Text style={[styles.chipRemoveText, active && { color: color.white }]}>
+                            ×
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Audience selector — reuses TravelAudienceSheet */}
+            <Pressable
+              onPress={() => setAudienceOpen(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.audienceCard, pressed && { opacity: 0.78 }]}
+            >
+              {audience.names.length > 0 ? (
+                <AvatarStack names={audience.names} size={32} />
+              ) : (
+                <View style={[styles.audienceIcon, { backgroundColor: palette.mist }]}>
+                  <Icon name="people-outline" tint={palette.mistInk} size={17} />
+                </View>
+              )}
+              <View style={styles.audienceCopy}>
+                <Strong style={{ fontSize: 14.5 }}>{audience.title}</Strong>
+                <Quiet style={{ fontSize: 12.5 }}>
+                  {audience.peopleCount > 0
+                    ? `Sharing in Inbox · ${audience.countLabel}`
+                    : 'Choose who receives this postcard'}
+                </Quiet>
+              </View>
+              <View style={[styles.editPill, { backgroundColor: palette.mist }]}>
+                <Text style={[styles.editText, { color: palette.mistInk }]}>EDIT</Text>
+              </View>
+            </Pressable>
+
+            <Notice text={error} />
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <TravelPrimaryButton
+              label={syncBusy ? 'Sending…' : 'Send postcard'}
+              palette={palette}
+              onPress={() => void handleSend()}
+            />
+          </View>
+        </KeyboardAvoidingView>
+
+        {audienceOpen ? (
+          <TravelAudienceSheet visible onClose={() => setAudienceOpen(false)} />
+        ) : null}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 12,
+  },
+  headerCopy: { flex: 1, gap: 3 },
+  eyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: color.muted,
+  },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.9,
+    color: color.ink,
+  },
+  closeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  postcard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: '0 14px 28px rgba(48, 19, 51, 0.08)',
+  },
+  photoWrap: { position: 'relative' },
+  photo: {
+    width: '100%',
+    height: 196,
+    backgroundColor: '#EFEAF6',
+  },
+  photoOverlayRow: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  photoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 252, 250, 0.94)',
+  },
+  photoPillText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: color.ink,
+  },
+  photoRemoveBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(30, 18, 34, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoEmpty: {
+    height: 132,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.75)',
+  },
+  photoIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  photoEmptyTitle: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13.5,
+  },
+  photoEmptySub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: color.muted,
+  },
+  postcardBody: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 18,
+    gap: 8,
+  },
+  stampRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  stampText: {
+    flex: 1,
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    color: color.muted,
+  },
+  areaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 160,
+  },
+  areaPillOff: {
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  areaPillText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+  },
+  momentInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.7)',
+    paddingBottom: 6,
+  },
+  momentInput: {
+    flex: 1,
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: -0.5,
+    color: color.ink,
+    paddingVertical: 2,
+  },
+  noteInput: {
+    minHeight: 46,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: color.ink,
+    paddingTop: 2,
+    textAlignVertical: 'top',
+  },
+  section: { gap: 8 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  sectionLabel: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1,
+    color: color.muted,
+  },
+  saveLink: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+  },
+  chipRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  chipText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13,
+    color: color.ink,
+  },
+  chipRemove: {
+    paddingLeft: 2,
+  },
+  chipRemoveText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 14,
+    lineHeight: 16,
+    color: color.muted,
+  },
+  audienceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  audienceIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  audienceCopy: { flex: 1, minWidth: 0, gap: 1 },
+  editPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  editText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.6,
+  },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.paper,
+  },
+});

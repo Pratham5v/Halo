@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { MedicalIDCard, medicalIdSummaryLine } from '../../components/MedicalIDCard';
 import {
@@ -13,6 +13,7 @@ import {
 import { Icon, Quiet, Strong, color } from '../../components/ui';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
+import { TRIP_DOC_SLOTS, readTripDocs } from '../../trip-docs';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../../user-preferences';
 
 const INDIA_OFFLINE_NUMBERS = [
@@ -60,6 +61,20 @@ export function TravelOfflineScreen() {
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
   const [medicalOpen, setMedicalOpen] = useState(false);
+  const [docsCount, setDocsCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (userId === undefined) return;
+      void readTripDocs(userId).then(list => {
+        if (active) setDocsCount(list.length);
+      });
+      return () => {
+        active = false;
+      };
+    }, [userId]),
+  );
 
   useEffect(() => {
     let active = true;
@@ -302,6 +317,31 @@ export function TravelOfflineScreen() {
               </View>
               <View style={[styles.savedPill, { backgroundColor: palette.mist }]}>
                 <Text style={[styles.savedText, { color: palette.mistInk }]}>Open</Text>
+              </View>
+            </Pressable>
+          </View>
+
+          <View style={styles.kitCard}>
+            <Pressable
+              onPress={() => router.push('/travel-docs')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.kitRow, pressed && { opacity: 0.78 }]}
+            >
+              <View style={[styles.kitIcon, { backgroundColor: palette.mist }]}>
+                <TravelGlyph name="lock" tint={palette.mistInk} size={17} />
+              </View>
+              <View style={styles.kitCopy}>
+                <Strong style={styles.kitTitle}>Trip docs</Strong>
+                <Quiet style={styles.kitSub}>
+                  {docsCount > 0
+                    ? `${docsCount} of ${TRIP_DOC_SLOTS.length} saved · On this phone only`
+                    : 'Passport, visa & voucher · Never uploaded'}
+                </Quiet>
+              </View>
+              <View style={[styles.savedPill, { backgroundColor: docsCount > 0 ? '#E4F2ED' : palette.mist }]}>
+                <Text style={[styles.savedText, { color: docsCount > 0 ? '#16745D' : palette.mistInk }]}>
+                  {docsCount > 0 ? 'View' : 'Add'}
+                </Text>
               </View>
             </Pressable>
           </View>

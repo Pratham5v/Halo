@@ -74,6 +74,7 @@ function Navigator() {
           <Stack.Screen name="travel-places" />
           <Stack.Screen name="travel-phrases" />
           <Stack.Screen name="travel-pocket-check" />
+          <Stack.Screen name="travel-docs" />
           <Stack.Screen name="travel-walkthrough" />
           <Stack.Screen name="travel-help" />
           <Stack.Screen name="travel-issue" />

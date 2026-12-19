@@ -31,7 +31,8 @@ export type TravelGlyphName =
   | 'dots'
   | 'expand'
   | 'speaker'
-  | 'stop';
+  | 'stop'
+  | 'camera';
 
 export function TravelGlyph({
   name,
@@ -131,6 +132,16 @@ export function TravelGlyph({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+      ) : name === 'camera' ? (
+        <>
+          <Path
+            d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.3-1.8h5.2L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"
+            stroke={tint}
+            strokeWidth={1.7}
+            strokeLinejoin="round"
+          />
+          <Circle cx={12} cy={12.5} r={3.2} stroke={tint} strokeWidth={1.7} />
+        </>
       ) : name === 'speaker' ? (
         <>
           <Path

@@ -1,0 +1,332 @@
+import { useEffect, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+
+import { TravelGlyph, TravelHeader } from '../../components/TravelChrome';
+import { Icon, Notice, Quiet, Strong, color } from '../../components/ui';
+import { useSession } from '../../session';
+import { useTravelMode } from '../../travel-mode';
+import {
+  TRIP_DOC_SLOTS,
+  pickAndSaveTripDoc,
+  readTripDocs,
+  removeTripDoc,
+  type SavedTripDoc,
+  type TripDocSlotId,
+} from '../../trip-docs';
+
+export function TravelDocsScreen() {
+  const router = useRouter();
+  const { data } = useSession();
+  const userId = data?.me.id;
+  const { palette } = useTravelMode();
+
+  const [docs, setDocs] = useState<SavedTripDoc[]>([]);
+  const [viewingId, setViewingId] = useState<TripDocSlotId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busySlot, setBusySlot] = useState<TripDocSlotId | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (userId === undefined) return;
+    void readTripDocs(userId).then(list => {
+      if (active) setDocs(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const handleAddOrReplace = async (slotId: TripDocSlotId) => {
+    if (userId === undefined || busySlot) return;
+    setError(null);
+    setBusySlot(slotId);
+    try {
+      const result = await pickAndSaveTripDoc(userId, slotId);
+      if (result.error) setError(result.error);
+      if (result.docs) setDocs(result.docs);
+    } finally {
+      setBusySlot(null);
+    }
+  };
+
+  const handleRemove = async (slotId: TripDocSlotId) => {
+    if (userId === undefined) return;
+    const next = await removeTripDoc(userId, slotId);
+    setDocs(next);
+    if (viewingId === slotId) setViewingId(null);
+  };
+
+  const viewingSlot = TRIP_DOC_SLOTS.find(s => s.id === viewingId) ?? null;
+  const viewingDoc = viewingId ? docs.find(d => d.id === viewingId) ?? null : null;
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <TravelHeader
+        modeTag="DEVICE ONLY"
+        palette={palette}
+        onBack={() => router.back()}
+        onSos={() => router.push('/sos')}
+      />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.titleBlock}>
+          <Text style={styles.eyebrow}>
+            {docs.length} OF {TRIP_DOC_SLOTS.length} SAVED
+          </Text>
+          <Text style={styles.headline}>Trip docs.</Text>
+          <Quiet style={styles.lede}>
+            Keep key screenshots handy for immigration or check-in — stored only on this phone and cleared when your trip ends.
+          </Quiet>
+        </View>
+
+        <Notice text={error} />
+
+        <View style={styles.list}>
+          {TRIP_DOC_SLOTS.map(slot => {
+            const saved = docs.find(d => d.id === slot.id);
+            const busy = busySlot === slot.id;
+            return (
+              <Pressable
+                key={slot.id}
+                onPress={() => {
+                  if (saved) setViewingId(slot.id);
+                  else void handleAddOrReplace(slot.id);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={saved ? `View ${slot.title}` : `Add ${slot.title}`}
+                style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
+              >
+                {saved ? (
+                  <Image source={{ uri: saved.uri }} style={styles.thumb} resizeMode="cover" />
+                ) : (
+                  <View style={[styles.iconSlot, { backgroundColor: palette.mist }]}>
+                    <TravelGlyph
+                      name={slot.id === 'hotel' ? 'home' : 'lock'}
+                      tint={palette.mistInk}
+                      size={18}
+                    />
+                  </View>
+                )}
+
+                <View style={styles.copy}>
+                  <Strong style={styles.cardTitle}>{slot.title}</Strong>
+                  <Quiet style={{ fontSize: 12.5 }}>
+                    {saved
+                      ? `Added ${saved.addedAt || 'today'} · On this phone`
+                      : slot.subtitle}
+                  </Quiet>
+                </View>
+
+                <View
+                  style={[
+                    styles.actionPill,
+                    saved
+                      ? { backgroundColor: '#E4F2ED' }
+                      : { backgroundColor: palette.mist },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.actionText,
+                      { color: saved ? '#16745D' : palette.mistInk },
+                    ]}
+                  >
+                    {busy ? 'Saving…' : saved ? 'View' : 'Add'}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.privacyCard}>
+          <TravelGlyph name="lock" tint={color.muted} size={16} />
+          <Quiet style={{ flex: 1, fontSize: 12.5 }}>
+            Never uploaded to Halo servers or shared with your trip circle.
+          </Quiet>
+        </View>
+      </ScrollView>
+
+      <Modal
+        visible={Boolean(viewingDoc && viewingSlot)}
+        animationType="fade"
+        onRequestClose={() => setViewingId(null)}
+      >
+        <SafeAreaView edges={['top', 'bottom']} style={styles.viewerPage}>
+          <View style={styles.viewerTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.eyebrow}>ON THIS PHONE ONLY</Text>
+              <Text style={styles.viewerTitle}>{viewingSlot?.title}</Text>
+            </View>
+            <Pressable
+              onPress={() => setViewingId(null)}
+              accessibilityLabel="Close viewer"
+              style={styles.closeBtn}
+            >
+              <Icon name="close-circle-outline" tint={color.ink} size={22} />
+            </Pressable>
+          </View>
+
+          <View style={styles.viewerBody}>
+            {viewingDoc ? (
+              <Image
+                source={{ uri: viewingDoc.uri }}
+                style={styles.fullImage}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.viewerFooter}>
+            <Pressable
+              onPress={() => {
+                if (viewingId) void handleAddOrReplace(viewingId);
+              }}
+              accessibilityRole="button"
+              style={[styles.footerBtn, { backgroundColor: palette.mist }]}
+            >
+              <Strong style={{ color: palette.mistInk, fontSize: 14.5 }}>Replace</Strong>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                if (viewingId) void handleRemove(viewingId);
+              }}
+              accessibilityRole="button"
+              style={[styles.footerBtn, styles.removeBtn]}
+            >
+              <Strong style={{ color: '#972B33', fontSize: 14.5 }}>Remove</Strong>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 15,
+  },
+  titleBlock: { gap: 4 },
+  eyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: color.muted,
+  },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -1,
+    color: color.ink,
+  },
+  lede: { fontSize: 14.5, lineHeight: 20 },
+  list: { gap: 10 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  thumb: {
+    width: 60,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#EFEAF6',
+  },
+  iconSlot: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  cardTitle: { fontSize: 15 },
+  actionPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  actionText: { fontFamily: 'DMSans_700Bold', fontSize: 12.5 },
+  privacyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  viewerPage: {
+    flex: 1,
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  viewerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingBottom: 12,
+  },
+  viewerTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    lineHeight: 32,
+    color: color.ink,
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerBody: {
+    flex: 1,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#F6F1FA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullImage: {
+    width: '100%',
+    height: '100%',
+  },
+  viewerFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 14,
+  },
+  footerBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeBtn: {
+    backgroundColor: '#FAE9E5',
+  },
+});

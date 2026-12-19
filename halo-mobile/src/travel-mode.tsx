@@ -14,6 +14,7 @@ import type {
   NearbyTravelPlace,
   Place,
   TravelPocketCheckItemRecord,
+  TravelPostcardPayload,
   TravelSafePlaceRecord,
   TravelTripContactRecord,
   TravelTripInput,
@@ -38,6 +39,7 @@ import {
   clearPlacePrivateNotes,
   scheduleDailyImOkReminder,
 } from './travel-reminders';
+import { clearTripDocs } from './trip-docs';
 import {
   DEFAULT_TRAVEL_STATE,
   readPocketCheckTemplate,
@@ -323,6 +325,7 @@ type TravelContextValue = {
     kind: TripUpdateKind,
     stopIndexOverride?: number,
     message?: string,
+    postcard?: TravelPostcardPayload | null,
   ) => Promise<{ deliveredCount: number; postedThreads: string[] }>;
   markArrivedInCity: (notifyCircle?: boolean) => Promise<{ deliveredCount: number }>;
   updateSafePlaces: (places: TravelSafePlaceRecord[]) => Promise<void>;
@@ -849,7 +852,12 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
   );
 
   const postTripUpdate = useCallback(
-    async (kind: TripUpdateKind, stopIndexOverride?: number, message?: string) => {
+    async (
+      kind: TripUpdateKind,
+      stopIndexOverride?: number,
+      message?: string,
+      postcard?: TravelPostcardPayload | null,
+    ) => {
       setSyncError(null);
       if (!api || !activeTrip) {
         return { deliveredCount: 0, postedThreads: [] };
@@ -860,6 +868,7 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
           kind,
           stop_index: stopIndexOverride,
           message,
+          postcard: postcard ?? undefined,
         });
         setTrips(prev => prev.map(item => (item.id === result.trip.id ? result.trip : item)));
         if (kind === 'arrived_stop') {
@@ -1019,6 +1028,7 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
         setOfflinePack(null);
         await saveTravelOfflinePack(userId, null);
         await clearPlacePrivateNotes(userId);
+        await clearTripDocs(userId);
         await cancelDailyImOkReminder(userId);
       }
       await persist(current => ({
