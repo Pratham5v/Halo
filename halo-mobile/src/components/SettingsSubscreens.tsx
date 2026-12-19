@@ -6,7 +6,7 @@ import type { Circle } from '../api';
 import { MiniTripMap, TravelGlyph } from '../components/TravelChrome';
 import { modes, type TravelMode } from '../saved-journeys';
 import { useAction, useSession } from '../session';
-import { saveSOSPin } from '../sos-pin';
+import { saveDuressPin, saveSOSPin } from '../sos-pin';
 import { TRAVEL_PALETTES, useTravelMode } from '../travel-mode';
 import {
   DEFAULT_SOS_QUICK_MESSAGES,
@@ -20,11 +20,13 @@ import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong,
 export function PinSettings({
   userId,
   pin,
+  duressPin,
   onSaved,
   onBack,
 }: {
   userId: number;
   pin: string | null;
+  duressPin?: string | null;
   onSaved: (nextPin: string) => void;
   onBack: () => void;
 }) {
@@ -50,11 +52,79 @@ export function PinSettings({
         disabled={!/^\d{4}$/.test(nextPin) || nextPin !== confirmPin}
         onPress={() => void action.run(async () => {
           if (pin && currentPin !== pin) throw new Error('The current PIN is incorrect.');
+          if (duressPin && nextPin === duressPin) {
+            throw new Error('Your SOS PIN must be different from your Duress PIN.');
+          }
           await saveSOSPin(userId, nextPin);
           onSaved(nextPin);
           onBack();
         })}
       />
+    </Page>
+  );
+}
+
+export function DuressPinSettings({
+  userId,
+  pin,
+  duressPin,
+  onSaved,
+  onBack,
+}: {
+  userId: number;
+  pin: string | null;
+  duressPin: string | null;
+  onSaved: (nextPin: string | null) => void;
+  onBack: () => void;
+}) {
+  const action = useAction();
+  const [nextPin, setNextPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+
+  return (
+    <Page onBack={action.busy ? undefined : onBack}>
+      <Title compact>{duressPin ? 'Duress PIN' : 'Set Duress PIN'}</Title>
+      <Copy>
+        An optional second 4-digit PIN. Entering it on the SOS screen looks like a normal cancel on this phone, while silently keeping your alert and location active for your circle.
+      </Copy>
+      <View style={styles.noticeCard}>
+        <Strong style={{ fontSize: 13.5, color: color.lilacText }}>
+          {duressPin ? 'Duress PIN is enabled' : 'How it protects you'}
+        </Strong>
+        <Quiet>
+          {pin
+            ? 'Choose four digits that are different from your regular SOS cancel PIN. Nothing on the SOS keypad will reveal this PIN.'
+            : 'Set your regular SOS PIN first so your Duress PIN can work alongside it.'}
+        </Quiet>
+      </View>
+      <Notice text={action.error} />
+      <Field label="Duress PIN" value={nextPin} onChangeText={setNextPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+      <Field label="Confirm Duress PIN" value={confirmPin} onChangeText={setConfirmPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+      <Button
+        label={duressPin ? 'Update Duress PIN' : 'Save Duress PIN'}
+        icon="checkmark"
+        busy={action.busy}
+        disabled={!pin || !/^\d{4}$/.test(nextPin) || nextPin !== confirmPin}
+        onPress={() => void action.run(async () => {
+          if (!pin) throw new Error('Set your regular SOS PIN first.');
+          if (nextPin === pin) throw new Error('Duress PIN must be different from your SOS PIN.');
+          await saveDuressPin(userId, nextPin);
+          onSaved(nextPin);
+          onBack();
+        })}
+      />
+      {duressPin ? (
+        <Button
+          label="Turn off Duress PIN"
+          variant="secondary"
+          disabled={action.busy}
+          onPress={() => void action.run(async () => {
+            await saveDuressPin(userId, null);
+            onSaved(null);
+            onBack();
+          })}
+        />
+      ) : null}
     </Page>
   );
 }

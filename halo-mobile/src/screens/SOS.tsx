@@ -13,13 +13,15 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ApiError, type EmergencyContact, type SOSIncident, type SOSLocation } from '../api';
+import { MedicalIDCard } from '../components/MedicalIDCard';
 import { PersonalConversation } from '../components/PersonalConversation';
 import { PreviewMap } from '../components/RealJourneyMap';
 import { SOSLocationDetails } from '../components/SOSLocationDetails';
 import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
-import { readSOSPin } from '../sos-pin';
+import { readDuressPin, readSOSPin } from '../sos-pin';
+import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
 import { NearbyHelp } from './NearbyHelp';
 import { SOSContacts } from './SOSContacts';
 
@@ -33,15 +35,19 @@ const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
-  const { api, data, isDemo, employee, refresh } = useSession();
+  const { api, data, isDemo, employee, account, refresh } = useSession();
   const action = useAction();
   const run = action.run;
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
-  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | null>(null);
+  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | 'medical-id' | null>(null);
   const [chatTarget, setChatTarget] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [pin, setPin] = useState<string | null>(null);
+  const [duressPin, setDuressPin] = useState<string | null>(null);
+  const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
+  const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
+  const duressHiddenRef = useRef(false);
   const [digits, setDigits] = useState('');
   const [pinError, setPinError] = useState('');
   const [notice, setNotice] = useState('');
@@ -74,7 +80,7 @@ export default function SOS() {
       void api.sosIncidents().then(items => {
         if (!current) return;
         const active = items.find(item => item.status === 'active');
-        if (active) { setIncident(active); setMode('active'); }
+        if (active && !duressHiddenRef.current) { setIncident(active); setMode('active'); }
       }).catch(() => { if (current) setNotice('Halo couldn’t check for an active SOS.'); });
     }
     return () => { current = false; };
@@ -82,11 +88,22 @@ export default function SOS() {
 
   useEffect(() => {
     let current = true;
-    if (userId !== undefined) void readSOSPin(userId).catch(() => null).then(value => {
-      if (current) setPin(value ?? (isDemo ? '1234' : null));
-    });
+    if (userId !== undefined) {
+      void Promise.all([
+        readSOSPin(userId).catch(() => null),
+        readDuressPin(userId).catch(() => null),
+        readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
+        readAvatarChoice(userId).catch(() => null),
+      ]).then(([value, duressValue, med, choice]) => {
+        if (!current) return;
+        setPin(value ?? (isDemo ? '1234' : null));
+        setDuressPin(duressValue);
+        setMedicalId(med);
+        setAvatarChoice(choice);
+      });
+    }
     return () => { current = false; };
-  }, [userId, isDemo]);
+  }, [account, userId, isDemo]);
 
   const send = useCallback(async () => {
     if (!api || sent.current) return;
@@ -179,6 +196,42 @@ export default function SOS() {
     });
   }
 
+  function triggerSilentDuress() {
+    duressHiddenRef.current = true;
+    const wasSending = mode === 'sending';
+    const pendingReading = locationAttempt.current;
+    locationAttempt.current = null;
+    setLocationPending(false);
+    setPanel(null);
+    setMode('ready');
+    setDigits('');
+    setPinError('');
+    setNotice(wasSending ? 'SOS cancelled.' : 'SOS closed. You’re marked safe.');
+
+    if (!api) return;
+    if (wasSending && !sent.current) {
+      sent.current = true;
+      void api.startSOS(journeyId, shiftId).catch(error => {
+        if (journeyId && error instanceof ApiError && error.status === 404) {
+          return api.startSOS(undefined, shiftId);
+        }
+        throw error;
+      }).then(async active => {
+        setIncident(active);
+        const loc = (pendingReading ? await pendingReading.catch(() => null) : null)
+          ?? (await readSOSLocation().catch(() => null));
+        if (loc && !active.location) {
+          await api.attachSOSLocation(active.id, loc).catch(() => undefined);
+        }
+      }).catch(() => undefined);
+    } else if (incident) {
+      // Keep the incident ACTIVE on the server and silently refresh location.
+      void readSOSLocation()
+        .then(loc => api.attachSOSLocation(incident.id, loc))
+        .catch(() => undefined);
+    }
+  }
+
   function pressDigit(value: string) {
     if (action.busy || (mode === 'sending' && (sent.current || Date.now() >= deadline))) return;
     setPinError('');
@@ -186,6 +239,10 @@ export default function SOS() {
     const next = digits + value;
     if (next.length < 4) { setDigits(next); return; }
     setDigits('');
+    if (duressPin && next === duressPin) {
+      triggerSilentDuress();
+      return;
+    }
     if (next !== pin) { setPinError('That PIN didn’t match.'); return; }
     if (mode === 'sending') cancel();
     else resolve();
@@ -201,6 +258,24 @@ export default function SOS() {
   if (chatTarget) return <PersonalConversation {...chatTarget} sosActive={mode === 'active'} onBack={() => setChatTarget(null)} />;
 
   if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
+
+  if (panel === 'medical-id') {
+    const fullName = [data?.me.first_name, data?.me.last_name].filter(Boolean).join(' ') || 'Halo user';
+    return (
+      <MedicalIDCard
+        fullName={fullName}
+        phoneNumber={data?.me.phone_number || undefined}
+        portrait={avatarChoice ?? undefined}
+        medicalId={medicalId}
+        contacts={contacts}
+        onClose={() => setPanel(null)}
+        onEditProfile={() => {
+          setPanel(null);
+          router.navigate('/account');
+        }}
+      />
+    );
+  }
 
   if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
     onPin={setPin} onChange={next => { setContacts(next); void refresh(); }} onBack={() => setPanel(null)} />;
@@ -323,7 +398,10 @@ export default function SOS() {
       </View>
       {contacts.length ? <Button label="Alert my contacts" variant="secondary" icon="people-outline"
         onPress={() => { setPanel('reach-contacts'); setNotice(''); }} /> : null}
-      <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+      <View style={styles.secondaryLinks}>
+        <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => setPanel('medical-id')} />
+        <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+      </View>
       <Notice text={notice} />
       <View style={styles.actions}>
         <Button label="Call 112" icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone('tel:112')} />
@@ -361,7 +439,10 @@ export default function SOS() {
           <Tool label="Silent alert" icon="warning-outline" onPress={() => start(true)} disabled={!api} />
           <Tool label="Fake call" icon="call-outline" onPress={() => setPanel('fake')} />
         </View>
-        <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+        <View style={styles.secondaryLinks}>
+          <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => setPanel('medical-id')} />
+          <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+        </View>
         <Notice text={notice} />
       </View>
     </View>
@@ -707,4 +788,5 @@ const styles = StyleSheet.create({
   fake: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 25, minHeight: 375 },
   fakeTitle: { color: color.white, fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 55 },
   fakeActions: { flexDirection: 'row', gap: 12 },
+  secondaryLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 22 },
 });

@@ -6,6 +6,7 @@ import { demoAccounts, type EmergencyContact } from '../api';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
+  DuressPinSettings,
   JourneyDefaultsSettings,
   PhoneVisibilitySettings,
   PinSettings,
@@ -14,7 +15,7 @@ import {
 } from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useAction, useSession } from '../session';
-import { readSOSPin } from '../sos-pin';
+import { readDuressPin, readSOSPin } from '../sos-pin';
 import { useTravelMode } from '../travel-mode';
 import {
   DEFAULT_JOURNEY_PREFS,
@@ -30,7 +31,7 @@ import {
 import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
-type Subscreen = 'profile' | 'contacts' | 'pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | 'travel-color' | null;
+type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | 'travel-color' | null;
 
 export default function Account() {
   const { account } = useSession();
@@ -39,12 +40,13 @@ export default function Account() {
 
 function AccountContent() {
   const { mode } = useWorkMode();
-  const { travelActive, colorTheme, palette, setTravelActive } = useTravelMode();
+  const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const switchAction = useAction();
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [pin, setPin] = useState<string | null>(null);
+  const [duressPin, setDuressPin] = useState<string | null>(null);
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
@@ -59,13 +61,15 @@ function AccountContent() {
     const timer = setTimeout(() => {
       void Promise.all([
         readSOSPin(userId).catch(() => null),
+        readDuressPin(userId).catch(() => null),
         readQuickMessages(userId).catch(() => DEFAULT_SOS_QUICK_MESSAGES),
         readJourneyPrefs(userId).catch(() => DEFAULT_JOURNEY_PREFS),
         readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
         readAvatarChoice(userId).catch(() => null),
-      ]).then(([storedPin, msgs, prefs, med, choice]) => {
+      ]).then(([storedPin, storedDuressPin, msgs, prefs, med, choice]) => {
         if (!active) return;
         setPin(storedPin ?? (isDemo ? '1234' : null));
+        setDuressPin(storedDuressPin);
         setQuickMessages(msgs);
         setJourneyPrefs(prefs);
         setMedicalId(med);
@@ -109,7 +113,27 @@ function AccountContent() {
   }
 
   if (subscreen === 'pin' && userId !== undefined) {
-    return <PinSettings userId={userId} pin={pin} onSaved={setPin} onBack={() => setSubscreen(null)} />;
+    return (
+      <PinSettings
+        userId={userId}
+        pin={pin}
+        duressPin={duressPin}
+        onSaved={setPin}
+        onBack={() => setSubscreen(null)}
+      />
+    );
+  }
+
+  if (subscreen === 'duress-pin' && userId !== undefined) {
+    return (
+      <DuressPinSettings
+        userId={userId}
+        pin={pin}
+        duressPin={duressPin}
+        onSaved={setDuressPin}
+        onBack={() => setSubscreen(null)}
+      />
+    );
   }
 
   if (subscreen === 'quick-messages' && userId !== undefined) {
@@ -162,6 +186,12 @@ function AccountContent() {
                   detail={pin ? (isDemo && pin === '1234' ? '4-digit PIN set (demo 1234)' : '4-digit PIN set') : 'Protect SOS cancellation'}
                   leading={<Icon name="lock-closed-outline" tint={color.violet} />}
                   onPress={() => setSubscreen('pin')}
+                />
+                <Row
+                  title="Duress PIN"
+                  detail={duressPin ? 'Enabled · Silently keeps alert active' : 'Optional · Looks like a cancel'}
+                  leading={<Icon name="warning-outline" tint={color.violet} />}
+                  onPress={() => setSubscreen('duress-pin')}
                 />
                 <Row
                   title="Emergency contacts"
@@ -217,16 +247,18 @@ function AccountContent() {
 
               <Section title="Travel mode" panel>
                 <Row
-                  title={travelActive ? 'Open Travel Daybook' : 'Jaipur trip mode'}
+                  title={travelActive ? 'Open Travel Daybook' : prepared && activeTrip ? `Resume ${activeTrip.destination_label} trip` : 'Plan a trip'}
                   detail={
                     travelActive
-                      ? 'Jaipur trip is active · View map & stops'
-                      : 'Prepare Gurugram to Jaipur'
+                      ? `${activeTrip?.title || 'Trip'} is active · View map & stops`
+                      : activeTrip
+                        ? `${activeTrip.title} · View or edit trip plan`
+                        : 'Set route, stops, stay & who gets updates'
                   }
                   leading={<Icon name="route-outline" tint={palette.accent} />}
                   onPress={() => {
-                    if (travelActive) {
-                      router.navigate('/');
+                    if (travelActive || (prepared && activeTrip)) {
+                      void setTravelActive(true).then(() => router.navigate('/'));
                     } else {
                       router.push('/travel-prepare');
                     }
