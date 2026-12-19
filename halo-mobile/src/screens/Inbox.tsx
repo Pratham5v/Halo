@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Vibration, View } from 'react-native';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
-import { PersonalConversation } from '../components/PersonalConversation';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
@@ -38,7 +37,10 @@ function InboxContent() {
   const [notice, setNotice] = useState('');
   const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
   const [pickMessage, setPickMessage] = useState(false);
-  const [activeChat, setActiveChat] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
+  function openChat(chat: { thread: string; title: string; subtitle: string; avatarName?: string }) {
+    setPickMessage(false);
+    router.push({ pathname: '/conversation', params: { ...chat } });
+  }
   const [loadingContacts, setLoadingContacts] = useState(false);
   const seenPingId = useRef<number | null>(null);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
@@ -114,10 +116,6 @@ function InboxContent() {
     void Linking.openURL(`tel:${phone}`).catch(() => setNotice('Halo couldn’t open the phone dialer.'));
   }
 
-  if (activeChat) {
-    return <PersonalConversation {...activeChat} onBack={() => setActiveChat(null)} onSent={() => void loadAlerts()} />;
-  }
-
   return (
     <Page onSos={() => router.push('/sos')} onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
       refreshing={refreshing} contentStyle={styles.body} scrollOnlyWhenNeeded>
@@ -168,13 +166,13 @@ function InboxContent() {
             {data?.circles.map(circle => (
               <Row key={circle.id} title={circle.name} detail={`${circle.members.length} members`}
                 leading={<Icon name="people-outline" tint={color.violet} />}
-                onPress={() => { setPickMessage(false); setActiveChat({ thread: `circle:${circle.id}`, title: circle.name, subtitle: 'Circle conversation' }); }} />
+                onPress={() => { setPickMessage(false); openChat({ thread: `circle:${circle.id}`, title: circle.name, subtitle: 'Circle conversation' }); }} />
             ))}
             {members.map(member => {
               const name = member.name || 'Circle member';
               return <Row key={member.user_id} title={name} detail="Direct message"
                 leading={<Avatar name={name} size={34} />}
-                onPress={() => { setPickMessage(false); setActiveChat({ thread: `dm:${member.user_id}`, title: name, subtitle: 'Direct message', avatarName: name }); }} />;
+                onPress={() => { setPickMessage(false); openChat({ thread: `dm:${member.user_id}`, title: name, subtitle: 'Direct message', avatarName: name }); }} />;
             })}
             {data && !data.circles.length ? <Quiet>Join or create a Circle first to message.</Quiet> : null}
           </View>
@@ -201,7 +199,7 @@ function InboxContent() {
                 : <View style={styles.glyph}><Icon name="people-outline" tint={color.violet} size={17} /></View>}
               onPress={() => {
                 if (demoCircle) setDemoRead(true);
-                setActiveChat({ thread, title: circle.name, subtitle: `${circle.members.length} members` });
+                openChat({ thread, title: circle.name, subtitle: `${circle.members.length} members` });
               }} />;
           })}
           {members.map(member => {
@@ -213,7 +211,7 @@ function InboxContent() {
             const time = latest ? formatTime(latest.sent_at) : example?.time;
             return <Conversation key={member.user_id} title={name} detail={detail} time={time}
               leading={<Avatar name={name} size={38} />}
-              onPress={() => setActiveChat({ thread, title: name, subtitle: 'Direct message', avatarName: name })} />;
+              onPress={() => openChat({ thread, title: name, subtitle: 'Direct message', avatarName: name })} />;
           })}
           {data && !data.circles.length ? <Status label="No circles yet" detail="Add a Circle of Care to see your contacts here."
             icon="people-outline" /> : null}

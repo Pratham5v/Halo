@@ -56,6 +56,8 @@ function Navigator() {
         </Stack.Protected>
         <Stack.Protected guard={Boolean(account) && !needsOnboarding}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="conversation" />
+          <Stack.Screen name="work-conversation" />
           <Stack.Screen name="plan-journey" />
           <Stack.Screen name="saved-journeys" />
           <Stack.Screen name="all-journeys" options={{ presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } }} />

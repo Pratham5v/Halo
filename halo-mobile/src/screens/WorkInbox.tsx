@@ -16,14 +16,16 @@ const team = 'team';
 const isDemo = (feed:WorkFeed) => feed.id.startsWith('demo-');
 const shiftOf = (feed:WorkFeed) => shifts[Number(feed.id.slice(5))];
 
-export function WorkInbox() {
+export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
+  initialShift?: string; initialThread?: string; onClose?: () => void;
+} = {}) {
   const { api, account, employee, data } = useSession();
   const { complete, ready, checking, acknowledge, mayaSafe } = useWorkMode();
   const { workContact, workShift, workThread } = useLocalSearchParams<{workContact?:string; workShift?:string; workThread?:string}>();
   const [tab,setTab] = useState<typeof tabs[number]>(employee?'Messages':'Alerts');
-  const [choice,setChoice] = useState('');
+  const [choice,setChoice] = useState(initialShift);
   const [picker,setPicker] = useState(false);
-  const [thread,setThread] = useState('');
+  const [thread,setThread] = useState(initialThread);
   const [feeds,setFeeds] = useState<WorkFeed[]>([]);
   const [loaded,setLoaded] = useState(false);
   const [problem,setProblem] = useState('');
@@ -79,17 +81,13 @@ export function WorkInbox() {
       return;
     }
     if (workShift && workThread) {
-      setChoice(workShift);
-      setTab('Messages');
-      setThread(workThread);
       router.setParams({workShift:undefined,workThread:undefined});
+      router.push({ pathname: '/work-conversation', params: { shiftId: workShift, threadId: workThread } });
       return;
     }
     if (!workContact) return;
-    setChoice('demo-0');
-    setTab('Messages');
-    setThread('person-' + workContact);
     router.setParams({workContact:undefined});
+    router.push({ pathname: '/work-conversation', params: { shiftId: 'demo-0', threadId: 'person-' + workContact } });
   },[workContact,workShift,workThread,employee]));
   const feed = feeds.find(f => f.id === choice) ?? (!choice ?
     (employee ? feeds.find(f=>f.id===data?.shift?.id) : feeds.find(f=>f.alerts.some(e=>e.incident)) ??
@@ -98,11 +96,15 @@ export function WorkInbox() {
   const previews = useMemo(() => new Map(feed?.messages.map(m => [m.thread,m])), [feed]);
   const chat = (id:string) => {
     if (!feed) return;
-    setChoice(feed.id);
-    setTab('Messages');
-    setThread(id);
+    router.push({ pathname: '/work-conversation', params: { shiftId: feed.id, threadId: id } });
   };
-  const close = useCallback(() => setThread(''),[]);
+  const close = useCallback(() => {
+    if (onClose) onClose();
+    else setThread('');
+  },[onClose]);
+  if (initialThread && !feed) {
+    return <Page onBack={close}><Quiet>{problem || 'Loading conversation...'}</Quiet></Page>;
+  }
   if (feed && thread && (thread === team || feed.contacts.some(c => c.id === thread))) {
     return <Conversation key={feed.id + thread} feed={feed} thread={thread} close={close} reload={reload} problem={problem}/>;
   }

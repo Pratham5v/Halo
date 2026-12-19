@@ -44,8 +44,10 @@ module.exports = {
       ],
     }],
     "expo-secure-store",
+    ["expo-audio", { microphonePermission: "Allow Halo to record voice messages.", enableBackgroundPlayback: false, enableBackgroundRecording: false }],
     ["expo-image-picker", {
-      photosPermission: "Allow Halo to access your photos to choose a profile picture.",
+      photosPermission: "Allow Halo to access your photos for profile pictures and chat attachments.",
+      cameraPermission: "Allow Halo to take photos for chat.",
     }],
     ["expo-contacts", {
       contactsPermission: "Allow Halo to access your contacts to add emergency contacts.",
