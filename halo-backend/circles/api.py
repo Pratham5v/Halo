@@ -344,6 +344,39 @@ def parse_thread(raw_thread, user):
     raise ValidationError("Invalid conversation thread.")
 
 
+ALLOWED_IMAGE_PREFIXES = (
+    "data:image/jpeg;base64,",
+    "data:image/png;base64,",
+    "data:image/webp;base64,",
+)
+
+
+class CircleMessagePostcardSerializer(serializers.Serializer):
+    moment = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    area = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    local_time = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    note = serializers.CharField(max_length=400, required=False, allow_blank=True, default="")
+    photo_data_url = serializers.CharField(max_length=2000000, required=False, allow_blank=True, default="")
+
+    def validate_photo_data_url(self, value):
+        if value and not value.startswith(ALLOWED_IMAGE_PREFIXES):
+            raise serializers.ValidationError("Only JPEG, PNG or WebP image data URLs are allowed.")
+        return value
+
+
+class CircleMessageMediaSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["photo", "voice"])
+    data_url = serializers.CharField(max_length=2000000)
+    duration_ms = serializers.IntegerField(min_value=0, max_value=65000, required=False, default=0)
+
+    def validate(self, attrs):
+        url = attrs["data_url"]
+        prefixes = ALLOWED_IMAGE_PREFIXES if attrs["kind"] == "photo" else ("data:audio/mp4;base64,", "data:audio/m4a;base64,", "data:audio/webm;base64,", "data:audio/ogg;base64,")
+        if not url.startswith(prefixes):
+            raise serializers.ValidationError("Unsupported attachment format.")
+        return attrs
+
+
 class CircleMessageSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     thread = serializers.CharField(required=False)
@@ -351,6 +384,8 @@ class CircleMessageSerializer(serializers.Serializer):
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField()
     is_ping = serializers.BooleanField()
+    postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
+    media = CircleMessageMediaSerializer(required=False, allow_null=True)
     mine = serializers.BooleanField()
     sent_at = serializers.DateTimeField()
 
@@ -359,15 +394,18 @@ class MessageSendInput(serializers.Serializer):
     thread = serializers.CharField(max_length=64)
     body = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
     is_ping = serializers.BooleanField(required=False, default=False)
+    media = CircleMessageMediaSerializer(required=False, allow_null=True)
 
 
-def serialize_circle_message(msg, user_id, thread=None):
+def serialize_circle_message(msg, user_id, thread=None, include_attachments=True):
     data = {
         "id": msg.id,
         "body": msg.body,
         "sender_id": msg.sender_id,
         "sender_name": msg.sender.first_name or "Circle member",
         "is_ping": msg.is_ping,
+        "postcard": msg.postcard if include_attachments else None,
+        "media": msg.media if include_attachments else None,
         "mine": msg.sender_id == user_id,
         "sent_at": msg.sent_at,
     }
@@ -389,11 +427,12 @@ class MessageOverviewView(APIView):
         circle_msgs = (
             CircleMessage.objects.filter(circle_id__in=circle_ids)
             .select_related("sender")
+            .defer("postcard", "media")
             .annotate(rank=Window(RowNumber(), partition_by=["circle_id"], order_by="-id"))
             .filter(rank=1)
         )
         previews = [
-            serialize_circle_message(msg, user.id, thread=f"circle:{msg.circle_id}")
+            serialize_circle_message(msg, user.id, thread=f"circle:{msg.circle_id}", include_attachments=False)
             for msg in circle_msgs
         ]
 
@@ -411,6 +450,7 @@ class MessageOverviewView(APIView):
                     | Q(sender_id__in=peer_ids, recipient=user)
                 )
                 .select_related("sender")
+                .defer("postcard", "media")
                 .order_by("-id")
             )
             seen_peers = set()
@@ -419,7 +459,9 @@ class MessageOverviewView(APIView):
                 if peer_id in seen_peers:
                     continue
                 seen_peers.add(peer_id)
-                previews.append(serialize_circle_message(msg, user.id, thread=f"dm:{peer_id}"))
+                previews.append(
+                    serialize_circle_message(msg, user.id, thread=f"dm:{peer_id}", include_attachments=False)
+                )
 
         previews.sort(key=lambda item: item["sent_at"], reverse=True)
         return Response(CircleMessageSerializer(previews, many=True).data)
@@ -454,12 +496,16 @@ class MessageThreadView(APIView):
         payload.is_valid(raise_exception=True)
         raw_thread = payload.validated_data["thread"].strip()
         is_ping = payload.validated_data["is_ping"]
-        body = payload.validated_data["body"].strip() or ("Pinged to get your attention" if is_ping else "")
+        media = payload.validated_data.get("media")
+        body = payload.validated_data["body"].strip() or (
+            "Photo" if media and media["kind"] == "photo" else
+            "Voice message" if media else "Pinged to get your attention" if is_ping else ""
+        )
         if not body:
             raise ValidationError("Enter a message.")
         circle, peer = parse_thread(raw_thread, request.user)
         msg = CircleMessage.objects.create(
-            circle=circle, recipient=peer, sender=request.user, body=body, is_ping=is_ping
+            circle=circle, recipient=peer, sender=request.user, body=body, is_ping=is_ping, media=media
         )
         if is_ping:
             if circle is not None:

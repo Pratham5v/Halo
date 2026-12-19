@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import DeviceInstallation
+from circles.api import CircleMessagePostcardSerializer
 from circles.models import Circle, CircleMessage, Membership
 from notifications.models import NotificationOutbox
 
@@ -252,11 +253,13 @@ class TripUpdateInput(serializers.Serializer):
         ARRIVED_CITY = "arrived_city"
         ETA_UPDATE = "eta_update"
         IM_OK = "im_ok"
+        POSTCARD = "postcard"
         COMPLETED = "completed"
 
     kind = serializers.ChoiceField(choices=Kind.choices)
     stop_index = serializers.IntegerField(min_value=0, max_value=50, required=False)
     message = serializers.CharField(max_length=400, required=False, allow_blank=True, default="")
+    postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
 
 
 class TripUpdateResultSerializer(serializers.Serializer):
@@ -333,6 +336,7 @@ class TravelTripUpdateView(APIView):
         payload = TripUpdateInput(data=request.data)
         payload.is_valid(raise_exception=True)
         kind = payload.validated_data["kind"]
+        postcard = payload.validated_data.get("postcard")
         stops = list(trip.stops or [])
         idx = payload.validated_data.get("stop_index", trip.active_stop_index)
 
@@ -374,6 +378,8 @@ class TravelTripUpdateView(APIView):
                 body = f"Arrived safely in {trip.destination_label}."
             elif kind == TripUpdateInput.Kind.ETA_UPDATE:
                 body = f"Travel ETA update for {trip.title}."
+            elif kind == TripUpdateInput.Kind.POSTCARD:
+                body = f"Postcard from {trip.destination_label}."
             elif kind == TripUpdateInput.Kind.IM_OK:
                 body = f"I'm OK in {trip.destination_label}."
             else:
@@ -420,6 +426,7 @@ class TravelTripUpdateView(APIView):
                 sender=request.user,
                 body=body[:500],
                 is_ping=False,
+                postcard=postcard,
             )
             posted_threads.append(f"circle:{circle.id}")
             fresh_ids = [uid for uid in members_by_circle.get(circle.id, []) if uid not in notified_users]
@@ -434,6 +441,7 @@ class TravelTripUpdateView(APIView):
                 sender=request.user,
                 body=body[:500],
                 is_ping=False,
+                postcard=postcard,
             )
             posted_threads.append(f"dm:{peer.id}")
             if peer.id not in notified_users:

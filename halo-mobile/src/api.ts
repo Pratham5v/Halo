@@ -10,7 +10,22 @@ export type Circle = Schema['Circle'];
 export type InviteOutput = Schema['InviteOutput'];
 export type PendingCircleInvite = Schema['PendingCircleInvite'];
 export type InvitePreview = Schema['InvitePreview'];
-export type CircleMessage = Schema['CircleMessage'];
+export type TravelPostcardPayload = {
+  moment?: string;
+  area?: string;
+  local_time?: string;
+  note?: string;
+  photo_data_url?: string;
+};
+export type ChatMedia = {
+  kind: 'photo' | 'voice';
+  data_url: string;
+  duration_ms?: number;
+};
+export type CircleMessage = Schema['CircleMessage'] & {
+  postcard?: TravelPostcardPayload | null;
+  media?: ChatMedia | null;
+};
 export type SavedTrip = Schema['SavedTrip'];
 export type Place = Schema['Place'];
 export type JourneySummary = Schema['JourneySummary'] & { is_checkin?: boolean; note?: string };
@@ -144,6 +159,7 @@ export type TripUpdateKind =
   | 'arrived_city'
   | 'eta_update'
   | 'im_ok'
+  | 'postcard'
   | 'completed';
 
 export const apiBase = (
@@ -250,8 +266,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     declineInvite: (inviteId: number) => request<void>(`/invites/${inviteId}/decline/`, 'POST'),
     messagePreviews: () => request<CircleMessage[]>('/messages/'),
     messageThread: (thread: string) => request<CircleMessage[]>(`/messages/thread/?thread=${encodeURIComponent(thread)}`),
-    sendMessage: (thread: string, body: string, is_ping = false) =>
-      request<CircleMessage>('/messages/thread/', 'POST', { thread, body, is_ping }, true),
+    sendMessage: (thread: string, body: string, is_ping = false, media?: ChatMedia) =>
+      request<CircleMessage>('/messages/thread/', 'POST', { thread, body, is_ping, media }, true),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
     savedTrips: () => request<SavedTrip[]>('/saved-trips/'),
@@ -265,7 +281,12 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     deleteTravelTrip: (id: string) => request<void>(`/trips/${id}/`, 'DELETE'),
     postTravelTripUpdate: (
       id: string,
-      body: { kind: TripUpdateKind; stop_index?: number; message?: string },
+      body: {
+        kind: TripUpdateKind;
+        stop_index?: number;
+        message?: string;
+        postcard?: TravelPostcardPayload | null;
+      },
     ) =>
       request<{ trip: TravelTripRecord; posted_threads: string[]; delivered_count: number }>(
         `/trips/${id}/update/`,

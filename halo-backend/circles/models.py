@@ -43,6 +43,8 @@ class CircleMessage(models.Model):
     )
     body = models.CharField(max_length=1000)
     is_ping = models.BooleanField(default=False)
+    postcard = models.JSONField(null=True, blank=True)
+    media = models.JSONField(null=True, blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
