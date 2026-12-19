@@ -3,7 +3,7 @@ import { NativeModules, StyleSheet, View } from 'react-native';
 
 import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
-import { Icon, color } from './ui';
+import { Icon, color, type IconName } from './ui';
 
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
 function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
@@ -116,6 +116,8 @@ export type TravelMapMarker = {
   coordinate: Coordinate;
   selected?: boolean;
   kind?: 'fuel' | 'food' | 'rest' | 'medical' | 'stop';
+  tint?: string;
+  icon?: IconName;
 };
 
 export const TravelMapCanvas = memo(function TravelMapCanvas({
@@ -265,13 +267,13 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
                 style={[
                   styles.markerPin,
                   isSelected
-                    ? { backgroundColor: palette.accent, borderColor: color.white, borderWidth: 3 }
-                    : { backgroundColor: '#FFFDFA', borderColor: palette.accent, borderWidth: 2 },
+                    ? { backgroundColor: marker.tint || palette.accent, borderColor: color.white, borderWidth: 3 }
+                    : { backgroundColor: '#FFFDFA', borderColor: marker.tint || palette.accent, borderWidth: 2 },
                 ]}
               >
                 <Icon
-                  name={marker.kind === 'stop' ? 'home-outline' : 'locate-outline'}
-                  tint={isSelected ? color.white : palette.accent}
+                  name={marker.icon || (marker.kind === 'stop' ? 'home-outline' : 'locate-outline')}
+                  tint={isSelected ? color.white : marker.tint || palette.accent}
                   size={13}
                 />
               </View>

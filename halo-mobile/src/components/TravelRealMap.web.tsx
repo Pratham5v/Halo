@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 
 import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
+import type { IconName } from './ui';
 
 export const hasTravelRealMaps = false;
 
@@ -10,6 +11,8 @@ export type TravelMapMarker = {
   coordinate: Coordinate;
   selected?: boolean;
   kind?: 'fuel' | 'food' | 'rest' | 'medical' | 'stop';
+  tint?: string;
+  icon?: IconName;
 };
 
 export function TravelMapCanvas({ fallback }: {

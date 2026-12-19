@@ -22,6 +22,7 @@ import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
+import { HelpingHands } from './HelpingHands';
 import { NearbyHelp } from './NearbyHelp';
 import { SOSContacts } from './SOSContacts';
 
@@ -41,7 +42,7 @@ export default function SOS() {
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
-  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | 'medical-id' | null>(null);
+  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | 'medical-id' | 'helping-hands' | null>(null);
   const [chatTarget, setChatTarget] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [pin, setPin] = useState<string | null>(null);
   const [duressPin, setDuressPin] = useState<string | null>(null);
@@ -259,6 +260,8 @@ export default function SOS() {
 
   if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
 
+  if (panel === 'helping-hands') return <HelpingHands onBack={() => setPanel(null)} />;
+
   if (panel === 'medical-id') {
     const fullName = [data?.me.first_name, data?.me.last_name].filter(Boolean).join(' ') || 'Halo user';
     return (
@@ -401,6 +404,7 @@ export default function SOS() {
       <View style={styles.secondaryLinks}>
         <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => setPanel('medical-id')} />
         <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+        <Button label="Helping hands" variant="link" icon="people-outline" onPress={() => setPanel('helping-hands')} />
       </View>
       <Notice text={notice} />
       <View style={styles.actions}>
@@ -442,6 +446,7 @@ export default function SOS() {
         <View style={styles.secondaryLinks}>
           <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => setPanel('medical-id')} />
           <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+          <Button label="Helping hands" variant="link" icon="people-outline" onPress={() => setPanel('helping-hands')} />
         </View>
         <Notice text={notice} />
       </View>
@@ -788,5 +793,5 @@ const styles = StyleSheet.create({
   fake: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 25, minHeight: 375 },
   fakeTitle: { color: color.white, fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 55 },
   fakeActions: { flexDirection: 'row', gap: 12 },
-  secondaryLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 22 },
+  secondaryLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 18, rowGap: 4 },
 });

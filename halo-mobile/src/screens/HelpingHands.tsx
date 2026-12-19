@@ -1,0 +1,447 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { HelpingHandsMap } from '../components/HelpingHandsMap';
+import type { TravelMapMarker } from '../components/TravelRealMap';
+import { Icon, Notice, Quiet, Strong, color, type IconName } from '../components/ui';
+import type { Coordinate } from '../directions';
+import { findCurrentCoordinate } from '../foreground-place';
+
+type HelperCategory = 'all' | 'first-aid' | 'safe-place' | 'ride' | 'local';
+
+type HelperEntry = {
+  id: string;
+  name: string;
+  category: Exclude<HelperCategory, 'all'>;
+  role: string;
+  distance: string;
+  eta: string;
+  languages: string;
+  trustLine: string;
+  phone: string;
+  badge: string;
+  pinX: number;
+  pinY: number;
+  isPlace?: boolean;
+  address?: string;
+};
+
+const CATEGORIES: { id: HelperCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'first-aid', label: 'First aid' },
+  { id: 'safe-place', label: 'Safe place' },
+  { id: 'ride', label: 'Ride & road' },
+  { id: 'local', label: 'Local help' },
+];
+
+const CATEGORY_META: Record<
+  Exclude<HelperCategory, 'all'>,
+  { bg: string; ink: string; label: string }
+> = {
+  'first-aid': { bg: '#E4F2ED', ink: '#16745D', label: 'First aid' },
+  'safe-place': { bg: '#EEE6FA', ink: '#532C73', label: 'Safe place' },
+  ride: { bg: '#FEF4E2', ink: '#8A560B', label: 'Ride & road' },
+  local: { bg: '#E7F0FA', ink: '#295082', label: 'Local help' },
+};
+
+const SEEDED_HELPERS: HelperEntry[] = [
+  {
+    id: 'h-ananya',
+    name: 'Dr. Ananya Rao',
+    category: 'first-aid',
+    role: 'ER nurse · Red Cross certified',
+    distance: '350 m',
+    eta: '4 min walk',
+    languages: 'English · Hindi',
+    trustLine: 'Verified ID · 18 assists',
+    phone: '+919810011223',
+    badge: 'FIRST AID',
+    pinX: 118,
+    pinY: 66,
+  },
+  {
+    id: 'h-meera-rx',
+    name: 'Meera Pharmacy',
+    category: 'safe-place',
+    role: '24-hour chemist · Well-lit waiting desk',
+    distance: '220 m',
+    eta: '3 min walk',
+    languages: 'Hindi · English',
+    trustLine: 'Verified host · Open now',
+    phone: '+919810044556',
+    badge: 'SAFE PLACE',
+    pinX: 214,
+    pinY: 74,
+    isPlace: true,
+    address: 'Sector 29 Market, Gurugram',
+  },
+  {
+    id: 'h-priya',
+    name: 'Priya Sharma',
+    category: 'ride',
+    role: 'Verified ride volunteer · Hatchback',
+    distance: '650 m',
+    eta: '4 min away',
+    languages: 'Hindi · English',
+    trustLine: 'Verified ID · 24 assists',
+    phone: '+919810077889',
+    badge: 'RIDE',
+    pinX: 268,
+    pinY: 122,
+  },
+  {
+    id: 'h-neha',
+    name: 'Neha Kapoor',
+    category: 'local',
+    role: 'Local coordinator · Calls & escort',
+    distance: '520 m',
+    eta: '6 min walk',
+    languages: 'English · Hindi · Marathi',
+    trustLine: 'Verified ID · 15 assists',
+    phone: '+919810022334',
+    badge: 'LOCAL HELP',
+    pinX: 88,
+    pinY: 128,
+  },
+  {
+    id: 'h-cafe-veranda',
+    name: 'Café Veranda',
+    category: 'safe-place',
+    role: 'Community host · Staff till 11 PM',
+    distance: '480 m',
+    eta: '6 min walk',
+    languages: 'English · Hindi',
+    trustLine: 'Verified host · Safe seating',
+    phone: '+919810066778',
+    badge: 'SAFE PLACE',
+    pinX: 152,
+    pinY: 142,
+    isPlace: true,
+    address: 'Galleria Arcade, DLF Phase 4',
+  },
+  {
+    id: 'h-kabir',
+    name: 'Kabir Mehta',
+    category: 'first-aid',
+    role: 'EMT volunteer · Basic life support',
+    distance: '900 m',
+    eta: '5 min away',
+    languages: 'Hindi · English',
+    trustLine: 'Verified ID · 11 assists',
+    phone: '+919810033445',
+    badge: 'FIRST AID',
+    pinX: 294,
+    pinY: 56,
+  },
+  {
+    id: 'h-rohan',
+    name: 'Rohan Verma',
+    category: 'ride',
+    role: 'Roadside helper · Jump-start & tyre kit',
+    distance: '1.2 km',
+    eta: '6 min away',
+    languages: 'Hindi · Punjabi',
+    trustLine: 'Verified ID · 9 assists',
+    phone: '+919810055667',
+    badge: 'ROAD',
+    pinX: 60,
+    pinY: 52,
+  },
+  {
+    id: 'h-arjun',
+    name: 'Arjun Nair',
+    category: 'local',
+    role: 'Student volunteer · Knows local area',
+    distance: '780 m',
+    eta: '9 min walk',
+    languages: 'English · Malayalam · Hindi',
+    trustLine: 'Verified ID · 7 assists',
+    phone: '+919810088990',
+    badge: 'LOCAL HELP',
+    pinX: 238,
+    pinY: 150,
+  },
+];
+
+const SAMPLE_CENTER: Coordinate = [77.0624, 28.4673];
+const PIN_STYLE: Record<Exclude<HelperCategory, 'all'>, { tint: string; icon: IconName }> = {
+  'first-aid': { tint: '#176C61', icon: 'add' },
+  'safe-place': { tint: '#6249A5', icon: 'home-outline' },
+  ride: { tint: '#95601B', icon: 'route-outline' },
+  local: { tint: '#356785', icon: 'people-outline' },
+};
+
+function helperPoint(center: Coordinate, helper: HelperEntry): Coordinate {
+  const rawDistance = parseFloat(helper.distance);
+  const metres = rawDistance * (helper.distance.includes('km') ? 1000 : 1);
+  const x = helper.pinX - 178;
+  const y = 96 - helper.pinY;
+  const length = Math.hypot(x, y) || 1;
+  const lat = center[1] + (y / length) * metres / 111320;
+  const lng = center[0] + (x / length) * metres / (111320 * Math.max(0.1, Math.cos(center[1] * Math.PI / 180)));
+  return [lng, lat];
+}
+
+export function HelpingHands({ onBack }: { onBack: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const cardWidth = Math.max(230, Math.min(width, 520) - 36);
+  const deck = useRef<ScrollView>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [category, setCategory] = useState<HelperCategory>('all');
+  const [selectedId, setSelectedId] = useState('h-ananya');
+  const [center, setCenter] = useState<Coordinate>(SAMPLE_CENTER);
+  const [hasLocation, setHasLocation] = useState(false);
+  const [locating, setLocating] = useState(true);
+  const [locationAttempt, setLocationAttempt] = useState(0);
+  const [requestedId, setRequestedId] = useState<string | null>(null);
+  const [requestStatus, setRequestStatus] = useState<'sending' | 'ready' | null>(null);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void findCurrentCoordinate().then(point => {
+      if (!active) return;
+      setCenter([point.longitude, point.latitude]);
+      setHasLocation(true);
+    }).catch(() => {
+      if (!active) return;
+      setHasLocation(false);
+      setCenter(SAMPLE_CENTER);
+    }).finally(() => { if (active) setLocating(false); });
+    return () => { active = false; };
+  }, [locationAttempt]);
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const filtered = useMemo(() => category === 'all'
+    ? SEEDED_HELPERS
+    : SEEDED_HELPERS.filter(item => item.category === category), [category]);
+  const selectedIndex = Math.max(0, filtered.findIndex(item => item.id === selectedId));
+  const requestedHelper = SEEDED_HELPERS.find(item => item.id === requestedId);
+  const markers = useMemo<TravelMapMarker[]>(() => filtered.map(item => ({
+    id: item.id,
+    coordinate: helperPoint(center, item),
+    selected: item.id === selectedId,
+    tint: PIN_STYLE[item.category].tint,
+    icon: PIN_STYLE[item.category].icon,
+  })), [center, filtered, selectedId]);
+
+  const selectHelper = useCallback((id: string) => {
+    const index = filtered.findIndex(item => item.id === id);
+    if (index < 0) return;
+    setSelectedId(id);
+    setNotice('');
+    deck.current?.scrollTo({ x: index * (cardWidth + 10), animated: true });
+  }, [filtered, cardWidth]);
+
+  const changeCategory = (next: HelperCategory) => {
+    const items = next === 'all' ? SEEDED_HELPERS : SEEDED_HELPERS.filter(item => item.category === next);
+    setCategory(next);
+    setSelectedId(items[0].id);
+    setNotice('');
+    deck.current?.scrollTo({ x: 0, animated: false });
+  };
+
+  const requestHelp = (id: string) => {
+    setNotice('');
+    setRequestedId(id);
+    setRequestStatus('sending');
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setRequestStatus('ready'), 1800);
+  };
+
+  const cancelRequest = () => {
+    if (timer.current) clearTimeout(timer.current);
+    setRequestedId(null);
+    setRequestStatus(null);
+  };
+
+  const handleDirections = (helper: HelperEntry) => {
+    const [lng, lat] = helperPoint(center, helper);
+    void Linking.openURL('https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng)
+      .catch(() => setNotice('Could not open directions.'));
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <View style={[styles.map, { height: Math.max(230, Math.min(390, height * 0.43)) }]}>
+        <HelpingHandsMap center={center} markers={markers} onSelect={selectHelper} showUser={hasLocation} />
+        <View style={styles.mapTop} pointerEvents="box-none">
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to SOS" onPress={onBack} style={styles.mapButton}>
+            <Icon name="chevron-back" size={20} tint={color.ink} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh my location"
+            disabled={locating} onPress={() => { setLocating(true); setLocationAttempt(n => n + 1); }} style={styles.mapButton}>
+            <Icon name="locate-outline" size={21} tint="#176C61" />
+          </Pressable>
+        </View>
+        <View style={styles.mapLabel} pointerEvents="none">
+          <View style={styles.liveDot} />
+          <Text style={styles.mapLabelText}>{locating ? 'Finding location' : hasLocation ? 'Around your location' : 'Gurugram sample area'}</Text>
+        </View>
+      </View>
+
+      <View style={styles.sheet}>
+        <View style={styles.handle} />
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
+          <View style={styles.heading}>
+            <View style={styles.headingCopy}>
+              <Text style={styles.kicker}>NEARBY NETWORK</Text>
+              <Text style={styles.headline}>Helping hands.</Text>
+              <Quiet style={styles.lede}>People and places that can help nearby.</Quiet>
+            </View>
+            <View style={styles.count}><Text style={styles.countText}>{filtered.length}</Text></View>
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {CATEGORIES.map(item => {
+              const active = category === item.id;
+              return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: active }}
+                onPress={() => changeCategory(item.id)} style={[styles.filter, active && styles.filterActive]}>
+                <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
+              </Pressable>;
+            })}
+          </ScrollView>
+
+          {requestedId ? (
+            <View style={styles.request}>
+              <View style={styles.requestCopy}>
+                <Strong style={styles.requestTitle}>
+                  {requestStatus === 'sending' ? 'Preparing request...' : 'Request for ' + (requestedHelper?.name || 'helper')}
+                </Strong>
+                <Quiet style={styles.requestSub}>Sample request only. No alert was sent.</Quiet>
+              </View>
+              <Pressable accessibilityRole="button" onPress={cancelRequest} style={styles.cancel}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <Notice text={notice} />
+
+          <View style={styles.deckHead}>
+            <Text style={styles.deckLabel}>NEARBY OPTIONS</Text>
+            <View style={styles.pager}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous helper" disabled={selectedIndex === 0}
+                onPress={() => selectHelper(filtered[selectedIndex - 1].id)} style={[styles.pageBtn, selectedIndex === 0 && styles.disabled]}>
+                <Icon name="chevron-back" size={16} tint={color.ink} />
+              </Pressable>
+              <Text style={styles.pageCount}>{selectedIndex + 1} / {filtered.length}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next helper" disabled={selectedIndex === filtered.length - 1}
+                onPress={() => selectHelper(filtered[selectedIndex + 1].id)} style={[styles.pageBtn, selectedIndex === filtered.length - 1 && styles.disabled]}>
+                <Icon name="chevron-forward" size={16} tint={color.ink} />
+              </Pressable>
+            </View>
+          </View>
+          <ScrollView
+            ref={deck} horizontal showsHorizontalScrollIndicator={false}
+            snapToInterval={cardWidth + 10} decelerationRate="fast"
+            contentContainerStyle={styles.deck}
+            onMomentumScrollEnd={event => {
+              const index = Math.max(0, Math.min(filtered.length - 1, Math.round(event.nativeEvent.contentOffset.x / (cardWidth + 10))));
+              setSelectedId(filtered[index].id);
+              setNotice('');
+            }}
+          >
+            {filtered.map(helper => {
+              const meta = PIN_STYLE[helper.category];
+              const isRequested = helper.id === requestedId;
+              return (
+                <View key={helper.id} style={[styles.card, { width: cardWidth }]}>
+                  <View style={styles.cardTop}>
+                    <View style={[styles.categoryIcon, { backgroundColor: meta.tint }]}>
+                      <Icon name={meta.icon} size={22} tint={color.white} />
+                    </View>
+                    <View style={styles.cardCopy}>
+                      <Text style={[styles.cardKicker, { color: meta.tint }]}>{CATEGORY_META[helper.category].label.toUpperCase()}</Text>
+                      <Text style={styles.cardName}>{helper.name}</Text>
+                    </View>
+                  </View>
+                  <Quiet style={styles.role}>{helper.role}</Quiet>
+                  <View style={styles.facts}>
+                    <View style={styles.fact}><Icon name="locate-outline" size={15} tint={meta.tint} /><Strong style={styles.factText}>{helper.distance} · {helper.eta}</Strong></View>
+                    <Text style={styles.languages}>{helper.languages}</Text>
+                  </View>
+                  <View style={styles.trustLine}>
+                    <Icon name="checkmark-circle" size={14} tint={meta.tint} />
+                    <Text style={[styles.trustText, { color: meta.tint }]}>{helper.trustLine}</Text>
+                  </View>
+                  <View style={styles.actions}>
+                    <Pressable accessibilityRole="button" onPress={() => helper.isPlace ? handleDirections(helper) : isRequested ? cancelRequest() : requestHelp(helper.id)}
+                      style={styles.primary}>
+                      <Icon name={helper.isPlace ? 'route-outline' : 'people-outline'} size={17} tint={color.white} />
+                      <Text style={styles.primaryText}>{helper.isPlace ? 'Directions' : isRequested ? 'Cancel request' : 'Request help'}</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setNotice('Sample contact only. No call was placed.')}
+                      style={styles.secondary}>
+                      <Icon name="call-outline" size={18} tint={color.ink} />
+                      <Text style={styles.secondaryText}>Call</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
+          <Text style={styles.disclaimer}>Sample helpers and locations · Requests are simulated.</Text>
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#E9EFEA' },
+  map: { position: 'relative', overflow: 'hidden', backgroundColor: '#E9EFEA' },
+  mapTop: { position: 'absolute', left: 16, right: 16, top: 12, flexDirection: 'row', justifyContent: 'space-between' },
+  mapButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFCFA', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.line },
+  mapLabel: { position: 'absolute', left: 16, bottom: 20, flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: '#FFFCFA' },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#176C61' },
+  mapLabelText: { fontFamily: 'DMSans_700Bold', fontSize: 11, color: color.ink },
+  sheet: { flex: 1, marginTop: -14, backgroundColor: color.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: 'hidden' },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#D8CBDC', marginTop: 9 },
+  sheetContent: { paddingTop: 13, paddingBottom: 20, gap: 12 },
+  heading: { paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headingCopy: { flex: 1, gap: 2 },
+  kicker: { fontFamily: 'DMSans_700Bold', fontSize: 10, letterSpacing: 1.4, color: '#176C61' },
+  headline: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 35, lineHeight: 40, letterSpacing: -1.2, color: color.ink },
+  lede: { fontSize: 14, lineHeight: 19 },
+  count: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#DDF0E9', alignItems: 'center', justifyContent: 'center' },
+  countText: { fontFamily: 'DMSans_700Bold', fontSize: 15, color: '#176C61' },
+  filters: { paddingHorizontal: 18, gap: 7 },
+  filter: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 20, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA' },
+  filterActive: { backgroundColor: '#176C61', borderColor: '#176C61' },
+  filterText: { fontFamily: 'DMSans_700Bold', fontSize: 12.5, color: color.muted },
+  filterTextActive: { color: color.white },
+  deckHead: { paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  deckLabel: { fontFamily: 'DMSans_700Bold', fontSize: 10.5, letterSpacing: 1.1, color: color.muted },
+  pager: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pageBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.4 },
+  pageCount: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
+  deck: { paddingHorizontal: 18, gap: 10, alignItems: 'stretch' },
+  card: { borderRadius: 20, borderWidth: 1, borderColor: '#DCD5E0', backgroundColor: '#FFFCFA', padding: 14, gap: 10 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  categoryIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  cardCopy: { flex: 1, minWidth: 0, gap: 1 },
+  cardKicker: { fontFamily: 'DMSans_700Bold', fontSize: 10, letterSpacing: 1 },
+  cardName: { fontFamily: 'DMSans_700Bold', fontSize: 18, color: color.ink },
+  role: { fontSize: 13.5, lineHeight: 19 },
+  facts: { borderTopWidth: 1, borderColor: color.line, paddingTop: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 5 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  factText: { fontSize: 12 },
+  languages: { fontFamily: 'DMSans_400Regular', fontSize: 11.5, color: color.muted },
+  trustLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  trustText: { fontFamily: 'DMSans_700Bold', fontSize: 11.5 },
+  actions: { flexDirection: 'row', gap: 8 },
+  primary: { flex: 1, minHeight: 46, borderRadius: 14, backgroundColor: '#176C61', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  primaryText: { fontFamily: 'DMSans_700Bold', fontSize: 14, color: color.white },
+  secondary: { minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  secondaryText: { fontFamily: 'DMSans_700Bold', fontSize: 13, color: color.ink },
+  request: { marginHorizontal: 18, backgroundColor: '#E2F0E9', padding: 11, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  requestCopy: { flex: 1, gap: 2 },
+  requestTitle: { color: '#205D52', fontSize: 14 },
+  requestSub: { fontSize: 12 },
+  cancel: { minHeight: 40, paddingHorizontal: 9, justifyContent: 'center' },
+  cancelText: { fontFamily: 'DMSans_700Bold', fontSize: 13, color: '#205D52' },
+  disclaimer: { paddingHorizontal: 18, fontFamily: 'DMSans_400Regular', fontSize: 11.5, color: color.muted },
+});
