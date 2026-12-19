@@ -49,10 +49,54 @@ class TripContactSerializer(serializers.Serializer):
     halo_user_id = serializers.IntegerField(required=False, allow_null=True)
 
 
+class SafePlaceSerializer(serializers.Serializer):
+    class Kind(models.TextChoices):
+        STAY = "stay"
+        RELATIVE = "relative"
+        WORK = "work"
+        OTHER = "other"
+
+    id = serializers.CharField(max_length=64, required=False)
+    label = serializers.CharField(max_length=120)
+    kind = serializers.ChoiceField(choices=Kind.choices, required=False, default=Kind.STAY)
+    address = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
+    local_note = serializers.CharField(max_length=240, allow_blank=True, required=False, default="")
+    phone = serializers.CharField(max_length=32, allow_blank=True, required=False, default="")
+    latitude = serializers.FloatField(min_value=-90, max_value=90, required=False, allow_null=True)
+    longitude = serializers.FloatField(min_value=-180, max_value=180, required=False, allow_null=True)
+
+    def validate(self, attrs):
+        lat = attrs.get("latitude")
+        lng = attrs.get("longitude")
+        if (lat is None) != (lng is None):
+            raise serializers.ValidationError("Provide both latitude and longitude for a place.")
+        if lat is not None and (not isfinite(lat) or not isfinite(lng)):
+            raise serializers.ValidationError("Choose valid place coordinates.")
+        attrs["id"] = (attrs.get("id") or str(uuid4()))[:64]
+        return attrs
+
+
+class PocketCheckItemSerializer(serializers.Serializer):
+    class Group(models.TextChoices):
+        DEPARTURE = "departure"
+        STEPPING_OUT = "stepping_out"
+
+    id = serializers.CharField(max_length=64, required=False)
+    label = serializers.CharField(max_length=80)
+    group = serializers.ChoiceField(choices=Group.choices, required=False, default=Group.DEPARTURE)
+    checked = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        attrs["id"] = (attrs.get("id") or str(uuid4()))[:64]
+        return attrs
+
+
 class TravelTripSerializer(serializers.ModelSerializer):
     origin_place = PlaceSerializer(allow_null=True, required=False)
     destination_place = PlaceSerializer(allow_null=True, required=False)
     stay_place = PlaceSerializer(allow_null=True, required=False)
+    safe_places = SafePlaceSerializer(many=True, required=False, max_length=20)
+    pocket_checklist = PocketCheckItemSerializer(many=True, required=False, max_length=40)
     stops = TripStopSerializer(many=True, required=False, max_length=25)
     audience_circle_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, max_length=20
@@ -60,20 +104,32 @@ class TravelTripSerializer(serializers.ModelSerializer):
     audience_contacts = TripContactSerializer(many=True, required=False, max_length=30)
     title = serializers.CharField(max_length=120, required=False)
     active_stop_index = serializers.IntegerField(min_value=0, max_value=50, required=False)
+    country_code = serializers.CharField(max_length=8, required=False, allow_blank=True)
+    home_timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    destination_timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
 
     class Meta:
         model = TravelTrip
         fields = [
             "id",
             "title",
+            "scope",
+            "transport_mode",
+            "phase",
+            "country_code",
+            "home_timezone",
+            "destination_timezone",
             "origin_label",
             "origin_place",
             "destination_label",
             "destination_place",
             "leaving_at",
             "returning_at",
+            "arrived_at",
             "stay_name",
             "stay_place",
+            "safe_places",
+            "pocket_checklist",
             "stops",
             "active_stop_index",
             "audience_circle_ids",
@@ -109,6 +165,13 @@ class TravelTripSerializer(serializers.ModelSerializer):
         dest = attrs.get("destination_label", getattr(self.instance, "destination_label", ""))
         if not attrs.get("title") and (not self.instance or "origin_label" in attrs or "destination_label" in attrs):
             attrs["title"] = f"{origin} to {dest}"[:120]
+        if attrs.get("country_code"):
+            attrs["country_code"] = attrs["country_code"].strip().upper()[:8]
+        phase = attrs.get("phase", getattr(self.instance, "phase", TravelTrip.Phase.TRANSIT))
+        if phase == TravelTrip.Phase.ARRIVED and not attrs.get(
+            "arrived_at", getattr(self.instance, "arrived_at", None)
+        ):
+            attrs["arrived_at"] = timezone.now()
         return attrs
 
 
@@ -121,6 +184,7 @@ def expire_due_trips(user):
         status=TravelTrip.Status.EXPIRED,
         audience_circle_ids=[],
         audience_contacts=[],
+        safe_places=[],
     )
 
 
@@ -176,7 +240,8 @@ class TravelTripDetailView(APIView):
         trip.status = TravelTrip.Status.EXPIRED
         trip.audience_circle_ids = []
         trip.audience_contacts = []
-        trip.save(update_fields=["status", "audience_circle_ids", "audience_contacts", "updated_at"])
+        trip.safe_places = []
+        trip.save(update_fields=["status", "audience_circle_ids", "audience_contacts", "safe_places", "updated_at"])
         return Response(status=204)
 
 
@@ -184,6 +249,7 @@ class TripUpdateInput(serializers.Serializer):
     class Kind(models.TextChoices):
         DEPARTED = "departed"
         ARRIVED_STOP = "arrived_stop"
+        ARRIVED_CITY = "arrived_city"
         ETA_UPDATE = "eta_update"
         IM_OK = "im_ok"
         COMPLETED = "completed"
@@ -287,7 +353,14 @@ class TravelTripUpdateView(APIView):
             if idx + 1 < len(stops):
                 trip.active_stop_index = idx + 1
             else:
-                trip.status = TravelTrip.Status.COMPLETED
+                # Reached destination: transition seamlessly from transit into the city/abroad phase.
+                trip.phase = TravelTrip.Phase.ARRIVED
+                if not trip.arrived_at:
+                    trip.arrived_at = timezone.now()
+        elif kind == TripUpdateInput.Kind.ARRIVED_CITY:
+            trip.phase = TravelTrip.Phase.ARRIVED
+            if not trip.arrived_at:
+                trip.arrived_at = timezone.now()
         elif kind == TripUpdateInput.Kind.COMPLETED:
             trip.status = TravelTrip.Status.COMPLETED
 
@@ -297,6 +370,8 @@ class TravelTripUpdateView(APIView):
                 body = f"Trip started: {trip.origin_label} to {trip.destination_label}."
             elif kind == TripUpdateInput.Kind.ARRIVED_STOP:
                 body = f"Arrived safe at {stop_title} ({trip.title})."
+            elif kind == TripUpdateInput.Kind.ARRIVED_CITY:
+                body = f"Arrived safely in {trip.destination_label}."
             elif kind == TripUpdateInput.Kind.ETA_UPDATE:
                 body = f"Travel ETA update for {trip.title}."
             elif kind == TripUpdateInput.Kind.IM_OK:

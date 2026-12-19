@@ -151,17 +151,42 @@ class TravelTrip(models.Model):
         COMPLETED = "completed"
         EXPIRED = "expired"
 
+    class Scope(models.TextChoices):
+        CITY = "city"
+        ABROAD = "abroad"
+
+    class TransportMode(models.TextChoices):
+        ROAD = "road"
+        TRAIN = "train"
+        BUS = "bus"
+        FLIGHT = "flight"
+
+    class Phase(models.TextChoices):
+        TRANSIT = "transit"
+        ARRIVED = "arrived"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="travel_trips")
     title = models.CharField(max_length=120)
+    scope = models.CharField(max_length=12, choices=Scope.choices, default=Scope.CITY)
+    transport_mode = models.CharField(
+        max_length=12, choices=TransportMode.choices, default=TransportMode.ROAD
+    )
+    phase = models.CharField(max_length=12, choices=Phase.choices, default=Phase.TRANSIT)
+    country_code = models.CharField(max_length=8, blank=True, default="IN")
+    home_timezone = models.CharField(max_length=64, blank=True, default="Asia/Kolkata")
+    destination_timezone = models.CharField(max_length=64, blank=True, default="Asia/Kolkata")
     origin_label = models.CharField(max_length=120)
     origin_place = models.JSONField(null=True, blank=True)
     destination_label = models.CharField(max_length=120)
     destination_place = models.JSONField(null=True, blank=True)
     leaving_at = models.DateTimeField()
     returning_at = models.DateTimeField()
+    arrived_at = models.DateTimeField(null=True, blank=True)
     stay_name = models.CharField(max_length=120, blank=True, default="")
     stay_place = models.JSONField(null=True, blank=True)
+    safe_places = models.JSONField(default=list, blank=True)
+    pocket_checklist = models.JSONField(default=list, blank=True)
     stops = models.JSONField(default=list, blank=True)
     active_stop_index = models.PositiveSmallIntegerField(default=0)
     audience_circle_ids = models.JSONField(default=list, blank=True)
