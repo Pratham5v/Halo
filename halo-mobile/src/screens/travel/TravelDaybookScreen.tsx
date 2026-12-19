@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Linking,
@@ -16,17 +16,34 @@ import { useRouter } from 'expo-router';
 import { TravelAudienceSheet } from '../../components/TravelAudienceSheet';
 import { DaybookCityMap, TravelGlyph, TravelHeader } from '../../components/TravelChrome';
 import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
+import type { Coordinate } from '../../directions';
+import { findCurrentCoordinate } from '../../foreground-place';
 import { jaipurTripSeed } from '../../travel-data';
 import { useTravelAudience, useTravelMode } from '../../travel-mode';
 
 export function TravelDaybookScreen() {
   const router = useRouter();
-  const { palette, stopIndex, setStopIndex, setTravelActive, offlineSaved } = useTravelMode();
+  const {
+    palette,
+    activeTrip,
+    stops,
+    originPlace,
+    destinationPlace,
+    stayPlace,
+    routePoints,
+    stopIndex,
+    setStopIndex,
+    setTravelActive,
+    offlineSaved,
+    postTripUpdate,
+  } = useTravelMode();
   const { audience } = useTravelAudience();
   const { height: windowHeight } = useWindowDimensions();
 
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [userLocation, setUserLocation] = useState<Coordinate | null>(null);
+  const [imOkSent, setImOkSent] = useState(false);
   const [available, setAvailable] = useState(() => Math.max(520, windowHeight - 135));
   const [coreHeight, setCoreHeight] = useState(0);
 
@@ -36,7 +53,26 @@ export function TravelDaybookScreen() {
   const scrollY = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
 
-  const activeStop = jaipurTripSeed.stops[stopIndex] ?? jaipurTripSeed.stops[0];
+  useEffect(() => {
+    let active = true;
+    void findCurrentCoordinate()
+      .then(coords => {
+        if (active) setUserLocation([coords.longitude, coords.latitude]);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeStop = stops[stopIndex] ?? stops[0];
+  const destLabel = activeTrip?.destination_label || destinationPlace.name;
+  const dayHeadline = `Take ${destLabel} slowly.`;
+  const dayPill = `Day 1 in ${destLabel}`;
+  const stopsPlannedLabel = `${stops.length} ${stops.length === 1 ? 'stop' : 'stops'} planned`;
+  const updatedLabel = activeTrip?.updated_at
+    ? `Route synced · ${new Date(activeTrip.updated_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : jaipurTripSeed.updatedLabel;
 
   const resting = useMemo(() => {
     const measured = coreHeight ? coreHeight + 68 : 344;
@@ -133,13 +169,17 @@ export function TravelDaybookScreen() {
     [expanded, progress, snap, travel],
   );
 
-  const cycleStop = () => {
-    setStopIndex((stopIndex + 1) % jaipurTripSeed.stops.length);
+  const openStayDirections = () => {
+    const target =
+      stayPlace.latitude && stayPlace.longitude
+        ? `${stayPlace.latitude},${stayPlace.longitude}`
+        : stayPlace.address || stayPlace.name;
+    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`);
   };
 
-  const openStayDirections = () => {
-    const query = encodeURIComponent(jaipurTripSeed.stayAddress);
-    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+  const handleQuickImOk = async () => {
+    setImOkSent(true);
+    await postTripUpdate('im_ok');
   };
 
   const sheetTranslateY = progress.interpolate({
@@ -147,10 +187,22 @@ export function TravelDaybookScreen() {
     outputRange: [travel, 0],
   });
 
+  const stopMarkers = useMemo(
+    () =>
+      stops
+        .filter(s => typeof s.latitude === 'number' && typeof s.longitude === 'number')
+        .map((s, idx) => ({
+          id: s.id,
+          coordinate: [s.longitude as number, s.latitude as number] as Coordinate,
+          selected: idx === stopIndex,
+        })),
+    [stopIndex, stops],
+  );
+
   return (
     <SafeAreaView edges={['top']} style={styles.page}>
       <TravelHeader
-        modeTag={jaipurTripSeed.modeTag}
+        modeTag={`TRAVEL · ${destLabel.toUpperCase()}`}
         palette={palette}
         onBack={() => {
           void setTravelActive(false);
@@ -168,21 +220,21 @@ export function TravelDaybookScreen() {
           }
         }}
       >
-        <Pressable
-          onPress={cycleStop}
-          accessibilityRole="button"
-          accessibilityLabel="Cycle Jaipur trip stops on map"
-        >
-          <DaybookCityMap
-            palette={palette}
-            dayPill={jaipurTripSeed.dayPill}
-            stopsPlannedLabel={jaipurTripSeed.stopsPlannedLabel}
-            activeStopLabel={activeStop.mapLabel}
-            updatedLabel={jaipurTripSeed.updatedLabel}
-            stopIndex={stopIndex}
-            height={mapHeight}
-          />
-        </Pressable>
+        <DaybookCityMap
+          palette={palette}
+          dayPill={dayPill}
+          stopsPlannedLabel={stopsPlannedLabel}
+          activeStopLabel={activeStop.mapLabel}
+          updatedLabel={updatedLabel}
+          stopIndex={stopIndex}
+          height={mapHeight}
+          originCoord={[originPlace.longitude, originPlace.latitude]}
+          destinationCoord={[destinationPlace.longitude, destinationPlace.latitude]}
+          userLocation={userLocation}
+          stopMarkers={stopMarkers}
+          routePoints={routePoints}
+          onNeedHand={() => router.push('/travel-help')}
+        />
 
         <Animated.View
           {...sheetDrag.panHandlers}
@@ -234,10 +286,27 @@ export function TravelDaybookScreen() {
               }}
             >
               <View style={styles.dayTitleRow}>
-                <Text style={styles.headline}>{jaipurTripSeed.dayHeadline}</Text>
-                <View style={styles.weatherPill}>
-                  <Text style={styles.weatherText}>{jaipurTripSeed.weatherLabel}</Text>
-                </View>
+                <Text style={styles.headline}>{dayHeadline}</Text>
+                <Pressable
+                  onPress={() => {
+                    void handleQuickImOk();
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.weatherPill,
+                    imOkSent && { backgroundColor: '#E4F2ED', borderColor: '#B8DEC9' },
+                    pressed && { opacity: 0.72 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.weatherText,
+                      imOkSent && { color: '#16745D' },
+                    ]}
+                  >
+                    {imOkSent ? 'I’m OK ✓' : 'I’m OK'}
+                  </Text>
+                </Pressable>
               </View>
 
               <Pressable
@@ -308,12 +377,12 @@ export function TravelDaybookScreen() {
 
             <View style={styles.drawerSection}>
               <View style={styles.drawerHeader}>
-                <Strong style={styles.drawerTitle}>Planned stops in Jaipur</Strong>
+                <Strong style={styles.drawerTitle}>Planned stops in {destLabel}</Strong>
                 <Quiet style={styles.drawerMeta}>Tap to select</Quiet>
               </View>
 
               <View style={styles.stopList}>
-                {jaipurTripSeed.stops.map((stop, idx) => {
+                {stops.map((stop, idx) => {
                   const isCurrent = idx === stopIndex;
                   return (
                     <Pressable
@@ -356,10 +425,10 @@ export function TravelDaybookScreen() {
                       <Text
                         style={[
                           styles.stopRowEta,
-                          { color: isCurrent ? palette.accent : color.muted },
+                          { color: stop.arrived_at ? '#16745D' : isCurrent ? palette.accent : color.muted },
                         ]}
                       >
-                        {stop.etaLabel}
+                        {stop.arrived_at ? 'Arrived ✓' : stop.etaLabel}
                       </Text>
                     </Pressable>
                   );
@@ -380,7 +449,7 @@ export function TravelDaybookScreen() {
                   <View style={styles.essentialCopy}>
                     <Strong style={styles.essentialTitle}>Offline kit</Strong>
                     <Quiet style={styles.essentialSub}>
-                      {offlineSaved ? '84 MB saved' : 'Save 84 MB'}
+                      {offlineSaved ? 'Saved on device' : 'Save for offline'}
                     </Quiet>
                   </View>
                   <Icon name="chevron-forward" tint={color.muted} size={15} />
@@ -395,7 +464,7 @@ export function TravelDaybookScreen() {
                   <View style={styles.essentialCopy}>
                     <Strong style={styles.essentialTitle}>Safe base</Strong>
                     <Text style={styles.essentialSubText} numberOfLines={1}>
-                      {jaipurTripSeed.stayName}
+                      {stayPlace.name}
                     </Text>
                   </View>
                   <TravelGlyph name="navigation" tint={palette.accent} size={14} />
@@ -487,8 +556,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   weatherPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: '#FFFCFA',
     borderWidth: 1,
@@ -497,7 +566,7 @@ const styles = StyleSheet.create({
   weatherText: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 12,
-    color: color.muted,
+    color: color.ink,
   },
   nextStopCard: {
     flexDirection: 'row',

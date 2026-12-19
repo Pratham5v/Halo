@@ -2,8 +2,10 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import type { TravelPlace } from '../travel-data';
+import type { NearbyTravelPlace } from '../api';
+import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
+import { TravelMapCanvas, hasTravelRealMaps } from './TravelRealMap';
 import { Icon, Strong, color } from './ui';
 
 export type TravelGlyphName =
@@ -21,7 +23,12 @@ export type TravelGlyphName =
   | 'phone'
   | 'check'
   | 'menu'
-  | 'arrow-right';
+  | 'arrow-right'
+  | 'car'
+  | 'tyre'
+  | 'medical'
+  | 'shield'
+  | 'dots';
 
 export function TravelGlyph({
   name,
@@ -92,6 +99,27 @@ export function TravelGlyph({
         <Path d="m5 12 4 4L19 6" stroke={tint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
       ) : name === 'menu' ? (
         <Path d="M4 6h16M4 12h16M4 18h16" stroke={tint} strokeWidth={1.9} strokeLinecap="round" />
+      ) : name === 'car' ? (
+        <>
+          <Path d="M5 16v2a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-2m8 0v2a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-2M4 16h16v-4l-2-5H6l-2 5v4Z" stroke={tint} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx={7.5} cy={13.5} r={0.9} fill={tint} />
+          <Circle cx={16.5} cy={13.5} r={0.9} fill={tint} />
+        </>
+      ) : name === 'tyre' ? (
+        <>
+          <Circle cx={12} cy={12} r={8.5} stroke={tint} strokeWidth={1.7} />
+          <Circle cx={12} cy={12} r={3} stroke={tint} strokeWidth={1.7} />
+        </>
+      ) : name === 'medical' ? (
+        <Path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6V4Z" stroke={tint} strokeWidth={1.7} strokeLinejoin="round" />
+      ) : name === 'shield' ? (
+        <Path d="M12 3 5 6v6c0 4.6 3 8.1 7 9 4-.9 7-4.4 7-9V6l-7-3Z" stroke={tint} strokeWidth={1.7} strokeLinejoin="round" />
+      ) : name === 'dots' ? (
+        <>
+          <Circle cx={6.5} cy={12} r={1.4} fill={tint} />
+          <Circle cx={12} cy={12} r={1.4} fill={tint} />
+          <Circle cx={17.5} cy={12} r={1.4} fill={tint} />
+        </>
       ) : (
         <Path d="M4 12h15m-6-6 6 6-6 6" stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       )}
@@ -196,37 +224,55 @@ export const MiniTripMap = memo(function MiniTripMap({
   palette,
   fromLabel,
   toLabel,
+  originCoord,
+  destinationCoord,
+  routePoints,
 }: {
   palette: TravelPalette;
   fromLabel: string;
   toLabel: string;
+  originCoord?: Coordinate | null;
+  destinationCoord?: Coordinate | null;
+  routePoints?: Coordinate[] | null;
 }) {
+  const svgFallback = (
+    <Svg width="100%" height={128} viewBox="0 0 350 100" preserveAspectRatio="xMidYMid slice">
+      <Rect width={350} height={100} fill={palette.mapBg} />
+      <Path
+        d="M-10 23H370M-10 53H370M-10 82H370M55-10v130M115-10v120M184-10v120M260-10v120M320-10v120"
+        stroke="#FFFFFF"
+        strokeWidth={5}
+      />
+      <Path
+        d="M-8 74c44-24 60-12 97-27s57 11 95-2 66-16 117-3 59-1 68-10"
+        fill="none"
+        stroke={palette.mapBlock}
+        strokeWidth={12}
+      />
+      <Path
+        d="M28 76c36-2 50-21 78-22 32-2 40 18 71 12 35-6 45-39 82-38 23 1 33 8 54 7"
+        fill="none"
+        stroke={palette.accent}
+        strokeWidth={3.5}
+        strokeLinecap="round"
+      />
+      <Circle cx={28} cy={76} r={6} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3} />
+      <Circle cx={313} cy={35} r={8} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
+      <Path d="M313 31v8m-3-4h6" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+
   return (
     <View style={styles.miniMapBox}>
-      <Svg width="100%" height={128} viewBox="0 0 350 100" preserveAspectRatio="xMidYMid slice">
-        <Rect width={350} height={100} fill={palette.mapBg} />
-        <Path
-          d="M-10 23H370M-10 53H370M-10 82H370M55-10v130M115-10v120M184-10v120M260-10v120M320-10v120"
-          stroke="#FFFFFF"
-          strokeWidth={5}
-        />
-        <Path
-          d="M-8 74c44-24 60-12 97-27s57 11 95-2 66-16 117-3 59-1 68-10"
-          fill="none"
-          stroke={palette.mapBlock}
-          strokeWidth={12}
-        />
-        <Path
-          d="M28 76c36-2 50-21 78-22 32-2 40 18 71 12 35-6 45-39 82-38 23 1 33 8 54 7"
-          fill="none"
-          stroke={palette.accent}
-          strokeWidth={3.5}
-          strokeLinecap="round"
-        />
-        <Circle cx={28} cy={76} r={6} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3} />
-        <Circle cx={313} cy={35} r={8} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
-        <Path d="M313 31v8m-3-4h6" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" />
-      </Svg>
+      <TravelMapCanvas
+        palette={palette}
+        height={100}
+        origin={originCoord}
+        destination={destinationCoord}
+        routePoints={routePoints}
+        bottomPadding={26}
+        fallback={svgFallback}
+      />
       <View style={[styles.mapCornerLabel, { left: 8, bottom: 8 }]}>
         <Text style={styles.mapCornerText}>{fromLabel.toUpperCase()}</Text>
       </View>
@@ -245,6 +291,12 @@ export const DaybookCityMap = memo(function DaybookCityMap({
   updatedLabel,
   stopIndex,
   height = 306,
+  originCoord,
+  destinationCoord,
+  userLocation,
+  stopMarkers = [],
+  routePoints,
+  onNeedHand,
 }: {
   palette: TravelPalette;
   dayPill: string;
@@ -253,6 +305,12 @@ export const DaybookCityMap = memo(function DaybookCityMap({
   updatedLabel: string;
   stopIndex: number;
   height?: number;
+  originCoord?: Coordinate | null;
+  destinationCoord?: Coordinate | null;
+  userLocation?: Coordinate | null;
+  stopMarkers?: { id: string; coordinate: Coordinate; selected?: boolean }[];
+  routePoints?: Coordinate[] | null;
+  onNeedHand?: () => void;
 }) {
   const pinCoords =
     stopIndex === 1
@@ -261,8 +319,10 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         ? { left: '54%' as const, top: '42%' as const, labelLeft: '24%' as const, labelTop: '44%' as const }
         : { left: '70%' as const, top: '27%' as const, labelLeft: '41%' as const, labelTop: '29%' as const };
 
-  return (
-    <View style={[styles.dayMap, { height }]}>
+  const showSvgOverlays = !hasTravelRealMaps || (!routePoints?.length && !destinationCoord);
+
+  const svgFallback = (
+    <>
       <Svg width="100%" height="100%" viewBox="0 0 374 346" preserveAspectRatio="xMidYMid slice">
         <Rect width={374} height={346} fill={palette.mapBg} />
         <Path
@@ -307,6 +367,33 @@ export const DaybookCityMap = memo(function DaybookCityMap({
       <Text pointerEvents="none" style={[styles.streetLabel, { left: '24%', top: '57%' }]}>AJMERI GATE</Text>
       <Text pointerEvents="none" style={[styles.streetLabel, { left: '68%', top: '86%' }]}>OLD CITY</Text>
 
+      <View style={[styles.mapPinWrap, { left: pinCoords.left, top: pinCoords.top }]}>
+        <View style={[styles.mapPinCircle, { borderColor: palette.accent }]}>
+          <TravelGlyph name="home" tint={palette.accent} size={17} />
+        </View>
+      </View>
+
+      <View style={[styles.mapLandmarkTag, { left: pinCoords.labelLeft, top: pinCoords.labelTop }]}>
+        <Text style={styles.mapLandmarkText}>{activeStopLabel}</Text>
+      </View>
+    </>
+  );
+
+  return (
+    <View style={[styles.dayMap, { height }]}>
+      <TravelMapCanvas
+        palette={palette}
+        height={height}
+        origin={originCoord}
+        destination={destinationCoord}
+        userLocation={userLocation}
+        markers={stopMarkers.map(item => ({ ...item, kind: 'stop' as const }))}
+        routePoints={routePoints}
+        interactive
+        bottomPadding={56}
+        fallback={svgFallback}
+      />
+
       <View style={styles.tripMetaRow}>
         <View style={styles.tripMetaPill}>
           <View style={[styles.tripDot, { backgroundColor: palette.accent }]} />
@@ -317,18 +404,27 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         </View>
       </View>
 
-      <View style={[styles.mapPinWrap, { left: pinCoords.left, top: pinCoords.top }]}>
-        <View style={[styles.mapPinCircle, { borderColor: palette.accent }]}>
-          <TravelGlyph name="home" tint={palette.accent} size={17} />
+      {!showSvgOverlays ? (
+        <View style={[styles.mapLandmarkTag, { left: 14, top: 56 }]}>
+          <Text style={styles.mapLandmarkText}>NEXT · {activeStopLabel}</Text>
         </View>
-      </View>
+      ) : null}
 
-      <View style={[styles.mapLandmarkTag, { left: pinCoords.labelLeft, top: pinCoords.labelTop }]}>
-        <Text style={styles.mapLandmarkText}>{activeStopLabel}</Text>
-      </View>
-
-      <View style={styles.mapCaptionPill}>
-        <Text style={styles.mapCaptionText}>{updatedLabel}</Text>
+      <View pointerEvents="box-none" style={styles.mapBottomRow}>
+        <View style={styles.mapCaptionPill}>
+          <Text numberOfLines={1} style={styles.mapCaptionText}>{updatedLabel}</Text>
+        </View>
+        {onNeedHand ? (
+          <Pressable
+            onPress={onNeedHand}
+            accessibilityRole="button"
+            accessibilityLabel="Need a hand"
+            style={({ pressed }) => [styles.needHandPill, pressed && { opacity: 0.78 }]}
+          >
+            <TravelGlyph name="shield" tint={palette.mistInk} size={14} />
+            <Text style={styles.needHandText}>Need a hand?</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -339,14 +435,24 @@ export const DisruptionRouteMap = memo(function DisruptionRouteMap({
   originLabel,
   aheadLabel,
   routeBadge,
+  userLocation,
+  stopCoord,
+  destinationCoord,
+  routePoints,
 }: {
   palette: TravelPalette;
   originLabel: string;
   aheadLabel: string;
   routeBadge: string;
+  userLocation?: Coordinate | null;
+  stopCoord?: Coordinate | null;
+  destinationCoord?: Coordinate | null;
+  routePoints?: Coordinate[] | null;
 }) {
-  return (
-    <View style={styles.disruptionMapBox}>
+  const showSvgText = !hasTravelRealMaps || !stopCoord;
+
+  const svgFallback = (
+    <>
       <Svg width="100%" height={172} viewBox="0 0 350 150" preserveAspectRatio="xMidYMid slice">
         <Rect width={350} height={150} fill={palette.mapBg} />
         <Path
@@ -373,12 +479,31 @@ export const DisruptionRouteMap = memo(function DisruptionRouteMap({
         <Path d="M261 39v14m-5-7h10" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
         <Circle cx={326} cy={58} r={9} fill="#16745D" stroke="#FFFFFF" strokeWidth={3} />
       </Svg>
-      <Text pointerEvents="none" style={[styles.streetLabel, { left: 14, top: 14, color: color.muted }]}>
-        {originLabel}
-      </Text>
-      <Text pointerEvents="none" style={[styles.streetLabel, { right: 16, top: 72, color: color.muted }]}>
-        {aheadLabel}
-      </Text>
+      {showSvgText ? (
+        <>
+          <Text pointerEvents="none" style={[styles.streetLabel, { left: 14, top: 14, color: color.muted }]}>
+            {originLabel}
+          </Text>
+          <Text pointerEvents="none" style={[styles.streetLabel, { right: 16, top: 72, color: color.muted }]}>
+            {aheadLabel}
+          </Text>
+        </>
+      ) : null}
+    </>
+  );
+
+  return (
+    <View style={styles.disruptionMapBox}>
+      <TravelMapCanvas
+        palette={palette}
+        height={172}
+        userLocation={userLocation}
+        destination={destinationCoord}
+        markers={stopCoord ? [{ id: 'fuel-option', coordinate: stopCoord, selected: true, kind: 'fuel' }] : []}
+        routePoints={routePoints}
+        bottomPadding={36}
+        fallback={svgFallback}
+      />
       <View style={[styles.alongBadge, { borderColor: color.line }]}>
         <Text style={styles.alongBadgeText}>{routeBadge}</Text>
       </View>
@@ -386,101 +511,142 @@ export const DisruptionRouteMap = memo(function DisruptionRouteMap({
   );
 });
 
+const FALLBACK_POSITIONS: [number, number][] = [
+  [245, 53],
+  [286, 116],
+  [89, 76],
+  [116, 152],
+  [192, 48],
+  [68, 134],
+];
+
 export const NearbyPlacesMap = memo(function NearbyPlacesMap({
   palette,
   places,
   selectedId,
   onSelect,
+  userLocation,
+  routePoints,
 }: {
   palette: TravelPalette;
-  places: TravelPlace[];
+  places: NearbyTravelPlace[];
   selectedId: string;
   onSelect: (id: string) => void;
+  userLocation?: Coordinate | null;
+  routePoints?: Coordinate[] | null;
 }) {
-  return (
-    <View style={styles.nearMapBox}>
-      <Svg width="100%" height={225} viewBox="0 0 350 205" preserveAspectRatio="xMidYMid slice">
-        <Rect width={350} height={205} fill={palette.mapBg} />
-        <Path
-          d="M-20 55h395M-20 109h395M-20 161h395M32-15v250M89-15v250M148-15v250M211-15v250M274-15v250M325-15v250"
-          stroke="#FFFFFF"
-          strokeWidth={6}
-        />
-        <Path
-          d="M0 128c40-20 70-18 105-5s65 18 105 0 82-21 140-12v29c-55-10-89-8-132 10s-78 14-116 1S39 138 0 158z"
-          fill={palette.mapBlock}
-        />
-        <Path
-          d="M-8 179c43-12 59-25 87-41 33-18 60-18 89-40 25-19 41-35 65-40 38-9 69-2 125-33"
-          fill="none"
-          stroke={palette.mapCasing}
-          strokeWidth={8}
-          strokeLinecap="round"
-        />
-        <Path
-          d="M-8 179c43-12 59-25 87-41 33-18 60-18 89-40 25-19 41-35 65-40"
-          fill="none"
-          stroke={palette.accent}
-          strokeWidth={4}
-          strokeLinecap="round"
-        />
+  const markers = places.map((place, index) => {
+    const pos = FALLBACK_POSITIONS[index % FALLBACK_POSITIONS.length];
+    return {
+      ...place,
+      markerX: pos[0],
+      markerY: pos[1],
+    };
+  });
 
-        {places.map(place => {
-          const active = place.id === selectedId;
+  const svgFallback = (
+    <Svg width="100%" height={225} viewBox="0 0 350 205" preserveAspectRatio="xMidYMid slice">
+      <Rect width={350} height={205} fill={palette.mapBg} />
+      <Path
+        d="M-20 55h395M-20 109h395M-20 161h395M32-15v250M89-15v250M148-15v250M211-15v250M274-15v250M325-15v250"
+        stroke="#FFFFFF"
+        strokeWidth={6}
+      />
+      <Path
+        d="M0 128c40-20 70-18 105-5s65 18 105 0 82-21 140-12v29c-55-10-89-8-132 10s-78 14-116 1S39 138 0 158z"
+        fill={palette.mapBlock}
+      />
+      <Path
+        d="M-8 179c43-12 59-25 87-41 33-18 60-18 89-40 25-19 41-35 65-40 38-9 69-2 125-33"
+        fill="none"
+        stroke={palette.mapCasing}
+        strokeWidth={8}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M-8 179c43-12 59-25 87-41 33-18 60-18 89-40 25-19 41-35 65-40"
+        fill="none"
+        stroke={palette.accent}
+        strokeWidth={4}
+        strokeLinecap="round"
+      />
+
+      {markers.map(place => {
+        const active = place.id === selectedId;
+        return (
+          <Circle
+            key={place.id}
+            cx={place.markerX}
+            cy={place.markerY}
+            r={active ? 16 : 14}
+            fill={active ? palette.accent : '#FFFDFA'}
+            stroke={active ? '#FFFFFF' : color.line}
+            strokeWidth={active ? 3 : 1.5}
+            onPress={() => onSelect(place.id)}
+          />
+        );
+      })}
+
+      {markers.map(place => {
+        const active = place.id === selectedId;
+        if (active) {
           return (
-            <Circle
-              key={place.id}
-              cx={place.markerX}
-              cy={place.markerY}
-              r={active ? 16 : 14}
-              fill={active ? palette.accent : '#FFFDFA'}
-              stroke={active ? '#FFFFFF' : color.line}
-              strokeWidth={active ? 3 : 1.5}
+            <Path
+              key={`sel-${place.id}`}
+              d={`M${place.markerX - 5} ${place.markerY + 3}l5-8 5 8-5-2z`}
+              fill="#FFFFFF"
               onPress={() => onSelect(place.id)}
             />
           );
-        })}
-
-        {places.map(place => {
-          const active = place.id === selectedId;
-          if (active) {
-            return (
-              <Path
-                key={`sel-${place.id}`}
-                d={`M${place.markerX - 5} ${place.markerY + 3}l5-8 5 8-5-2z`}
-                fill="#FFFFFF"
-                onPress={() => onSelect(place.id)}
-              />
-            );
-          }
-          if (place.category === 'food') {
-            return (
-              <Path
-                key={`ic-${place.id}`}
-                d={`M${place.markerX - 5} ${place.markerY - 5}v10m5-10v10m4-10v10m-9-6h5`}
-                stroke={palette.mistInk}
-                strokeWidth={1.6}
-                strokeLinecap="round"
-                onPress={() => onSelect(place.id)}
-              />
-            );
-          }
+        }
+        if (place.category === 'food') {
           return (
             <Path
               key={`ic-${place.id}`}
-              d={`M${place.markerX - 5} ${place.markerY + 6}V${place.markerY - 6}h7v12`}
+              d={`M${place.markerX - 5} ${place.markerY - 5}v10m5-10v10m4-10v10m-9-6h5`}
               stroke={palette.mistInk}
               strokeWidth={1.6}
               strokeLinecap="round"
-              fill="none"
               onPress={() => onSelect(place.id)}
             />
           );
-        })}
+        }
+        return (
+          <Path
+            key={`ic-${place.id}`}
+            d={`M${place.markerX - 5} ${place.markerY + 6}V${place.markerY - 6}h7v12`}
+            stroke={palette.mistInk}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            fill="none"
+            onPress={() => onSelect(place.id)}
+          />
+        );
+      })}
 
-        <Circle cx={150} cy={110} r={15} fill={palette.accent} opacity={0.14} />
-        <Circle cx={150} cy={110} r={6} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
-      </Svg>
+      <Circle cx={150} cy={110} r={15} fill={palette.accent} opacity={0.14} />
+      <Circle cx={150} cy={110} r={6} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
+    </Svg>
+  );
+
+  return (
+    <View style={styles.nearMapBox}>
+      <TravelMapCanvas
+        palette={palette}
+        height={225}
+        userLocation={userLocation}
+        routePoints={routePoints}
+        interactive
+        markers={places.map(place => ({
+          id: place.id,
+          coordinate: [place.longitude, place.latitude],
+          selected: place.id === selectedId,
+          kind: place.category,
+        }))}
+        onMarkerPress={onSelect}
+        bottomPadding={40}
+        fallback={svgFallback}
+      />
 
       <View style={styles.mapKeyPill}>
         <View style={[styles.mapKeyDot, { backgroundColor: palette.accent }]} />
@@ -690,10 +856,18 @@ const styles = StyleSheet.create({
     color: color.ink,
     letterSpacing: 0.4,
   },
-  mapCaptionPill: {
+  mapBottomRow: {
     position: 'absolute',
     left: 14,
+    right: 14,
     bottom: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  mapCaptionPill: {
+    flexShrink: 1,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -703,6 +877,23 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_700Bold',
     fontSize: 11,
     color: color.muted,
+  },
+  needHandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 252, 250, 0.97)',
+    borderWidth: 1,
+    borderColor: color.line,
+    boxShadow: '0 6px 16px rgba(48, 19, 51, 0.10)',
+  },
+  needHandText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12.5,
+    color: color.ink,
   },
   disruptionMapBox: {
     height: 172,

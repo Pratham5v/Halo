@@ -1,0 +1,212 @@
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+
+import {
+  TravelGlyph,
+  TravelHeader,
+  type TravelGlyphName,
+} from '../../components/TravelChrome';
+import { AvatarStack, Icon, Quiet, Strong, color } from '../../components/ui';
+import { useTravelAudience, useTravelMode } from '../../travel-mode';
+
+type HelpOption = {
+  id: 'breakdown' | 'fuel' | 'flat-tyre' | 'unwell' | 'unsafe' | 'other';
+  label: string;
+  glyph: TravelGlyphName;
+};
+
+const HELP_OPTIONS: HelpOption[] = [
+  { id: 'breakdown', label: 'Breakdown', glyph: 'car' },
+  { id: 'fuel', label: 'Out of fuel', glyph: 'fuel' },
+  { id: 'flat-tyre', label: 'Flat tyre', glyph: 'tyre' },
+  { id: 'unwell', label: 'Feeling unwell', glyph: 'medical' },
+  { id: 'unsafe', label: 'Feeling unsafe', glyph: 'shield' },
+  { id: 'other', label: 'Something else', glyph: 'dots' },
+];
+
+export function TravelHelpScreen() {
+  const router = useRouter();
+  const { palette, destinationPlace } = useTravelMode();
+  const { audience } = useTravelAudience();
+
+  const handlePick = (option: HelpOption) => {
+    if (option.id === 'fuel') {
+      router.push('/travel-disruption');
+      return;
+    }
+    router.push({ pathname: '/travel-issue', params: { kind: option.id } });
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <TravelHeader
+        modeTag={`TRAVEL · ${destinationPlace.name.toUpperCase()}`}
+        palette={palette}
+        onBack={() => router.back()}
+        onSos={() => router.push('/sos')}
+      />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.titleBlock}>
+          <Text style={styles.eyebrow}>NEED A HAND?</Text>
+          <Text style={styles.headline}>What’s going on?</Text>
+          <Quiet style={styles.lede}>Pick one. We’ll walk you through it.</Quiet>
+        </View>
+
+        <View style={styles.grid}>
+          {HELP_OPTIONS.map(option => (
+            <Pressable
+              key={option.id}
+              onPress={() => handlePick(option)}
+              accessibilityRole="button"
+              accessibilityLabel={option.label}
+              style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+            >
+              <View style={[styles.tileIcon, { backgroundColor: palette.mist }]}>
+                <TravelGlyph name={option.glyph} tint={palette.mistInk} size={20} />
+              </View>
+              <Strong style={styles.tileLabel}>{option.label}</Strong>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.reassureCard}>
+          {audience.names.length > 0 ? (
+            <AvatarStack names={audience.names} size={32} />
+          ) : (
+            <View style={[styles.tileIcon, { backgroundColor: palette.mist }]}>
+              <Icon name="people-outline" tint={palette.mistInk} size={17} />
+            </View>
+          )}
+          <Text style={styles.reassureText}>
+            <Strong style={{ fontSize: 13.5 }}>
+              {audience.peopleCount > 0 ? `${audience.title} hear first,` : 'You stay in control,'}
+            </Strong>{' '}
+            {audience.peopleCount > 0
+              ? 'so someone can help from home without sharing your whole trip.'
+              : 'and you can add someone in your trip circle anytime.'}
+          </Text>
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Pressable
+          onPress={() => router.push('/sos')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.sosOutlineBtn, pressed && { opacity: 0.78 }]}
+        >
+          <Strong style={styles.sosOutlineText}>In danger right now? Use SOS</Strong>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  scroll: { flex: 1 },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 18,
+  },
+  titleBlock: { gap: 4 },
+  eyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: color.muted,
+    marginBottom: 4,
+  },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -1,
+    color: color.ink,
+  },
+  lede: {
+    fontSize: 14.5,
+    lineHeight: 20,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 11,
+  },
+  tile: {
+    width: '48%',
+    flexGrow: 1,
+    minHeight: 112,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 19,
+    paddingHorizontal: 15,
+    paddingVertical: 16,
+    justifyContent: 'space-between',
+    gap: 14,
+  },
+  tilePressed: {
+    opacity: 0.78,
+    transform: [{ scale: 0.99 }],
+  },
+  tileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileLabel: {
+    fontSize: 15,
+    letterSpacing: -0.2,
+  },
+  reassureCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 17,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  reassureText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: color.muted,
+  },
+  footer: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: color.paper,
+    borderTopWidth: 1,
+    borderColor: color.line,
+  },
+  sosOutlineBtn: {
+    minHeight: 50,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: '#D9A8A1',
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  sosOutlineText: {
+    color: '#972B33',
+    fontSize: 14.5,
+  },
+});

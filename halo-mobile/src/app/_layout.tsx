@@ -68,6 +68,8 @@ function Navigator() {
           <Stack.Screen name="travel-nearby" />
           <Stack.Screen name="travel-offline" />
           <Stack.Screen name="travel-arrival" />
+          <Stack.Screen name="travel-help" />
+          <Stack.Screen name="travel-issue" />
           <Stack.Screen name="sos" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="sos-alert/[id]" />
           <Stack.Protected guard={!employee}>
