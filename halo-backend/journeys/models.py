@@ -145,6 +145,38 @@ class JourneyEvent(models.Model):
     data = models.JSONField(default=dict)
 
 
+class TravelTrip(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        COMPLETED = "completed"
+        EXPIRED = "expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="travel_trips")
+    title = models.CharField(max_length=120)
+    origin_label = models.CharField(max_length=120)
+    origin_place = models.JSONField(null=True, blank=True)
+    destination_label = models.CharField(max_length=120)
+    destination_place = models.JSONField(null=True, blank=True)
+    leaving_at = models.DateTimeField()
+    returning_at = models.DateTimeField()
+    stay_name = models.CharField(max_length=120, blank=True, default="")
+    stay_place = models.JSONField(null=True, blank=True)
+    stops = models.JSONField(default=list, blank=True)
+    active_stop_index = models.PositiveSmallIntegerField(default=0)
+    audience_circle_ids = models.JSONField(default=list, blank=True)
+    audience_contacts = models.JSONField(default=list, blank=True)
+    offline_saved = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["owner", "status", "-created_at"], name="travel_trip_owner_status"),
+        ]
+
+
 class IdempotentAction(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     key = models.CharField(max_length=128)

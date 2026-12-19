@@ -13,7 +13,8 @@ from journeys.api import (
     CloseJourneyView, JourneyLocationView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
     SavedTripDetailView, SavedTripView, SaveRecentJourneyView,
 )
-from journeys.places import PlaceSearchView
+from journeys.places import NearbyPlacesView, PlaceSearchView
+from journeys.trips import TravelTripDetailView, TravelTripListCreateView, TravelTripUpdateView
 from journeys.models import Journey
 from journeys.reports import ReportView
 from journeys.work_inbox import SendMessage, WorkInbox
@@ -52,7 +53,11 @@ api = [
     path("messages/thread/", MessageThreadView.as_view()),
     path("saved-trips/", SavedTripView.as_view()),
     path("saved-trips/<uuid:pk>/", SavedTripDetailView.as_view()),
+    path("trips/", TravelTripListCreateView.as_view()),
+    path("trips/<uuid:trip_id>/", TravelTripDetailView.as_view()),
+    path("trips/<uuid:trip_id>/update/", TravelTripUpdateView.as_view()),
     path("places/search/", PlaceSearchView.as_view()),
+    path("places/nearby/", NearbyPlacesView.as_view()),
     path("journeys/", JourneyListView.as_view()),
     path("journeys/history/", JourneyHistoryView.as_view()),
     path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),

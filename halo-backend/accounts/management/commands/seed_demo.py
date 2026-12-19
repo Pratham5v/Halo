@@ -9,7 +9,7 @@ from rest_framework.authtoken.models import Token
 
 from accounts.models import User
 from circles.models import Circle, Membership
-from journeys.models import Journey, SavedTrip, WorkShift, ShiftMember
+from journeys.models import Journey, SavedTrip, ShiftMember, TravelTrip, WorkShift
 from sos.models import EmergencyContact
 
 
@@ -74,6 +74,28 @@ class Command(BaseCommand):
                 "default_mode": mode,
                 "quick_access": False,
             })
+        if not TravelTrip.objects.filter(owner=users["Maya"]).exists():
+            leaving = timezone.now()
+            TravelTrip.objects.create(
+                owner=users["Maya"],
+                title="Gurugram to Jaipur",
+                origin_label="Gurugram",
+                origin_place={"name": "Gurugram", "address": "Gurugram, Haryana", "latitude": 28.4595, "longitude": 77.0266},
+                destination_label="Jaipur",
+                destination_place={"name": "Jaipur", "address": "Jaipur, Rajasthan", "latitude": 26.9124, "longitude": 75.7873},
+                leaving_at=leaving,
+                returning_at=leaving + timedelta(days=3),
+                stay_name="Hotel Pearl Palace",
+                stay_place={"name": "Hotel Pearl Palace", "address": "Hathroi Fort, Hari Kishan Sangal Marg, Jaipur", "latitude": 26.9195, "longitude": 75.7922},
+                stops=[
+                    {"id": "hawa-mahal", "title": "Hawa Mahal", "address": "Badi Choupad, Pink City, Jaipur", "latitude": 26.9239, "longitude": 75.8267, "eta_minutes": 18, "arrived_at": None},
+                    {"id": "amber-fort", "title": "Amber Fort", "address": "Devisinghpura, Amer, Jaipur", "latitude": 26.9855, "longitude": 75.8513, "eta_minutes": 26, "arrived_at": None},
+                    {"id": "hotel-pearl", "title": "Hotel Pearl Palace", "address": "Hathroi Fort, Hari Kishan Sangal Marg, Jaipur", "latitude": 26.9195, "longitude": 75.7922, "eta_minutes": 14, "arrived_at": None},
+                ],
+                audience_circle_ids=[str(circle.id)],
+                audience_contacts=[],
+                offline_saved=False,
+            )
         demo_id = UUID("1844fe36-e249-4f5d-9a03-804ee581a836")
         started = timezone.now() - timedelta(days=1, hours=2)
         arrived = started + timedelta(minutes=32)

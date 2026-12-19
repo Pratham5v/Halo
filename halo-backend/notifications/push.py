@@ -102,18 +102,25 @@ def push_payload(job, device):
         msg = job.circle_message
         sender_name = msg.sender.first_name or "Someone"
         if msg.circle_id:
-            title = f"{sender_name} pinged {msg.circle.name}"
             thread = f"circle:{msg.circle_id}"
+            title = f"{sender_name} pinged {msg.circle.name}" if msg.is_ping else f"{sender_name} · {msg.circle.name}"
         else:
-            title = f"{sender_name} pinged you"
             thread = f"dm:{msg.sender_id}"
+            title = f"{sender_name} pinged you" if msg.is_ping else f"Trip update from {sender_name}"
+        if msg.is_ping:
+            return {
+                "title": title,
+                "body": msg.body,
+                "channelId": "halo-sos-v1" if has_halo_sounds else "sos-alerts",
+                "priority": "high",
+                "ttl": 120,
+                "data": {"kind": "circle_ping", "thread": thread},
+            }
         return {
             "title": title,
             "body": msg.body,
-            "channelId": "halo-sos-v1" if has_halo_sounds else "sos-alerts",
-            "priority": "high",
-            "ttl": 120,
-            "data": {"kind": "circle_ping", "thread": thread},
+            "channelId": "halo-journey-v1" if has_halo_sounds else "journey-updates",
+            "data": {"kind": "trip_update", "thread": thread},
         }
     if job.sos_alert_id:
         alert = job.sos_alert
