@@ -46,17 +46,48 @@ export type TravelTripContactRecord = {
   halo_user_id?: number | null;
 };
 
+export type TravelTripScope = 'city' | 'abroad';
+export type TravelTripTransportMode = 'road' | 'train' | 'bus' | 'flight';
+export type TravelTripPhase = 'transit' | 'arrived';
+
+export type TravelSafePlaceRecord = {
+  id: string;
+  label: string;
+  kind: 'stay' | 'relative' | 'work' | 'other';
+  address?: string;
+  local_note?: string;
+  phone?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
+export type TravelPocketCheckItemRecord = {
+  id: string;
+  label: string;
+  group: 'departure' | 'stepping_out';
+  checked: boolean;
+};
+
 export type TravelTripRecord = {
   id: string;
   title: string;
+  scope: TravelTripScope;
+  transport_mode: TravelTripTransportMode;
+  phase: TravelTripPhase;
+  country_code: string;
+  home_timezone: string;
+  destination_timezone: string;
   origin_label: string;
   origin_place: Place | null;
   destination_label: string;
   destination_place: Place | null;
   leaving_at: string;
   returning_at: string;
+  arrived_at: string | null;
   stay_name: string;
   stay_place: Place | null;
+  safe_places: TravelSafePlaceRecord[];
+  pocket_checklist: TravelPocketCheckItemRecord[];
   stops: TravelTripStopRecord[];
   active_stop_index: number;
   audience_circle_ids: string[];
@@ -69,14 +100,23 @@ export type TravelTripRecord = {
 
 export type TravelTripInput = {
   title?: string;
+  scope?: TravelTripScope;
+  transport_mode?: TravelTripTransportMode;
+  phase?: TravelTripPhase;
+  country_code?: string;
+  home_timezone?: string;
+  destination_timezone?: string;
   origin_label: string;
   origin_place?: Place | null;
   destination_label: string;
   destination_place?: Place | null;
   leaving_at: string;
   returning_at: string;
+  arrived_at?: string | null;
   stay_name?: string;
   stay_place?: Place | null;
+  safe_places?: TravelSafePlaceRecord[];
+  pocket_checklist?: TravelPocketCheckItemRecord[];
   stops?: TravelTripStopRecord[];
   active_stop_index?: number;
   audience_circle_ids?: string[];
@@ -98,7 +138,13 @@ export type NearbyTravelPlace = {
   subtitle: string;
 };
 
-export type TripUpdateKind = 'departed' | 'arrived_stop' | 'eta_update' | 'im_ok' | 'completed';
+export type TripUpdateKind =
+  | 'departed'
+  | 'arrived_stop'
+  | 'arrived_city'
+  | 'eta_update'
+  | 'im_ok'
+  | 'completed';
 
 export const apiBase = (
   process.env.EXPO_PUBLIC_HALO_API_URL ??

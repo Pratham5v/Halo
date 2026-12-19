@@ -1,7 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import type { NearbyTravelPlace, TravelTripRecord } from './api';
+import type {
+  NearbyTravelPlace,
+  TravelPocketCheckItemRecord,
+  TravelTripRecord,
+} from './api';
 import type { TravelMode } from './saved-journeys';
 
 export const DEFAULT_SOS_QUICK_MESSAGES = [
@@ -28,6 +32,11 @@ export type TravelStatePrefs = {
   selectedCircleIds: string[];
   selectedContactIds: string[];
   customContacts: TravelPersonContact[];
+  dailyCheckinEnabled: boolean;
+  dailyCheckinHour: number;
+  callWindowStartHour: number;
+  callWindowEndHour: number;
+  lastImOkDate: string | null;
 };
 
 export const DEFAULT_TRAVEL_STATE: TravelStatePrefs = {
@@ -39,6 +48,11 @@ export const DEFAULT_TRAVEL_STATE: TravelStatePrefs = {
   selectedCircleIds: [],
   selectedContactIds: [],
   customContacts: [],
+  dailyCheckinEnabled: false,
+  dailyCheckinHour: 20,
+  callWindowStartHour: 18,
+  callWindowEndHour: 22,
+  lastImOkDate: null,
 };
 
 export type JourneyPrefs = {
@@ -183,6 +197,26 @@ export async function readTravelState(userId: number): Promise<TravelStatePrefs>
         ? parsed.selectedContactIds.filter((item: unknown): item is string => typeof item === 'string')
         : [],
       customContacts,
+      dailyCheckinEnabled: Boolean(parsed?.dailyCheckinEnabled),
+      dailyCheckinHour:
+        typeof parsed?.dailyCheckinHour === 'number' &&
+        parsed.dailyCheckinHour >= 7 &&
+        parsed.dailyCheckinHour <= 23
+          ? Math.round(parsed.dailyCheckinHour)
+          : 20,
+      callWindowStartHour:
+        typeof parsed?.callWindowStartHour === 'number' &&
+        parsed.callWindowStartHour >= 0 &&
+        parsed.callWindowStartHour <= 23
+          ? Math.round(parsed.callWindowStartHour)
+          : 18,
+      callWindowEndHour:
+        typeof parsed?.callWindowEndHour === 'number' &&
+        parsed.callWindowEndHour >= 0 &&
+        parsed.callWindowEndHour <= 23
+          ? Math.round(parsed.callWindowEndHour)
+          : 22,
+      lastImOkDate: typeof parsed?.lastImOkDate === 'string' ? parsed.lastImOkDate : null,
     };
   } catch {
     return DEFAULT_TRAVEL_STATE;
@@ -230,4 +264,46 @@ export async function saveTravelOfflinePack(
     return;
   }
   await writeItem(key, JSON.stringify(pack));
+}
+
+export async function readPocketCheckTemplate(
+  userId: number,
+): Promise<TravelPocketCheckItemRecord[] | null> {
+  try {
+    const raw = await readItem(`halo.pocket-check-template.${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter(
+        (item: unknown): item is TravelPocketCheckItemRecord =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as TravelPocketCheckItemRecord).id === 'string' &&
+              typeof (item as TravelPocketCheckItemRecord).label === 'string',
+          ),
+      )
+      .map(item => ({
+        id: item.id,
+        label: item.label,
+        group: item.group === 'stepping_out' ? 'stepping_out' : 'departure',
+        checked: false,
+      }));
+  } catch {
+    return null;
+  }
+}
+
+export async function savePocketCheckTemplate(
+  userId: number,
+  items: TravelPocketCheckItemRecord[],
+): Promise<void> {
+  const template = items.map(item => ({
+    id: item.id,
+    label: item.label,
+    group: item.group,
+    checked: false,
+  }));
+  await writeItem(`halo.pocket-check-template.${userId}`, JSON.stringify(template));
 }

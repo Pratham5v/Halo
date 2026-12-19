@@ -13,20 +13,37 @@ import type {
   Circle,
   NearbyTravelPlace,
   Place,
+  TravelPocketCheckItemRecord,
+  TravelSafePlaceRecord,
   TravelTripContactRecord,
   TravelTripInput,
+  TravelTripPhase,
   TravelTripRecord,
+  TravelTripScope,
   TravelTripStopRecord,
   TripUpdateKind,
 } from './api';
+import {
+  DEFAULT_POCKET_CHECKLIST,
+  LISBON_DEMO_PRESET,
+  getCountryPack,
+  type CountryPack,
+} from './country-packs';
 import { directions, type Coordinate } from './directions';
 import { eligibleCircles } from './saved-journeys';
 import { useSession } from './session';
 import { jaipurTripSeed } from './travel-data';
 import {
+  cancelDailyImOkReminder,
+  clearPlacePrivateNotes,
+  scheduleDailyImOkReminder,
+} from './travel-reminders';
+import {
   DEFAULT_TRAVEL_STATE,
+  readPocketCheckTemplate,
   readTravelOfflinePack,
   readTravelState,
+  savePocketCheckTemplate,
   saveTravelOfflinePack,
   saveTravelState,
   type TravelColorTheme,
@@ -132,6 +149,12 @@ export function buildDefaultJaipurTripInput(circleIds: string[] = []): TravelTri
   const returning = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
   return {
     title: `${jaipurTripSeed.routeLabelFrom} to ${jaipurTripSeed.routeLabelTo}`,
+    scope: 'city',
+    transport_mode: 'road',
+    phase: 'transit',
+    country_code: 'IN',
+    home_timezone: 'Asia/Kolkata',
+    destination_timezone: 'Asia/Kolkata',
     origin_label: jaipurTripSeed.routeLabelFrom,
     origin_place: {
       name: 'Gurugram',
@@ -155,6 +178,16 @@ export function buildDefaultJaipurTripInput(circleIds: string[] = []): TravelTri
       latitude: 26.9195,
       longitude: 75.7922,
     },
+    safe_places: [
+      {
+        id: 'jaipur-stay-pearl',
+        label: jaipurTripSeed.stayName,
+        kind: 'stay',
+        address: jaipurTripSeed.stayAddress,
+        latitude: 26.9195,
+        longitude: 75.7922,
+      },
+    ],
     stops: [
       {
         id: 'hawa-mahal',
@@ -184,6 +217,20 @@ export function buildDefaultJaipurTripInput(circleIds: string[] = []): TravelTri
         arrived_at: null,
       },
     ],
+    audience_circle_ids: circleIds,
+    audience_contacts: [],
+    offline_saved: false,
+  };
+}
+
+export function buildDefaultLisbonTripInput(circleIds: string[] = []): TravelTripInput {
+  const now = new Date();
+  const returning = new Date(now.getTime() + 6 * 24 * 60 * 60 * 1000);
+  return {
+    ...LISBON_DEMO_PRESET,
+    leaving_at: now.toISOString(),
+    returning_at: returning.toISOString(),
+    arrived_at: now.toISOString(),
     audience_circle_ids: circleIds,
     audience_contacts: [],
     offline_saved: false,
@@ -235,6 +282,15 @@ type TravelContextValue = {
   savedStops: string[];
   etaNotified: boolean;
   activeTrip: TravelTripRecord | null;
+  tripScope: TravelTripScope;
+  tripPhase: TravelTripPhase;
+  countryCode: string;
+  countryPack: CountryPack;
+  homeTimezone: string;
+  destinationTimezone: string;
+  arrivedAt: string | null;
+  safePlaces: TravelSafePlaceRecord[];
+  pocketChecklist: TravelPocketCheckItemRecord[];
   stops: ActiveTripStop[];
   originPlace: Place;
   destinationPlace: Place;
@@ -243,13 +299,21 @@ type TravelContextValue = {
   routeMinutes: number | null;
   routeKm: number | null;
   offlinePack: TravelOfflinePack | null;
+  isOffline: boolean;
   syncBusy: boolean;
   syncError: string | null;
   customContacts: TravelPersonContact[];
   audienceCustomized: boolean;
   selectedCircleIds: string[];
   selectedContactIds: string[];
+  dailyCheckinEnabled: boolean;
+  dailyCheckinHour: number;
+  callWindowStartHour: number;
+  callWindowEndHour: number;
+  lastImOkDate: string | null;
   setTravelActive: (active: boolean) => Promise<void>;
+  setDailyCheckin: (enabled: boolean, hour?: number) => Promise<void>;
+  setCallWindow: (startHour: number, endHour: number) => Promise<void>;
   refreshTrips: () => Promise<void>;
   saveTripPlan: (
     input: TravelTripInput,
@@ -260,6 +324,12 @@ type TravelContextValue = {
     stopIndexOverride?: number,
     message?: string,
   ) => Promise<{ deliveredCount: number; postedThreads: string[] }>;
+  markArrivedInCity: (notifyCircle?: boolean) => Promise<{ deliveredCount: number }>;
+  updateSafePlaces: (places: TravelSafePlaceRecord[]) => Promise<void>;
+  togglePocketCheckItem: (itemId: string) => Promise<void>;
+  addPocketCheckItem: (label: string, group: 'departure' | 'stepping_out') => Promise<void>;
+  removePocketCheckItem: (itemId: string) => Promise<void>;
+  resetPocketCheckGroup: (group: 'departure' | 'stepping_out') => Promise<void>;
   saveOfflineBundle: (places?: NearbyTravelPlace[]) => Promise<void>;
   removeOfflineBundle: () => Promise<void>;
   endActiveTrip: () => Promise<void>;
@@ -353,6 +423,15 @@ const Context = createContext<TravelContextValue>({
   savedStops: [],
   etaNotified: false,
   activeTrip: null,
+  tripScope: 'city',
+  tripPhase: 'transit',
+  countryCode: 'IN',
+  countryPack: getCountryPack('IN'),
+  homeTimezone: 'Asia/Kolkata',
+  destinationTimezone: 'Asia/Kolkata',
+  arrivedAt: null,
+  safePlaces: [],
+  pocketChecklist: DEFAULT_POCKET_CHECKLIST,
   stops: normalizeStops(),
   originPlace: DEFAULT_ORIGIN,
   destinationPlace: DEFAULT_DESTINATION,
@@ -361,16 +440,30 @@ const Context = createContext<TravelContextValue>({
   routeMinutes: null,
   routeKm: null,
   offlinePack: null,
+  isOffline: false,
   syncBusy: false,
   syncError: null,
   customContacts: [],
   audienceCustomized: false,
   selectedCircleIds: [],
   selectedContactIds: [],
+  dailyCheckinEnabled: false,
+  dailyCheckinHour: 20,
+  callWindowStartHour: 18,
+  callWindowEndHour: 22,
+  lastImOkDate: null,
   setTravelActive: async () => undefined,
+  setDailyCheckin: async () => undefined,
+  setCallWindow: async () => undefined,
   refreshTrips: async () => undefined,
   saveTripPlan: async () => ({ trip: null, error: null }),
   postTripUpdate: async () => ({ deliveredCount: 0, postedThreads: [] }),
+  markArrivedInCity: async () => ({ deliveredCount: 0 }),
+  updateSafePlaces: async () => undefined,
+  togglePocketCheckItem: async () => undefined,
+  addPocketCheckItem: async () => undefined,
+  removePocketCheckItem: async () => undefined,
+  resetPocketCheckGroup: async () => undefined,
   saveOfflineBundle: async () => undefined,
   removeOfflineBundle: async () => undefined,
   endActiveTrip: async () => undefined,
@@ -394,6 +487,9 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<TravelStatePrefs>(DEFAULT_TRAVEL_STATE);
   const prefsRef = useRef<TravelStatePrefs>(DEFAULT_TRAVEL_STATE);
   const [offlinePack, setOfflinePack] = useState<TravelOfflinePack | null>(null);
+  const [pocketTemplate, setPocketTemplate] = useState<TravelPocketCheckItemRecord[]>(
+    DEFAULT_POCKET_CHECKLIST,
+  );
   const offlineRouteRef = useRef<Coordinate[] | null>(null);
   const [trips, setTrips] = useState<TravelTripRecord[]>([]);
   const [stopIndex, setStopIndex] = useState(0);
@@ -404,16 +500,36 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
   const [routeKm, setRouteKm] = useState<number | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
     if (userId === undefined) return;
-    void Promise.all([readTravelState(userId), readTravelOfflinePack(userId)])
-      .then(([stored, pack]) => {
+    void Promise.all([
+      readTravelState(userId),
+      readTravelOfflinePack(userId),
+      readPocketCheckTemplate(userId),
+    ])
+      .then(([stored, pack, template]) => {
         if (!mounted) return;
         prefsRef.current = stored;
         setPrefs(stored);
         setOfflinePack(pack);
+        if (template?.length) setPocketTemplate(template);
         offlineRouteRef.current = pack?.routePoints?.length ? pack.routePoints : null;
         if (pack?.routePoints?.length) {
           setRoutePoints(pack.routePoints);
@@ -432,12 +548,14 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
     if (!api) return;
     try {
       const list = await api.travelTrips();
+      setIsOffline(false);
       setTrips(list);
       const currentActive = list.find(item => item.status === 'active') ?? null;
       if (currentActive) {
         setStopIndex(currentActive.active_stop_index ?? 0);
       }
     } catch {
+      setIsOffline(true);
       // Keep local / cached offline trip seamlessly when offline.
     }
   }, [api]);
@@ -448,13 +566,16 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
     void api.travelTrips()
       .then(list => {
         if (!active) return;
+        setIsOffline(false);
         setTrips(list);
         const currentActive = list.find(item => item.status === 'active') ?? null;
         if (currentActive) {
           setStopIndex(currentActive.active_stop_index ?? 0);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setIsOffline(true);
+      });
     return () => {
       active = false;
     };
@@ -491,6 +612,33 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
     }
     return DEFAULT_STAY;
   }, [activeTrip, destinationPlace.latitude, destinationPlace.longitude]);
+
+  const tripScope: TravelTripScope = activeTrip?.scope === 'abroad' ? 'abroad' : 'city';
+  const tripPhase: TravelTripPhase = activeTrip?.phase === 'arrived' ? 'arrived' : 'transit';
+  const countryCode = (activeTrip?.country_code || (tripScope === 'abroad' ? 'PT' : 'IN')).toUpperCase();
+  const countryPack = useMemo(() => getCountryPack(countryCode), [countryCode]);
+  const homeTimezone = activeTrip?.home_timezone || 'Asia/Kolkata';
+  const destinationTimezone = activeTrip?.destination_timezone || countryPack.timezone;
+  const arrivedAt = activeTrip?.arrived_at ?? null;
+
+  const safePlaces = useMemo<TravelSafePlaceRecord[]>(() => {
+    if (activeTrip?.safe_places?.length) return activeTrip.safe_places;
+    return [
+      {
+        id: 'primary-stay',
+        label: stayPlace.name,
+        kind: 'stay',
+        address: stayPlace.address,
+        latitude: stayPlace.latitude,
+        longitude: stayPlace.longitude,
+      },
+    ];
+  }, [activeTrip?.safe_places, stayPlace.address, stayPlace.latitude, stayPlace.longitude, stayPlace.name]);
+
+  const pocketChecklist = useMemo<TravelPocketCheckItemRecord[]>(() => {
+    if (activeTrip?.pocket_checklist?.length) return activeTrip.pocket_checklist;
+    return pocketTemplate;
+  }, [activeTrip, pocketTemplate]);
 
   const stops = useMemo<ActiveTripStop[]>(
     () => normalizeStops(activeTrip?.stops, destinationPlace),
@@ -552,6 +700,34 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
   const setTravelActive = useCallback(
     async (active: boolean) => {
       await persist(current => ({ ...current, active }));
+    },
+    [persist],
+  );
+
+  const setDailyCheckin = useCallback(
+    async (enabled: boolean, hour?: number) => {
+      const next = await persist(current => ({
+        ...current,
+        dailyCheckinEnabled: enabled,
+        dailyCheckinHour: hour ?? current.dailyCheckinHour,
+      }));
+      if (userId === undefined) return;
+      if (next.dailyCheckinEnabled) {
+        void scheduleDailyImOkReminder(userId, next.dailyCheckinHour, destinationPlace.name);
+      } else {
+        void cancelDailyImOkReminder(userId);
+      }
+    },
+    [destinationPlace.name, persist, userId],
+  );
+
+  const setCallWindow = useCallback(
+    async (startHour: number, endHour: number) => {
+      await persist(current => ({
+        ...current,
+        callWindowStartHour: ((Math.round(startHour) % 24) + 24) % 24,
+        callWindowEndHour: ((Math.round(endHour) % 24) + 24) % 24,
+      }));
     },
     [persist],
   );
@@ -689,6 +865,10 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
         if (kind === 'arrived_stop') {
           setStopIndex(result.trip.active_stop_index ?? 0);
         }
+        if (kind === 'im_ok' || kind === 'arrived_city') {
+          const todayKey = new Date().toISOString().slice(0, 10);
+          void persist(current => ({ ...current, lastImOkDate: todayKey }));
+        }
         void refreshSession();
         return {
           deliveredCount: result.delivered_count,
@@ -701,7 +881,128 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
         setSyncBusy(false);
       }
     },
-    [activeTrip, api, refreshSession],
+    [activeTrip, api, persist, refreshSession],
+  );
+
+  const markArrivedInCity = useCallback(
+    async (notifyCircle = false): Promise<{ deliveredCount: number }> => {
+      const nowIso = new Date().toISOString();
+      const todayKey = nowIso.slice(0, 10);
+      if (activeTrip) {
+        const optimistic: TravelTripRecord = {
+          ...activeTrip,
+          phase: 'arrived',
+          arrived_at: activeTrip.arrived_at ?? nowIso,
+        };
+        setTrips(prev => prev.map(item => (item.id === optimistic.id ? optimistic : item)));
+      }
+      if (!api || !activeTrip) {
+        if (notifyCircle) {
+          void persist(current => ({ ...current, lastImOkDate: todayKey }));
+        }
+        return { deliveredCount: 0 };
+      }
+      if (notifyCircle) {
+        const result = await postTripUpdate('arrived_city');
+        return { deliveredCount: result.deliveredCount };
+      }
+      try {
+        const updated = await api.updateTravelTrip(activeTrip.id, {
+          phase: 'arrived',
+          arrived_at: activeTrip.arrived_at ?? nowIso,
+        });
+        setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+      } catch {
+        // Keep optimistic arrived phase when offline.
+      }
+      return { deliveredCount: 0 };
+    },
+    [activeTrip, api, persist, postTripUpdate],
+  );
+
+  const updateSafePlaces = useCallback(
+    async (places: TravelSafePlaceRecord[]) => {
+      if (!activeTrip) return;
+      const optimistic: TravelTripRecord = { ...activeTrip, safe_places: places };
+      setTrips(prev => prev.map(item => (item.id === optimistic.id ? optimistic : item)));
+      if (!api) return;
+      try {
+        const updated = await api.updateTravelTrip(activeTrip.id, { safe_places: places });
+        setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+      } catch {
+        // Keep optimistic state locally until reconnect.
+      }
+    },
+    [activeTrip, api],
+  );
+
+  const syncPocketChecklist = useCallback(
+    async (nextItems: TravelPocketCheckItemRecord[], updateTemplate = false) => {
+      if (updateTemplate) {
+        const templateCopy = nextItems.map(item => ({ ...item, checked: false }));
+        setPocketTemplate(templateCopy);
+        if (userId !== undefined) {
+          await savePocketCheckTemplate(userId, templateCopy);
+        }
+      }
+      if (!activeTrip) return;
+      const optimistic: TravelTripRecord = { ...activeTrip, pocket_checklist: nextItems };
+      setTrips(prev => prev.map(item => (item.id === optimistic.id ? optimistic : item)));
+      if (!api) return;
+      try {
+        const updated = await api.updateTravelTrip(activeTrip.id, { pocket_checklist: nextItems });
+        setTrips(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+      } catch {
+        // Keep optimistic state locally.
+      }
+    },
+    [activeTrip, api, userId],
+  );
+
+  const togglePocketCheckItem = useCallback(
+    async (itemId: string) => {
+      const nextItems = pocketChecklist.map(item =>
+        item.id === itemId ? { ...item, checked: !item.checked } : item,
+      );
+      await syncPocketChecklist(nextItems, false);
+    },
+    [pocketChecklist, syncPocketChecklist],
+  );
+
+  const addPocketCheckItem = useCallback(
+    async (label: string, group: 'departure' | 'stepping_out') => {
+      const clean = label.trim();
+      if (!clean) return;
+      const nextItems: TravelPocketCheckItemRecord[] = [
+        ...pocketChecklist,
+        {
+          id: `pk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          label: clean,
+          group,
+          checked: false,
+        },
+      ];
+      await syncPocketChecklist(nextItems, true);
+    },
+    [pocketChecklist, syncPocketChecklist],
+  );
+
+  const removePocketCheckItem = useCallback(
+    async (itemId: string) => {
+      const nextItems = pocketChecklist.filter(item => item.id !== itemId);
+      await syncPocketChecklist(nextItems, true);
+    },
+    [pocketChecklist, syncPocketChecklist],
+  );
+
+  const resetPocketCheckGroup = useCallback(
+    async (group: 'departure' | 'stepping_out') => {
+      const nextItems = pocketChecklist.map(item =>
+        item.group === group ? { ...item, checked: false } : item,
+      );
+      await syncPocketChecklist(nextItems, false);
+    },
+    [pocketChecklist, syncPocketChecklist],
   );
 
   const endActiveTrip = useCallback(async () => {
@@ -717,6 +1018,8 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
         offlineRouteRef.current = null;
         setOfflinePack(null);
         await saveTravelOfflinePack(userId, null);
+        await clearPlacePrivateNotes(userId);
+        await cancelDailyImOkReminder(userId);
       }
       await persist(current => ({
         ...current,
@@ -883,6 +1186,15 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
       savedStops,
       etaNotified,
       activeTrip,
+      tripScope,
+      tripPhase,
+      countryCode,
+      countryPack,
+      homeTimezone,
+      destinationTimezone,
+      arrivedAt,
+      safePlaces,
+      pocketChecklist,
       stops,
       originPlace,
       destinationPlace,
@@ -891,16 +1203,30 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
       routeMinutes,
       routeKm,
       offlinePack,
+      isOffline,
       syncBusy,
       syncError,
       customContacts: prefs.customContacts,
       audienceCustomized: prefs.audienceCustomized,
       selectedCircleIds: prefs.selectedCircleIds,
       selectedContactIds: prefs.selectedContactIds,
+      dailyCheckinEnabled: prefs.dailyCheckinEnabled,
+      dailyCheckinHour: prefs.dailyCheckinHour,
+      callWindowStartHour: prefs.callWindowStartHour,
+      callWindowEndHour: prefs.callWindowEndHour,
+      lastImOkDate: prefs.lastImOkDate,
       setTravelActive,
+      setDailyCheckin,
+      setCallWindow,
       refreshTrips,
       saveTripPlan,
       postTripUpdate,
+      markArrivedInCity,
+      updateSafePlaces,
+      togglePocketCheckItem,
+      addPocketCheckItem,
+      removePocketCheckItem,
+      resetPocketCheckGroup,
       saveOfflineBundle,
       removeOfflineBundle,
       endActiveTrip,
@@ -925,7 +1251,21 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
       prefs.audienceCustomized,
       prefs.selectedCircleIds,
       prefs.selectedContactIds,
+      prefs.dailyCheckinEnabled,
+      prefs.dailyCheckinHour,
+      prefs.callWindowStartHour,
+      prefs.callWindowEndHour,
+      prefs.lastImOkDate,
       activeTrip,
+      tripScope,
+      tripPhase,
+      countryCode,
+      countryPack,
+      homeTimezone,
+      destinationTimezone,
+      arrivedAt,
+      safePlaces,
+      pocketChecklist,
       palette,
       stopIndex,
       savedStops,
@@ -938,12 +1278,21 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
       routeMinutes,
       routeKm,
       offlinePack,
+      isOffline,
       syncBusy,
       syncError,
       setTravelActive,
+      setDailyCheckin,
+      setCallWindow,
       refreshTrips,
       saveTripPlan,
       postTripUpdate,
+      markArrivedInCity,
+      updateSafePlaces,
+      togglePocketCheckItem,
+      addPocketCheckItem,
+      removePocketCheckItem,
+      resetPocketCheckGroup,
       saveOfflineBundle,
       removeOfflineBundle,
       endActiveTrip,

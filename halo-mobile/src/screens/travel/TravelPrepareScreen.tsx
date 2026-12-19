@@ -3,7 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import type { TravelTripStopRecord } from '../../api';
+import type {
+  TravelSafePlaceRecord,
+  TravelTripScope,
+  TravelTripStopRecord,
+} from '../../api';
 import { PlacePicker, type JourneyStop } from '../../components/PlacePicker';
 import { TravelAudienceSheet } from '../../components/TravelAudienceSheet';
 import {
@@ -13,10 +17,12 @@ import {
   TravelPrimaryButton,
 } from '../../components/TravelChrome';
 import { AvatarStack, Icon, Notice, Quiet, Strong, color } from '../../components/ui';
+import { getCallWindowStatus, getCountryPack } from '../../country-packs';
 import { directions, type Coordinate } from '../../directions';
 import { jaipurTripSeed } from '../../travel-data';
 import {
   buildDefaultJaipurTripInput,
+  buildDefaultLisbonTripInput,
   useTravelAudience,
   useTravelMode,
 } from '../../travel-mode';
@@ -56,6 +62,13 @@ function TravelPrepareForm() {
     offlineSaved,
     prepared,
     activeTrip,
+    tripScope: initialScope,
+    tripPhase: initialPhase,
+    countryCode: initialCountryCode,
+    homeTimezone: initialHomeTimezone,
+    destinationTimezone: initialDestTimezone,
+    safePlaces: initialSafePlaces,
+    pocketChecklist,
     originPlace: initialOrigin,
     destinationPlace: initialDestination,
     stayPlace: initialStay,
@@ -69,6 +82,12 @@ function TravelPrepareForm() {
   } = useTravelMode();
   const { audience } = useTravelAudience();
 
+  const [scope, setScope] = useState<TravelTripScope>(initialScope);
+  const [alreadyThere, setAlreadyThere] = useState<boolean>(initialPhase === 'arrived');
+  const [countryCode, setCountryCode] = useState<string>(initialCountryCode);
+  const [homeTimezone] = useState<string>(initialHomeTimezone);
+  const [destinationTimezone, setDestinationTimezone] = useState<string>(initialDestTimezone);
+  const [safePlaces, setSafePlaces] = useState<TravelSafePlaceRecord[]>(initialSafePlaces);
   const [originPlace, setOriginPlace] = useState(initialOrigin);
   const [destinationPlace, setDestinationPlace] = useState(initialDestination);
   const [stayPlace, setStayPlace] = useState(initialStay);
@@ -210,26 +229,93 @@ function TravelPrepareForm() {
 
   const handleLoadJaipurPreset = () => {
     const preset = buildDefaultJaipurTripInput(audience.selectedCircleIds);
+    setScope('city');
+    setAlreadyThere(false);
+    setCountryCode('IN');
+    setDestinationTimezone('Asia/Kolkata');
     if (preset.origin_place) setOriginPlace(preset.origin_place);
     if (preset.destination_place) setDestinationPlace(preset.destination_place);
     if (preset.stay_place) setStayPlace(preset.stay_place);
+    if (preset.safe_places) setSafePlaces(preset.safe_places);
     if (preset.stops) setStops(preset.stops);
     setLeavingOffsetDays(0);
     setDurationIdx(2);
   };
 
+  const handleLoadLisbonPreset = () => {
+    const preset = buildDefaultLisbonTripInput(audience.selectedCircleIds);
+    setScope('abroad');
+    setAlreadyThere(true);
+    setCountryCode('PT');
+    setDestinationTimezone('Europe/Lisbon');
+    if (preset.origin_place) setOriginPlace(preset.origin_place);
+    if (preset.destination_place) setDestinationPlace(preset.destination_place);
+    if (preset.stay_place) setStayPlace(preset.stay_place);
+    if (preset.safe_places) setSafePlaces(preset.safe_places);
+    if (preset.stops) setStops(preset.stops);
+    setLeavingOffsetDays(0);
+    setDurationIdx(3);
+  };
+
+  const handleSelectScope = (nextScope: TravelTripScope) => {
+    if (nextScope === scope) return;
+    if (nextScope === 'abroad') {
+      handleLoadLisbonPreset();
+    } else {
+      handleLoadJaipurPreset();
+    }
+  };
+
+  const selectedCountry = getCountryPack(countryCode);
+  const abroadMeta = getCallWindowStatus(homeTimezone, destinationTimezone);
+  const nightsLabel = `${durationDays} ${durationDays === 1 ? 'night' : 'nights'}`;
+
   const handlePrepare = async () => {
+    const phase = alreadyThere ? 'arrived' : 'transit';
+    const nextSafePlaces: TravelSafePlaceRecord[] = safePlaces.some(p => p.kind === 'stay')
+      ? safePlaces.map(p =>
+          p.kind === 'stay'
+            ? {
+                ...p,
+                label: stayPlace.name,
+                address: stayPlace.address,
+                latitude: stayPlace.latitude,
+                longitude: stayPlace.longitude,
+              }
+            : p,
+        )
+      : [
+          {
+            id: 'primary-stay',
+            label: stayPlace.name,
+            kind: 'stay',
+            address: stayPlace.address,
+            latitude: stayPlace.latitude,
+            longitude: stayPlace.longitude,
+          },
+          ...safePlaces,
+        ];
+
     const { error } = await saveTripPlan(
       {
         title: `${originPlace.name} to ${destinationPlace.name}`,
+        scope,
+        transport_mode: 'road',
+        phase,
+        country_code: countryCode,
+        home_timezone: homeTimezone,
+        destination_timezone: destinationTimezone,
         origin_label: originPlace.name,
         origin_place: originPlace,
         destination_label: destinationPlace.name,
         destination_place: destinationPlace,
         leaving_at: leavingDate.toISOString(),
         returning_at: returningDate.toISOString(),
+        arrived_at: alreadyThere ? new Date().toISOString() : null,
         stay_name: stayPlace.name,
         stay_place: stayPlace,
+        safe_places: nextSafePlaces,
+        pocket_checklist: pocketChecklist,
         stops:
           stops.length > 0
             ? stops
@@ -273,18 +359,87 @@ function TravelPrepareForm() {
       >
         <View style={styles.titleBlock}>
           <View style={styles.eyebrowRow}>
-            <Text style={styles.eyebrow}>TRAVEL PLAN</Text>
-            {destinationPlace.name !== 'Jaipur' ? (
+            <Text style={styles.eyebrow}>
+              {scope === 'abroad' ? `ABROAD · ${selectedCountry.name.toUpperCase()}` : 'TRAVEL PLAN'}
+            </Text>
+            {scope === 'city' && destinationPlace.name !== 'Jaipur' ? (
               <Pressable onPress={handleLoadJaipurPreset} accessibilityRole="button">
                 <Text style={[styles.presetLink, { color: palette.accent }]}>
                   Use Jaipur sample
                 </Text>
               </Pressable>
+            ) : scope === 'abroad' && destinationPlace.name !== 'Lisbon' ? (
+              <Pressable onPress={handleLoadLisbonPreset} accessibilityRole="button">
+                <Text style={[styles.presetLink, { color: palette.accent }]}>
+                  Use Lisbon sample
+                </Text>
+              </Pressable>
             ) : null}
           </View>
-          <Text style={styles.headline}>A few days away.</Text>
-          <Quiet style={styles.lede}>Tap any place or stop to plan your own trip.</Quiet>
+          <Text style={styles.headline}>
+            {scope === 'abroad' ? `${destinationPlace.name}, sorted.` : 'A few days away.'}
+          </Text>
+          <Quiet style={styles.lede}>
+            Tap any place or stop to plan your trip.
+          </Quiet>
         </View>
+
+        <View style={styles.scopeRow}>
+          {([
+            { id: 'city' as const, label: 'City', sub: 'Domestic · Road' },
+            { id: 'abroad' as const, label: 'Abroad', sub: 'Portugal sample' },
+          ]).map(option => {
+            const active = scope === option.id;
+            return (
+              <Pressable
+                key={option.id}
+                onPress={() => handleSelectScope(option.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [
+                  styles.scopePill,
+                  active && { backgroundColor: palette.mist, borderColor: palette.accent },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Strong
+                  style={
+                    active
+                      ? { ...styles.scopeLabel, color: palette.mistInk }
+                      : styles.scopeLabel
+                  }
+                >
+                  {option.label}
+                </Strong>
+                <Text style={styles.scopeSub}>{option.sub}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable
+          onPress={() => setAlreadyThere(prev => !prev)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: alreadyThere }}
+          style={({ pressed }) => [styles.alreadyRow, pressed && { opacity: 0.8 }]}
+        >
+          <View style={styles.alreadyCopy}>
+            <Strong style={styles.alreadyTitle}>Already in {destinationPlace.name}</Strong>
+            <Quiet style={styles.alreadySub}>
+              {alreadyThere
+                ? 'Starts directly on the ground with stay & local help'
+                : 'Starts on the road, then switches on arrival'}
+            </Quiet>
+          </View>
+          <View
+            style={[
+              styles.switchTrack,
+              alreadyThere && { backgroundColor: palette.accent },
+            ]}
+          >
+            <View style={[styles.switchThumb, alreadyThere && styles.switchThumbOn]} />
+          </View>
+        </Pressable>
 
         <Notice text={syncError} />
 
@@ -351,12 +506,18 @@ function TravelPrepareForm() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.78 }]}
           >
-            <Text style={styles.dateLabel}>RETURNING ({durationDays}D)</Text>
+            <Text style={styles.dateLabel}>RETURNING</Text>
             <Strong style={styles.dateValue}>
               {formatDateBadge(returningDate.toISOString())}
             </Strong>
           </Pressable>
         </View>
+
+        <Text style={styles.tripMetaNote}>
+          {scope === 'abroad'
+            ? `${nightsLabel} · ${abroadMeta.offsetLabel} · Emergency ${selectedCountry.emergencyNumber}`
+            : nightsLabel}
+        </Text>
 
         <View style={styles.stopsCard}>
           <View style={styles.stopsHead}>
@@ -538,6 +699,59 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 2,
   },
+  scopeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  scopePill: {
+    flex: 1,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 2,
+  },
+  scopeLabel: {
+    fontSize: 15,
+  },
+  scopeSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: color.muted,
+  },
+  alreadyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  alreadyCopy: { flex: 1, gap: 1 },
+  alreadyTitle: { fontSize: 14 },
+  alreadySub: { fontSize: 12, lineHeight: 16 },
+  switchTrack: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#DFD7E2',
+    padding: 3,
+    justifyContent: 'center',
+  },
+  switchThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  switchThumbOn: {
+    alignSelf: 'flex-end',
+  },
   tripCard: {
     backgroundColor: '#FFFCFA',
     borderWidth: 1,
@@ -562,6 +776,13 @@ const styles = StyleSheet.create({
   routeConnector: {
     fontFamily: 'DMSans_400Regular',
     color: color.muted,
+  },
+  tripMetaNote: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12.5,
+    color: color.muted,
+    marginTop: -4,
+    paddingHorizontal: 2,
   },
   roundIcon: {
     width: 34,
