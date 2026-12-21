@@ -4,37 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TravelGlyph } from '../components/TravelChrome';
 import { AvatarStack, Icon, Quiet, Strong, color } from '../components/ui';
+import { HALO_LOG_CHAPTERS } from '../halo-log-data';
 import { useSession } from '../session';
-
-const CHAPTERS = [
-  {
-    id: 'lisbon',
-    eyebrow: 'ABROAD · 5 NIGHTS',
-    title: 'Lisbon,\nPortugal',
-    highlight: '5 postcards sent to Flatmates · Stayed at Hotel Alfama',
-    stat: '14 km explored',
-    bg: '#243054',
-    pillBg: 'rgba(255,255,255,0.14)',
-  },
-  {
-    id: 'jaipur',
-    eyebrow: 'ROAD TRIP · 3 DAYS',
-    title: 'Jaipur,\nRajasthan',
-    highlight: 'NH-48 drive · 3 stops planned · Hotel Pearl Palace',
-    stat: '540 km round trip',
-    bg: '#7A432D',
-    pillBg: 'rgba(255,255,255,0.16)',
-  },
-  {
-    id: 'daily',
-    eyebrow: 'EVERYDAY · 29 TRIPS',
-    title: 'Work,\nHome & Back',
-    highlight: '18 Office → Home · 6 Metro → Home · 5 Gym → Home',
-    stat: 'Usually home by 6:15 PM',
-    bg: '#3B1F7A',
-    pillBg: 'rgba(255,255,255,0.16)',
-  },
-] as const;
 
 export function HaloLogScreen() {
   const router = useRouter();
@@ -100,7 +71,7 @@ export function HaloLogScreen() {
         {/* Swipeable Wrapped Chapters */}
         <View style={styles.sectionHead}>
           <Text style={styles.sectionEyebrow}>YOUR CHAPTERS</Text>
-          <Quiet style={{ fontSize: 12 }}>Swipe →</Quiet>
+          <Quiet style={{ fontSize: 12 }}>Tap to open · Swipe →</Quiet>
         </View>
 
         <ScrollView
@@ -111,18 +82,31 @@ export function HaloLogScreen() {
           contentContainerStyle={styles.chaptersRow}
           style={styles.chaptersScroll}
         >
-          {CHAPTERS.map(chapter => (
-            <View
+          {HALO_LOG_CHAPTERS.map(chapter => (
+            <Pressable
               key={chapter.id}
-              style={[styles.chapterCard, { width: chapterWidth, backgroundColor: chapter.bg }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${chapter.plainTitle}. Open trip memory and privacy receipt`}
+              onPress={() => router.push({ pathname: '/halo-log/[id]', params: { id: chapter.id } })}
+              style={({ pressed }) => [
+                styles.chapterCard,
+                { width: chapterWidth, backgroundColor: chapter.bg },
+                pressed && { opacity: 0.88 },
+              ]}
             >
               <Text style={styles.chapterEyebrow}>{chapter.eyebrow}</Text>
               <Text style={styles.chapterTitle}>{chapter.title}</Text>
               <Text style={styles.chapterHighlight}>{chapter.highlight}</Text>
-              <View style={[styles.chapterPill, { backgroundColor: chapter.pillBg }]}>
-                <Text style={styles.chapterPillText}>{chapter.stat}</Text>
+              <View style={styles.chapterFooter}>
+                <View style={[styles.chapterPill, { backgroundColor: chapter.pillBg }]}>
+                  <Text style={styles.chapterPillText}>{chapter.stat}</Text>
+                </View>
+                <View style={styles.chapterAction}>
+                  <Text style={styles.chapterActionText}>Memory</Text>
+                  <Icon name="arrow-forward" size={13} tint="#FFF9F7" />
+                </View>
               </View>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
 
@@ -342,17 +326,32 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: 'rgba(255,255,255,0.84)',
   },
+  chapterFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 4,
+  },
   chapterPill: {
-    alignSelf: 'flex-start',
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
-    marginTop: 4,
   },
   chapterPillText: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 12,
     color: '#FFFFFF',
+  },
+  chapterAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  chapterActionText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: '#FFF9F7',
   },
   rhythmCard: {
     backgroundColor: '#FFFCFA',
