@@ -1,8 +1,10 @@
 import type { Circle, SavedTrip } from './api';
 
 export const modes = [
-  { id: 'walk', name: 'Walk' }, { id: 'transit', name: 'Transit' },
-  { id: 'cab', name: 'Cab' }, { id: 'drive', name: 'Drive' },
+  { id: 'drive', name: 'Drive' },
+  { id: 'cab', name: 'Cab' },
+  { id: 'transit', name: 'Metro' },
+  { id: 'walk', name: 'Walk' },
 ] as const;
 
 export type TravelMode = (typeof modes)[number]['id'];

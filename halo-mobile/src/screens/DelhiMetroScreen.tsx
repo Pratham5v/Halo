@@ -1,0 +1,980 @@
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { DelhiMetroMapModal } from '../components/DelhiMetroMap';
+import { TravelGlyph } from '../components/TravelChrome';
+import { Icon, Quiet, Strong, color } from '../components/ui';
+import {
+  DELHI_METRO_HELPLINES,
+  DELHI_METRO_LINES,
+  DELHI_METRO_PRESETS,
+  DELHI_METRO_STATION_LIST,
+  planDelhiMetroRoute,
+  type MetroStation,
+} from '../metro-packs/delhi';
+import { useSession } from '../session';
+
+function formatClockNow(offsetMinutes = 0): string {
+  const date = new Date(Date.now() + offsetMinutes * 60_000);
+  let h = date.getHours();
+  const m = String(date.getMinutes()).padStart(2, '0');
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${suffix}`;
+}
+
+export function DelhiMetroScreen() {
+  const router = useRouter();
+  const { data } = useSession();
+  const circleName = data?.circles[0]?.name || 'Flatmates';
+
+  const [fromId, setFromId] = useState('rajiv-chowk');
+  const [toId, setToId] = useState('millennium-city-centre');
+  const [active, setActive] = useState(false);
+  const [stationIndex, setStationIndex] = useState(0);
+  const [lastPassedAt, setLastPassedAt] = useState(() => formatClockNow(0));
+  const [pickerTarget, setPickerTarget] = useState<'from' | 'to' | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const route = useMemo(() => planDelhiMetroRoute(fromId, toId), [fromId, toId]);
+
+  const filteredStations = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return DELHI_METRO_STATION_LIST;
+    return DELHI_METRO_STATION_LIST.filter(s => s.name.toLowerCase().includes(q));
+  }, [search]);
+
+  const currentStation = route?.stations[stationIndex] ?? route?.origin;
+  const remainingStops = route ? Math.max(0, route.stations.length - 1 - stationIndex) : 0;
+  const remainingMinutes = Math.max(0, remainingStops * 3);
+  const nearExit = active && remainingStops > 0 && remainingStops <= 2;
+  const arrived = active && remainingStops === 0;
+  const isInterchangeHere = route?.interchanges.find(i => i.station.id === currentStation?.id);
+  const destLineColor = route?.segments[route.segments.length - 1]?.line.color ?? color.violet;
+  const startLineColor = route?.segments[0]?.line.color ?? color.violet;
+
+  const startRide = () => {
+    if (!route) return;
+    setStationIndex(0);
+    setLastPassedAt(formatClockNow(0));
+    setActive(true);
+  };
+
+  const swapStations = () => {
+    setFromId(toId);
+    setToId(fromId);
+  };
+
+  const selectStation = (station: MetroStation) => {
+    if (pickerTarget === 'from') {
+      if (station.id === toId) setToId(fromId);
+      setFromId(station.id);
+    } else if (pickerTarget === 'to') {
+      if (station.id === fromId) setFromId(toId);
+      setToId(station.id);
+    }
+    setPickerTarget(null);
+    setSearch('');
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      {/* Top Bar */}
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => {
+            if (active) {
+              setActive(false);
+            } else {
+              router.back();
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={active ? 'Change route' : 'Back'}
+          style={styles.backBtn}
+        >
+          <Icon name="chevron-back" size={20} tint={color.ink} />
+        </Pressable>
+        <Text style={styles.headerTag}>DELHI METRO</Text>
+        <Pressable
+          onPress={() => router.push('/sos')}
+          accessibilityRole="button"
+          accessibilityLabel="SOS"
+          style={({ pressed }) => [styles.sosPill, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.sosPillText}>SOS</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {!active ? (
+          <>
+            <View style={styles.titleBlock}>
+              <Text style={styles.headline}>Plan your{'\n'}Metro ride.</Text>
+              <Quiet style={styles.lede}>
+                Station updates, exit gates, and last-mile handoff—ready even underground.
+              </Quiet>
+            </View>
+
+            {/* From / To Card with Connected Rail */}
+            <View style={styles.pickerCard}>
+              <View style={styles.pickerTrackCol}>
+                <View style={[styles.dotHollow, { borderColor: startLineColor }]} />
+                <View style={styles.pickerStem} />
+                <View style={[styles.dotSolid, { backgroundColor: destLineColor }]} />
+              </View>
+
+              <View style={styles.pickerFields}>
+                <Pressable
+                  onPress={() => setPickerTarget('from')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.stationPickRow, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={styles.microLabel}>FROM</Text>
+                    <Strong style={{ fontSize: 16.5 }}>{route?.origin.name ?? 'Select station'}</Strong>
+                  </View>
+                  <Icon name="chevron-forward" size={16} tint={color.muted} />
+                </Pressable>
+
+                <View style={styles.hairline} />
+
+                <Pressable
+                  onPress={() => setPickerTarget('to')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.stationPickRow, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={styles.microLabel}>TO</Text>
+                    <Strong style={{ fontSize: 16.5 }}>{route?.destination.name ?? 'Select station'}</Strong>
+                  </View>
+                  <Icon name="chevron-forward" size={16} tint={color.muted} />
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={swapStations}
+                accessibilityRole="button"
+                accessibilityLabel="Swap stations"
+                style={({ pressed }) => [styles.swapBtn, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={styles.swapGlyph}>⇅</Text>
+              </Pressable>
+            </View>
+
+            {/* Quick Routes */}
+            <View style={styles.sectionBlock}>
+              <Text style={styles.sectionTitle}>Quick routes</Text>
+              <View style={styles.presetWrap}>
+                {DELHI_METRO_PRESETS.map(preset => {
+                  const selected = fromId === preset.fromId && toId === preset.toId;
+                  return (
+                    <Pressable
+                      key={preset.id}
+                      onPress={() => {
+                        setFromId(preset.fromId);
+                        setToId(preset.toId);
+                      }}
+                      style={({ pressed }) => [
+                        styles.presetChip,
+                        selected && styles.presetChipActive,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <Text style={[styles.presetText, selected && styles.presetTextActive]}>
+                        {preset.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Route Summary Ticket Card */}
+            {route ? (
+              <View style={styles.summaryCard}>
+                <View style={[styles.accentRail, { backgroundColor: startLineColor }]} />
+                <View style={styles.summaryBody}>
+                  <View style={styles.routeTopRow}>
+                    <View style={styles.linePillsRow}>
+                      {route.segments.map((seg, idx) => (
+                        <View key={`${seg.lineId}-${idx}`} style={styles.segPillWrap}>
+                          {idx > 0 ? <Text style={styles.segArrow}>→</Text> : null}
+                          <View style={[styles.linePill, { backgroundColor: seg.line.softBg }]}>
+                            <View style={[styles.lineDot, { backgroundColor: seg.line.color }]} />
+                            <Text style={[styles.linePillText, { color: seg.line.textColor }]}>
+                              {seg.line.shortName}
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                    <Pressable
+                      onPress={() => setMapOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="View full Delhi Metro map"
+                      style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
+                    >
+                      <Icon name="locate-outline" size={13} tint={color.violet} />
+                      <Text style={styles.mapLinkText}>View map</Text>
+                    </Pressable>
+                  </View>
+
+                  <Text style={styles.routeSummaryTitle}>
+                    {route.totalStops} {route.totalStops === 1 ? 'stop' : 'stops'} · ~{route.estimatedMinutes} min
+                  </Text>
+
+                  <Quiet style={{ fontSize: 13 }}>
+                    {route.interchanges.length === 0
+                      ? `Direct train · ${route.segments[0].directionLabel}`
+                      : `${route.interchanges.length} interchange at ${route.interchanges.map(i => i.station.name).join(', ')}`}
+                  </Quiet>
+
+                  <View style={styles.metricsWell}>
+                    <View style={styles.metricCell}>
+                      <Text style={styles.microLabel}>LAST TRAIN</Text>
+                      <Strong style={{ fontSize: 14 }}>{route.lastTrainSummary}</Strong>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricCell}>
+                      <Text style={styles.microLabel}>WOMEN’S COACH</Text>
+                      <Strong style={{ fontSize: 14 }}>1st coach</Strong>
+                    </View>
+                  </View>
+
+                  <View style={styles.tipStrip}>
+                    <Icon name="pin-outline" size={14} tint={color.violet} />
+                    <Text style={styles.tipText}>{route.exitTip}</Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+          </>
+        ) : route && currentStation ? (
+          <>
+            {/* Active Ride Ticket Card */}
+            <View style={styles.summaryCard}>
+              <View style={[styles.accentRail, { backgroundColor: arrived ? '#166D56' : startLineColor }]} />
+              <View style={styles.summaryBody}>
+                <View style={styles.liveTopRow}>
+                  <View style={[styles.liveBadge, arrived && styles.liveBadgeArrived]}>
+                    <View
+                      style={[
+                        styles.liveDot,
+                        { backgroundColor: arrived ? '#166D56' : startLineColor },
+                      ]}
+                    />
+                    <Text style={[styles.liveBadgeText, arrived && { color: '#166D56' }]}>
+                      {arrived ? 'AT DESTINATION' : `LAST PASSED · ${lastPassedAt}`}
+                    </Text>
+                  </View>
+                  <Strong style={{ fontSize: 12.5, color: color.muted }}>
+                    {arrived ? 'Exit ready' : `${remainingStops} ${remainingStops === 1 ? 'stop' : 'stops'} left`}
+                  </Strong>
+                </View>
+
+                <Text style={styles.liveStation}>{currentStation.name}</Text>
+
+                <Quiet style={{ fontSize: 13 }}>
+                  {arrived
+                    ? `You’ve reached ${route.destination.name}.`
+                    : `${route.segments[0].line.name} · ${route.segments[0].directionLabel}`}
+                </Quiet>
+
+                <View style={styles.metricsWell}>
+                  <View style={styles.metricCell}>
+                    <Text style={styles.microLabel}>EST. EXIT</Text>
+                    <Strong style={{ fontSize: 14 }}>{arrived ? 'Now' : formatClockNow(remainingMinutes)}</Strong>
+                  </View>
+                  <View style={styles.metricDivider} />
+                  <View style={styles.metricCell}>
+                    <Text style={styles.microLabel}>LAST TRAIN</Text>
+                    <Strong style={{ fontSize: 14 }}>{route.lastTrainSummary}</Strong>
+                  </View>
+                  <View style={styles.metricDivider} />
+                  <View style={styles.metricCell}>
+                    <Text style={styles.microLabel}>COACH</Text>
+                    <Strong style={{ fontSize: 14 }}>1st women’s</Strong>
+                  </View>
+                </View>
+
+                <View style={styles.circleStrip}>
+                  <Icon name="people-outline" size={14} tint={color.violet} />
+                  <Text style={styles.circleHint}>
+                    {circleName} see “Last passed: {currentStation.name}”
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Exit / Last-Mile Handoff */}
+            {arrived ? (
+              <View style={styles.exitCardArrived}>
+                <View style={{ gap: 2 }}>
+                  <Strong style={{ fontSize: 15.5, color: '#144D3E' }}>
+                    Stepped out at {route.destination.name}
+                  </Strong>
+                  <Text style={styles.exitSubArrived}>{route.exitTip}</Text>
+                </View>
+                <Pressable
+                  onPress={() => router.push('/plan-journey')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.handoffBtn, pressed && { opacity: 0.82 }]}
+                >
+                  <Strong style={{ fontSize: 14.5, color: color.white }}>Walk / Auto home</Strong>
+                  <Icon name="arrow-forward" size={16} tint={color.white} />
+                </Pressable>
+              </View>
+            ) : nearExit ? (
+              <View style={styles.exitCardSoon}>
+                <TravelGlyph name="check" tint="#8C5314" size={15} />
+                <Text style={styles.exitSubSoon}>
+                  Exit in <Strong style={{ fontSize: 13.5, color: '#6E3E0B' }}>{remainingStops} {remainingStops === 1 ? 'stop' : 'stops'}</Strong>. {route.exitTip}
+                </Text>
+              </View>
+            ) : isInterchangeHere ? (
+              <View style={styles.interchangeBanner}>
+                <View style={[styles.lineDot, { backgroundColor: isInterchangeHere.to.color }]} />
+                <Text style={styles.interchangeBannerText}>
+                  Interchange here · Switch to <Strong style={{ fontSize: 13 }}>{isInterchangeHere.to.name}</Strong>
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Route & Interchanges Card */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeadRow}>
+                <View style={{ gap: 1 }}>
+                  <Text style={styles.sectionTitle}>Route &amp; interchanges</Text>
+                  <Quiet style={{ fontSize: 12 }}>
+                    {route.totalStops} stops · ~{route.estimatedMinutes} min
+                  </Quiet>
+                </View>
+                <Pressable
+                  onPress={() => setMapOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="View full Delhi Metro map"
+                  style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
+                >
+                  <Icon name="locate-outline" size={13} tint={color.violet} />
+                  <Text style={styles.mapLinkText}>View map</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.panelCard}>
+                {route.stations.map((station, idx) => {
+                  const passed = idx < stationIndex;
+                  const current = idx === stationIndex;
+                  const last = idx === route.stations.length - 1;
+                  const interchange = route.interchanges.find(i => i.station.id === station.id);
+                  const seg =
+                    route.segments.find(s => s.stations.some(st => st.id === station.id)) ??
+                    route.segments[0];
+                  return (
+                    <View key={station.id} style={styles.railRow}>
+                      <View style={styles.railTrackCol}>
+                        <View
+                          style={[
+                            styles.railNode,
+                            {
+                              borderColor: seg.line.color,
+                              backgroundColor: current
+                                ? seg.line.color
+                                : passed
+                                  ? `${seg.line.color}66`
+                                  : '#FFFCFA',
+                            },
+                            current && styles.railNodeCurrent,
+                          ]}
+                        />
+                        {!last ? (
+                          <View
+                            style={[
+                              styles.railLine,
+                              { backgroundColor: passed ? seg.line.color : '#E4D9EA' },
+                            ]}
+                          />
+                        ) : null}
+                      </View>
+                      <View style={[styles.railCopy, !last && { paddingBottom: 12 }]}>
+                        <View style={styles.railNameRow}>
+                          <Text
+                            style={[
+                              styles.railName,
+                              current && { fontFamily: 'DMSans_700Bold', color: color.ink },
+                              passed && { color: color.muted },
+                            ]}
+                          >
+                            {station.name}
+                          </Text>
+                          {interchange ? (
+                            <View style={[styles.xferPill, { backgroundColor: interchange.to.softBg }]}>
+                              <Text style={[styles.xferText, { color: interchange.to.textColor }]}>
+                                Switch · {interchange.to.shortName}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        {current ? <Quiet style={{ fontSize: 11.5 }}>{seg.directionLabel}</Quiet> : null}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </>
+        ) : null}
+
+        {/* Helplines Section (Halo-native panel) */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionTitle}>Helplines &amp; safety</Text>
+          <View style={styles.panelCardTight}>
+            {DELHI_METRO_HELPLINES.map((item, idx) => (
+              <Pressable
+                key={item.id}
+                onPress={() => void Linking.openURL(`tel:${item.number}`).catch(() => undefined)}
+                style={({ pressed }) => [
+                  styles.helpRow,
+                  idx > 0 && styles.helpDivider,
+                  pressed && { opacity: 0.72 },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Strong style={{ fontSize: 14.5 }}>{item.label}</Strong>
+                  <Quiet style={{ fontSize: 12 }}>{item.subtitle}</Quiet>
+                </View>
+                <View style={styles.callBadge}>
+                  <Icon name="call-outline" size={13} tint={color.violet} />
+                  <Text style={styles.callBadgeText}>{item.number}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Clean Sticky Footer */}
+      <View style={styles.footer}>
+        {!active ? (
+          <Pressable
+            onPress={startRide}
+            disabled={!route}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.primaryBtn, (pressed || !route) && { opacity: 0.78 }]}
+          >
+            <Strong style={{ fontSize: 16, color: color.white }}>Start Metro ride</Strong>
+            <Icon name="arrow-forward" size={17} tint={color.white} />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => setActive(false)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.endRideBtn, pressed && { opacity: 0.72 }]}
+          >
+            <Strong style={{ fontSize: 15, color: color.ink }}>End Metro ride</Strong>
+          </Pressable>
+        )}
+      </View>
+
+      <DelhiMetroMapModal
+        visible={mapOpen}
+        onClose={() => setMapOpen(false)}
+        route={route}
+        currentStationId={active ? currentStation?.id : undefined}
+      />
+
+      {/* Station Picker Modal */}
+      <Modal
+        visible={pickerTarget !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setPickerTarget(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <SafeAreaView edges={['bottom']} style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Strong style={{ fontSize: 17 }}>
+                {pickerTarget === 'from' ? 'Starting station' : 'Destination station'}
+              </Strong>
+              <Pressable onPress={() => setPickerTarget(null)} accessibilityRole="button">
+                <Strong style={{ fontSize: 14, color: color.violet }}>Close</Strong>
+              </Pressable>
+            </View>
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search Delhi Metro station…"
+              placeholderTextColor={color.muted}
+              style={styles.searchInput}
+              autoFocus
+            />
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
+              {filteredStations.map(station => (
+                <Pressable
+                  key={station.id}
+                  onPress={() => selectStation(station)}
+                  style={({ pressed }) => [styles.modalStationRow, pressed && { opacity: 0.7 }]}
+                >
+                  <Strong style={{ fontSize: 15, flex: 1 }}>{station.name}</Strong>
+                  <View style={styles.modalDots}>
+                    {station.lines.map(lid => (
+                      <View
+                        key={lid}
+                        style={[styles.lineDot, { backgroundColor: DELHI_METRO_LINES[lid].color }]}
+                      />
+                    ))}
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTag: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.3,
+    color: color.muted,
+  },
+  sosPill: {
+    backgroundColor: color.red,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  sosPillText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
+  },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 18,
+  },
+  titleBlock: { gap: 5 },
+  headline: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.9,
+    color: color.ink,
+  },
+  lede: { fontSize: 14, lineHeight: 20 },
+
+  pickerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: '#E6D9EA',
+    borderRadius: 22,
+    paddingVertical: 6,
+    paddingLeft: 16,
+    paddingRight: 12,
+    gap: 12,
+  },
+  pickerTrackCol: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 14,
+    paddingVertical: 18,
+    gap: 4,
+  },
+  dotHollow: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 3,
+    backgroundColor: '#FFFFFF',
+  },
+  pickerStem: {
+    width: 2,
+    height: 36,
+    borderRadius: 1,
+    backgroundColor: '#DDD0E4',
+  },
+  dotSolid: { width: 11, height: 11, borderRadius: 5.5 },
+  pickerFields: { flex: 1 },
+  stationPickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingRight: 6,
+    gap: 8,
+  },
+  hairline: { height: 1, backgroundColor: '#EFE7F2' },
+  swapBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swapGlyph: { fontFamily: 'DMSans_700Bold', fontSize: 15, color: color.violet },
+
+  sectionBlock: { gap: 9 },
+  sectionHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sectionTitle: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 15,
+    color: color.ink,
+  },
+  microLabel: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1,
+    color: color.muted,
+  },
+
+  presetWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  presetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E6D9EA',
+    backgroundColor: '#FFFCFA',
+  },
+  presetChipActive: { backgroundColor: '#EEE6FA', borderColor: '#B89FF2' },
+  presetText: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
+  presetTextActive: { color: color.violet },
+
+  summaryCard: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: '#E6D9EA',
+    borderRadius: 22,
+    overflow: 'hidden',
+  },
+  accentRail: { width: 6 },
+  summaryBody: { flex: 1, padding: 16, gap: 10 },
+  routeTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  linePillsRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  segPillWrap: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  segArrow: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
+  linePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  lineDot: { width: 7.5, height: 7.5, borderRadius: 4 },
+  linePillText: { fontFamily: 'DMSans_700Bold', fontSize: 11.5 },
+  mapLinkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: color.lilac,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  mapLinkText: { fontFamily: 'DMSans_700Bold', fontSize: 11.5, color: color.violet },
+  routeSummaryTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 25,
+    lineHeight: 30,
+    color: color.ink,
+  },
+  metricsWell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: color.paper,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#EFE7F2',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+  },
+  metricCell: { flex: 1, alignItems: 'center', gap: 2 },
+  metricDivider: { width: 1, height: 24, backgroundColor: '#E6DCEB' },
+  tipStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F5EFFA',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  tipText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: color.ink,
+  },
+
+  liveTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  liveBadgeArrived: { backgroundColor: '#E8F4EE', borderColor: '#C5E1D3' },
+  liveDot: { width: 7, height: 7, borderRadius: 3.5 },
+  liveBadgeText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 0.9,
+    color: color.ink,
+  },
+  liveStation: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 29,
+    lineHeight: 34,
+    letterSpacing: -0.5,
+    color: color.ink,
+  },
+  circleStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: '#F3ECFB',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  circleHint: {
+    flex: 1,
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    lineHeight: 16,
+    color: color.lilacText,
+  },
+
+  exitCardArrived: {
+    backgroundColor: '#E8F4EE',
+    borderWidth: 1,
+    borderColor: '#C5E1D3',
+    borderRadius: 18,
+    padding: 15,
+    gap: 11,
+  },
+  exitSubArrived: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#2B5B4B',
+  },
+  handoffBtn: {
+    minHeight: 46,
+    borderRadius: 13,
+    backgroundColor: '#166D56',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  exitCardSoon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: '#FCF2E3',
+    borderWidth: 1,
+    borderColor: '#F0D7B4',
+    borderRadius: 15,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  exitSubSoon: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#6E3E0B',
+  },
+  interchangeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: '#F3ECFB',
+    borderWidth: 1,
+    borderColor: '#DFD0F2',
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
+  interchangeBannerText: {
+    flex: 1,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: color.ink,
+  },
+
+  panelCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 20,
+    padding: 16,
+  },
+  panelCardTight: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+  },
+  railRow: { flexDirection: 'row', gap: 12 },
+  railTrackCol: { width: 18, alignItems: 'center' },
+  railNode: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, marginTop: 4 },
+  railNodeCurrent: { width: 14, height: 14, borderRadius: 7, marginTop: 3 },
+  railLine: { width: 3, flex: 1, marginVertical: 2, borderRadius: 1.5 },
+  railCopy: { flex: 1, gap: 2 },
+  railNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+  railName: { fontFamily: 'DMSans_400Regular', fontSize: 14.5, color: color.ink },
+  xferPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  xferText: { fontFamily: 'DMSans_700Bold', fontSize: 10.5 },
+
+  helpRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  helpDivider: { borderTopWidth: 1, borderColor: '#EFE7F2' },
+  callBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: color.lilac,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  callBadgeText: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.violet },
+
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.paper,
+  },
+  primaryBtn: {
+    minHeight: 52,
+    borderRadius: 16,
+    backgroundColor: color.violet,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  endRideBtn: {
+    minHeight: 48,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#D6C7DF',
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(26, 16, 36, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: color.paper,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  searchInput: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 13,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14.5,
+    color: color.ink,
+  },
+  modalStationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderColor: '#EFE7F2',
+    gap: 10,
+  },
+  modalDots: { flexDirection: 'row', gap: 5 },
+});

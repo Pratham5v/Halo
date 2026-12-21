@@ -139,7 +139,14 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
         <Strong>Travel mode</Strong>
         <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Travel mode">
           {modes.map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: mode === item.id }}
-            onPress={() => { setMode(item.id); action.clear(); }} style={[styles.mode, mode === item.id && styles.selected]}>
+            onPress={() => {
+              if (item.id === 'transit') {
+                router.push('/delhi-metro');
+                return;
+              }
+              setMode(item.id);
+              action.clear();
+            }} style={[styles.mode, mode === item.id && styles.selected]}>
             {mode === item.id ? <Strong style={styles.modeLabel}>{item.name}</Strong> : <Quiet style={styles.modeLabel}>{item.name}</Quiet>}
           </Pressable>)}
         </View>
@@ -153,7 +160,7 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
       </View>
 
       <View style={styles.group}>
-        {mode === 'transit' ? <Quiet>Set your arrival time manually for public transit.</Quiet> :
+        {mode === 'transit' ? <Quiet>Set your arrival time manually for Metro rides.</Quiet> :
           origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} setEta={setEta} /> :
           ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
         <View style={styles.timing}>
