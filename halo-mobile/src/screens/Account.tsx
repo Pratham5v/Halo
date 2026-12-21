@@ -238,9 +238,21 @@ function AccountContent() {
                   onPress={() => router.push('/saved-journeys')}
                 />
                 <Row
+                  title="Your Halo log"
+                  detail="31 journeys safely home · 2026 recap"
+                  leading={<Icon name="book-outline" tint={color.violet} />}
+                  onPress={() => router.push('/halo-log')}
+                />
+                <Row
+                  title="Commute reminder"
+                  detail="Daily nudge before you leave"
+                  leading={<Icon name="time-outline" tint={color.violet} />}
+                  onPress={() => router.push('/commute-reminders')}
+                />
+                <Row
                   title="All journeys"
                   detail="View your trip history"
-                  leading={<Icon name="book-outline" tint={color.violet} />}
+                  leading={<Icon name="route-outline" tint={color.violet} />}
                   onPress={() => router.push('/all-journeys')}
                 />
               </Section>

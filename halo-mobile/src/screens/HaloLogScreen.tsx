@@ -1,0 +1,432 @@
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { TravelGlyph } from '../components/TravelChrome';
+import { AvatarStack, Icon, Quiet, Strong, color } from '../components/ui';
+import { useSession } from '../session';
+
+const CHAPTERS = [
+  {
+    id: 'lisbon',
+    eyebrow: 'ABROAD · 5 NIGHTS',
+    title: 'Lisbon,\nPortugal',
+    highlight: '5 postcards sent to Flatmates · Stayed at Hotel Alfama',
+    stat: '14 km explored',
+    bg: '#243054',
+    pillBg: 'rgba(255,255,255,0.14)',
+  },
+  {
+    id: 'jaipur',
+    eyebrow: 'ROAD TRIP · 3 DAYS',
+    title: 'Jaipur,\nRajasthan',
+    highlight: 'NH-48 drive · 3 stops planned · Hotel Pearl Palace',
+    stat: '540 km round trip',
+    bg: '#7A432D',
+    pillBg: 'rgba(255,255,255,0.16)',
+  },
+  {
+    id: 'daily',
+    eyebrow: 'EVERYDAY · 29 TRIPS',
+    title: 'Work,\nHome & Back',
+    highlight: '18 Office → Home · 6 Metro → Home · 5 Gym → Home',
+    stat: 'Usually home by 6:15 PM',
+    bg: '#3B1F7A',
+    pillBg: 'rgba(255,255,255,0.16)',
+  },
+] as const;
+
+export function HaloLogScreen() {
+  const router = useRouter();
+  const { data } = useSession();
+  const { width } = useWindowDimensions();
+  const chapterWidth = Math.max(250, Math.min(width, 520) - 68);
+  const firstName = data?.me.first_name || 'Maya';
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.backBtn}
+        >
+          <Icon name="chevron-back" size={20} tint={color.ink} />
+        </Pressable>
+        <Text style={styles.headerTag}>YOUR HALO LOG</Text>
+        <View style={styles.backSpacer} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Wrapped Hero Poster Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroGlow} />
+          <Text style={styles.heroEyebrow}>{firstName.toUpperCase()}’S 2026 IN HALO</Text>
+          <Text style={styles.heroTitle}>31 journeys.{'\n'}All safely home.</Text>
+          <Text style={styles.heroSub}>
+            Every ordinary commute, late cab, and weekend away — quietly remembered.
+          </Text>
+          <View style={styles.heroBadge}>
+            <TravelGlyph name="check" tint="#9AE3C8" size={13} />
+            <Text style={styles.heroBadgeText}>Zero emergencies · Quiet days count</Text>
+          </View>
+        </View>
+
+        {/* Warm 2x2 Stats Grid */}
+        <View style={styles.statsGrid}>
+          <View style={[styles.statTile, { backgroundColor: '#F2ECFB' }]}>
+            <Text style={[styles.statNumber, { color: color.violet }]}>1,940</Text>
+            <Text style={styles.statLabel}>km travelled safely</Text>
+          </View>
+          <View style={[styles.statTile, { backgroundColor: '#E8F3EE' }]}>
+            <Text style={[styles.statNumber, { color: '#166D56' }]}>19</Text>
+            <Text style={styles.statLabel}>check-ins &amp; postcards</Text>
+          </View>
+          <View style={[styles.statTile, { backgroundColor: '#FBF0E4' }]}>
+            <Text style={[styles.statNumber, { color: '#8C4E19' }]}>29</Text>
+            <Text style={styles.statLabel}>everyday commutes</Text>
+          </View>
+          <View style={[styles.statTile, { backgroundColor: '#EAEFF8' }]}>
+            <Text style={[styles.statNumber, { color: '#273E6B' }]}>2</Text>
+            <Text style={styles.statLabel}>trips away from home</Text>
+          </View>
+        </View>
+
+        {/* Swipeable Wrapped Chapters */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionEyebrow}>YOUR CHAPTERS</Text>
+          <Quiet style={{ fontSize: 12 }}>Swipe →</Quiet>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={chapterWidth + 12}
+          decelerationRate="fast"
+          contentContainerStyle={styles.chaptersRow}
+          style={styles.chaptersScroll}
+        >
+          {CHAPTERS.map(chapter => (
+            <View
+              key={chapter.id}
+              style={[styles.chapterCard, { width: chapterWidth, backgroundColor: chapter.bg }]}
+            >
+              <Text style={styles.chapterEyebrow}>{chapter.eyebrow}</Text>
+              <Text style={styles.chapterTitle}>{chapter.title}</Text>
+              <Text style={styles.chapterHighlight}>{chapter.highlight}</Text>
+              <View style={[styles.chapterPill, { backgroundColor: chapter.pillBg }]}>
+                <Text style={styles.chapterPillText}>{chapter.stat}</Text>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+
+        {/* Your Rhythm */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionEyebrow}>YOUR RHYTHM</Text>
+        </View>
+
+        <View style={styles.rhythmCard}>
+          <View style={styles.rhythmRow}>
+            <View style={styles.rhythmCopy}>
+              <Text style={styles.rhythmLabel}>Most common route</Text>
+              <Strong style={styles.rhythmValue}>Office → Home</Strong>
+            </View>
+            <View style={styles.rhythmTag}>
+              <Text style={styles.rhythmTagText}>18 times</Text>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.rhythmRow}>
+            <View style={styles.rhythmCopy}>
+              <Text style={styles.rhythmLabel}>Usual departure</Text>
+              <Strong style={styles.rhythmValue}>5:45 PM</Strong>
+            </View>
+            <Quiet style={{ fontSize: 12 }}>Weekdays</Quiet>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.rhythmRow}>
+            <View style={styles.rhythmCopy}>
+              <Text style={styles.rhythmLabel}>Who looked out for you</Text>
+              <Strong style={styles.rhythmValue}>Flatmates · Riya, Dev &amp; Mum</Strong>
+            </View>
+            <AvatarStack names={['Riya', 'Dev', 'Mum']} size={30} />
+          </View>
+        </View>
+
+        {/* Warm Closing Note + Commute Reminder link */}
+        <View style={styles.closingCard}>
+          <Text style={styles.closingTitle}>
+            Here’s to another year of ordinary, safe days.
+          </Text>
+          <Quiet style={{ fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
+            No emergencies triggered this year. Just quiet arrivals and people who cared.
+          </Quiet>
+          <Pressable
+            onPress={() => router.push('/commute-reminders')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.reminderLink, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="time-outline" size={16} tint={color.violet} />
+            <Text style={styles.reminderLinkText}>Set a daily commute reminder</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+    backgroundColor: color.paper,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3ECF6',
+  },
+  backSpacer: {
+    width: 36,
+    height: 36,
+  },
+  headerTag: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: color.muted,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 34,
+    gap: 16,
+  },
+  heroCard: {
+    backgroundColor: '#231340',
+    borderRadius: 24,
+    padding: 22,
+    overflow: 'hidden',
+    gap: 10,
+  },
+  heroGlow: {
+    position: 'absolute',
+    top: -40,
+    right: -30,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(130, 95, 240, 0.28)',
+  },
+  heroEyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.3,
+    color: '#C8B8F2',
+  },
+  heroTitle: {
+    fontFamily: 'PlayfairDisplay_800ExtraBold',
+    fontSize: 34,
+    lineHeight: 39,
+    color: '#FFF9F7',
+  },
+  heroSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(255, 249, 247, 0.78)',
+  },
+  heroBadge: {
+    marginTop: 6,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(154, 227, 200, 0.14)',
+  },
+  heroBadgeText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: '#C9F2E2',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  statTile: {
+    width: '48.2%',
+    flexGrow: 1,
+    borderRadius: 18,
+    paddingVertical: 15,
+    paddingHorizontal: 14,
+    gap: 3,
+  },
+  statNumber: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 28,
+    lineHeight: 32,
+  },
+  statLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12.5,
+    color: color.muted,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    paddingHorizontal: 2,
+  },
+  sectionEyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.3,
+    color: color.muted,
+  },
+  chaptersScroll: {
+    marginHorizontal: -18,
+  },
+  chaptersRow: {
+    paddingHorizontal: 18,
+    gap: 12,
+  },
+  chapterCard: {
+    borderRadius: 22,
+    padding: 20,
+    minHeight: 196,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  chapterEyebrow: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.3,
+    color: 'rgba(255,255,255,0.72)',
+  },
+  chapterTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 29,
+    lineHeight: 33,
+    color: '#FFF9F7',
+  },
+  chapterHighlight: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: 'rgba(255,255,255,0.84)',
+  },
+  chapterPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginTop: 4,
+  },
+  chapterPillText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
+  rhythmCard: {
+    backgroundColor: '#FFFCFA',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  rhythmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 13,
+  },
+  rhythmCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  rhythmLabel: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: color.muted,
+  },
+  rhythmValue: {
+    fontSize: 15,
+    color: color.ink,
+  },
+  rhythmTag: {
+    backgroundColor: color.lilac,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  rhythmTagText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12,
+    color: color.lilacText,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: color.line,
+  },
+  closingCard: {
+    marginTop: 6,
+    backgroundColor: '#F6F1FA',
+    borderRadius: 22,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  closingTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 20,
+    lineHeight: 26,
+    color: color.ink,
+    textAlign: 'center',
+  },
+  reminderLink: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: color.white,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  reminderLinkText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13.5,
+    color: color.violet,
+  },
+});
