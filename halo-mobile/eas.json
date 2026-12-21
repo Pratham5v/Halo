@@ -14,7 +14,10 @@
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "env": {
+        "HALO_APP_VARIANT": "beta"
+      }
     },
     "production": {
       "autoIncrement": true,

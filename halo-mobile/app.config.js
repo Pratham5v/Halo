@@ -1,7 +1,8 @@
+const isBeta = process.env.HALO_APP_VARIANT === "beta";
 const allowLocalHttp = process.env.HALO_LOCAL_HTTP === "1" || Boolean(process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN);
 
 module.exports = {
-  name: "Halo",
+  name: isBeta ? "Halo Beta" : "Halo",
   slug: "halo-daybook",
   version: "1.1.0",
   scheme: "halo",
@@ -10,13 +11,14 @@ module.exports = {
   userInterfaceStyle: "light",
   ios: { supportsTablet: true, bundleIdentifier: "app.halo.daybook" },
   android: {
-    package: "app.halo.daybook",
+    package: isBeta ? "app.halo.daybook.beta" : "app.halo.daybook",
     permissions: ["android.permission.VIBRATE"],
     adaptiveIcon: {
       backgroundColor: "#FFF9F7",
       foregroundImage: "./assets/halo-foreground.png",
     },
-    googleServicesFile: "./google-services.json",
+    // The existing Firebase file belongs to the development application ID.
+    ...(isBeta ? {} : { googleServicesFile: "./google-services.json" }),
   },
   extra: {
     eas: {
