@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Circle, SavedTrip } from '../api';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
@@ -106,10 +106,26 @@ export function SaveJourney() {
   return <JourneyEditor key={`${account}/${tripId ?? 'new'}`} trip={trip} circles={data.circles} />;
 }
 
+function splitJourneyName(trip?: SavedTrip): [string, string] {
+  if (!trip) return ['', ''];
+  const raw = trip.name.trim();
+  const arrowParts = raw.split(/\s*→\s*/);
+  if (arrowParts.length === 2 && arrowParts[0] && arrowParts[1]) {
+    return [arrowParts[0], arrowParts[1]];
+  }
+  const toParts = raw.split(/\s+to\s+/i);
+  if (toParts.length === 2 && toParts[0] && toParts[1]) {
+    return [toParts[0], toParts[1]];
+  }
+  return ['', raw];
+}
+
 function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] }) {
   const { api, refresh } = useSession();
   const action = useAction();
-  const [name, setName] = useState(trip?.name ?? '');
+  const [initialStart, initialEnd] = splitJourneyName(trip);
+  const [startName, setStartName] = useState(initialStart);
+  const [endName, setEndName] = useState(initialEnd);
   const [from, setFrom] = useState<JourneyStop | null>(() => trip ? {
     label: trip.origin_label, place: trip.origin_place ?? null, current: trip.origin_current,
   } : null);
@@ -138,11 +154,19 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
     return () => listener.remove();
   }, [picker, deleting, action.busy]);
 
+  const trimmedStart = startName.trim();
+  const trimmedEnd = endName.trim();
+  const hasName = Boolean(trimmedStart || trimmedEnd);
   const save = () => {
-    if (!api || !from || !to || !durationValid || !graceValid) return;
+    if (!api || !from || !to || !durationValid || !graceValid || !hasName) return;
+    const combinedName = (
+      trimmedStart && trimmedEnd
+        ? `${trimmedStart} → ${trimmedEnd}`
+        : trimmedStart || trimmedEnd
+    ).slice(0, 80);
     void action.run(async () => {
       const body = {
-        name: name.trim() || suggestedName,
+        name: combinedName || suggestedName,
         origin_label: from.label, origin_place: from.place, origin_current: Boolean(from.current),
         destination_label: to.label, destination_place: to.place,
         estimated_minutes: Number(duration), default_mode: mode, default_grace_minutes: Number(grace),
@@ -176,7 +200,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
     <Page onBack={back} footer={<Dock>
       <Notice text={action.error} />
       <Button label={trip ? 'Save changes' : 'Save journey'} icon="checkmark" busy={action.busy}
-        disabled={!from || !to || !durationValid || !graceValid} onPress={save} />
+        disabled={!from || !to || !durationValid || !graceValid || !hasName} onPress={save} />
     </Dock>}>
       <View style={styles.heading}>
         <Title compact>{trip ? 'Edit saved journey' : 'Save a journey'}</Title>
@@ -189,7 +213,33 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
           leading={<Icon name="locate-outline" tint={color.violet} size={18} />} onPress={() => setPicker('to')} />
       </View>
       {from?.place && to?.place ? <SavedRoutePreview from={from.place} to={to.place} walking={mode === 'walk'} onApplyMinutes={mins => setDuration(String(mins))} /> : null}
-      <Field label="Journey name" value={name} onChangeText={setName} maxLength={80} placeholder={suggestedName || 'e.g. Work to Home'} />
+      <View style={styles.nameGroup}>
+        <Strong>Journey name</Strong>
+        <View style={styles.nameRow}>
+          <TextInput
+            accessibilityLabel="Start name"
+            placeholder={from?.label || 'Start'}
+            placeholderTextColor={color.muted}
+            value={startName}
+            onChangeText={val => setStartName(val.replace(/→/g, ''))}
+            maxLength={38}
+            style={styles.nameInput}
+          />
+          <View style={styles.nameArrowWrap} accessible={false}>
+            <Strong style={styles.nameArrow}>→</Strong>
+          </View>
+          <TextInput
+            accessibilityLabel="Destination name"
+            placeholder={to?.label || 'Destination'}
+            placeholderTextColor={color.muted}
+            value={endName}
+            onChangeText={val => setEndName(val.replace(/→/g, ''))}
+            maxLength={38}
+            style={styles.nameInput}
+          />
+        </View>
+        {!hasName ? <Quiet style={{ fontSize: 12 }}>Enter a start name, a destination name, or both.</Quiet> : null}
+      </View>
       <View style={styles.defaults}>
         <Strong style={styles.sectionTitle}>Trip defaults</Strong>
         <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Usual travel mode">
@@ -255,6 +305,30 @@ const styles = StyleSheet.create({
   modeLabel: { fontSize: 12, textAlign: 'center' },
   times: { flexDirection: 'row', gap: 9 },
   time: { flex: 1, minWidth: 0 },
+  nameGroup: { gap: 6 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nameInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    backgroundColor: '#FFFCFA',
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 15,
+    color: color.ink,
+  },
+  nameArrowWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: color.lilac,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nameArrow: { fontSize: 15, color: color.violet },
   pin: { flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 7 },
   pinTrack: { width: 38, height: 22, borderRadius: 11, padding: 3, backgroundColor: color.muted },
   pinTrackSelected: { alignItems: 'flex-end', backgroundColor: color.violet },
