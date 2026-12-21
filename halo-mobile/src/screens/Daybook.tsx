@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { SavedTrip } from '../api';
-import { RouteArt } from '../components/RouteArt';
+import { DaybookRealMap } from '../components/DaybookRealMap';
 import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
@@ -87,7 +87,7 @@ function DaybookContent() {
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
       </ActiveDaybook> : <>
-      <RouteArt origin={trip?.origin_label} destination={trip?.destination_label} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
+      <DaybookRealMap trip={trip} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
         heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
         controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);
@@ -103,7 +103,7 @@ function DaybookContent() {
           <Title compact>Where are you headed?</Title>
           <Copy>Halo stays quiet until you need it. Start with your first route or a quick check-in.</Copy>
         </>}
-      </RouteArt>
+      </DaybookRealMap>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
         {trip ? <View style={styles.sharing}>
           {names.length ? <AvatarStack names={names.slice(0, 2)} size={31} /> :
