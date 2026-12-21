@@ -2,8 +2,9 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { ChatMedia, CircleMessage } from '../api';
+import type { ChatMedia, CircleMessage, PostcardReaction } from '../api';
 import { ChatPhoto, ChatVoiceMessage, ChatVoiceRecorder, pickChatPhoto } from './ChatAttachments';
+import { markThreadSeen } from '../inbox-unread';
 import { normalizePostcardImage } from '../postcard-image';
 import { formatTime, useAction, useSession } from '../session';
 import { DEFAULT_SOS_QUICK_MESSAGES, readQuickMessages } from '../user-preferences';
@@ -30,6 +31,12 @@ async function triggerPingAlert(senderName: string, body: string) {
     }
   }
 }
+
+const POSTCARD_REACTIONS: { id: PostcardReaction; label: string }[] = [
+  { id: 'heart', label: '♥' },
+  { id: 'safe_travels', label: 'Safe travels' },
+  { id: 'call_soon', label: 'Call soon' },
+];
 
 export function PersonalConversation({
   thread,
@@ -70,6 +77,7 @@ export function PersonalConversation({
   const scroll = useRef<ScrollView>(null);
   const nearBottom = useRef(true);
   const isGroup = thread.startsWith('circle:');
+  const myUserId = data?.me.id;
   const sosActive = sosActiveProp ?? detectedSos;
 
   const load = useCallback(async () => {
@@ -78,10 +86,14 @@ export function PersonalConversation({
       const items = await api.messageThread(thread);
       setMessages(items);
       setLoadError('');
+      const last = items[items.length - 1];
+      if (last && myUserId !== undefined) {
+        void markThreadSeen(myUserId, thread, last.id);
+      }
     } catch {
       setLoadError('Couldn’t load messages. Pull or retry in a moment.');
     }
-  }, [api, thread]);
+  }, [api, myUserId, thread]);
 
   useEffect(() => {
     let active = true;
@@ -96,11 +108,16 @@ export function PersonalConversation({
           lastPingId.current = newestIncomingPing.id;
           void triggerPingAlert(newestIncomingPing.sender_name, newestIncomingPing.body);
         }
+        const last = items[items.length - 1];
+        if (last && data?.me.id !== undefined) {
+          void markThreadSeen(data.me.id, thread, last.id);
+        }
         setMessages(prev => {
           if (
             prev &&
             prev.length === items.length &&
-            prev[prev.length - 1]?.id === items[items.length - 1]?.id
+            prev[prev.length - 1]?.id === items[items.length - 1]?.id &&
+            prev.every((m, idx) => JSON.stringify(m.reactions ?? {}) === JSON.stringify(items[idx]?.reactions ?? {}))
           ) {
             return prev;
           }
@@ -161,6 +178,30 @@ export function PersonalConversation({
       setMessages(prev => [...(prev ?? []), created]);
       onSent?.();
     });
+  }
+
+  async function toggleReaction(message: CircleMessage, reaction: PostcardReaction) {
+    if (!api || data?.me.id === undefined) return;
+    const myKey = String(data.me.id);
+    const current = message.reactions ?? {};
+    const nextReaction = current[myKey] === reaction ? '' : reaction;
+    const optimistic: Record<string, string> = { ...current };
+    if (nextReaction) optimistic[myKey] = nextReaction;
+    else delete optimistic[myKey];
+    setMessages(prev =>
+      prev ? prev.map(item => (item.id === message.id ? { ...item, reactions: optimistic } : item)) : prev,
+    );
+    try {
+      const updated = await api.reactToMessage(message.id, nextReaction);
+      setMessages(prev =>
+        prev ? prev.map(item => (item.id === updated.id ? updated : item)) : prev,
+      );
+    } catch {
+      // Revert cleanly if offline or failed.
+      setMessages(prev =>
+        prev ? prev.map(item => (item.id === message.id ? message : item)) : prev,
+      );
+    }
   }
 
   async function attachPhoto(source: 'library' | 'camera' = 'library') {
@@ -251,6 +292,31 @@ export function PersonalConversation({
                 {m.postcard.note ? (
                   <Text style={s.postcardNote}>{m.postcard.note}</Text>
                 ) : null}
+                <View style={s.reactionRow}>
+                  {POSTCARD_REACTIONS.map(opt => {
+                    const reactionMap = m.reactions ?? {};
+                    const count = Object.values(reactionMap).filter(v => v === opt.id).length;
+                    const active = data?.me.id !== undefined && reactionMap[String(data.me.id)] === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`React with ${opt.label}`}
+                        onPress={() => void toggleReaction(m, opt.id)}
+                        style={({ pressed }) => [
+                          s.reactionPill,
+                          active && s.reactionPillActive,
+                          pressed && { opacity: 0.72 },
+                        ]}
+                      >
+                        <Text style={[s.reactionText, active && s.reactionTextActive]}>
+                          {opt.label}{count > 0 ? ` ${count}` : ''}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             </View>
           ) : (
@@ -453,6 +519,35 @@ const s = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
     color: color.ink,
+  },
+  reactionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 7,
+    paddingTop: 7,
+    borderTopWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.7)',
+  },
+  reactionPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  reactionPillActive: {
+    backgroundColor: '#EEE6FA',
+    borderColor: color.violet,
+  },
+  reactionText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 11.5,
+    color: color.muted,
+  },
+  reactionTextActive: {
+    color: color.violet,
   },
   composer: { gap: 8, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, backgroundColor: '#FFFCFA', borderTopWidth: 1, borderColor: color.line },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },

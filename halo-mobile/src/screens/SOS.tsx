@@ -13,6 +13,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ApiError, type EmergencyContact, type SOSIncident, type SOSLocation } from '../api';
+import { FakeCallFlow } from '../components/FakeCallFlow';
 import { MedicalIDCard } from '../components/MedicalIDCard';
 import { PersonalConversation } from '../components/PersonalConversation';
 import { PreviewMap } from '../components/RealJourneyMap';
@@ -283,16 +284,15 @@ export default function SOS() {
   if (panel === 'contacts') return <SOSContacts contacts={contacts} circles={data?.circles ?? []} pin={pin}
     onPin={setPin} onChange={next => { setContacts(next); void refresh(); }} onBack={() => setPanel(null)} />;
 
-  if (panel === 'fake' || panel === 'fake-connected') return <SOSPage dark>
-    <View style={styles.fake}>
-      <Strong style={styles.darkLabel}>{panel === 'fake' ? 'SIMULATED INCOMING CALL' : 'SIMULATED CALL'}</Strong>
-      <Text style={styles.fakeTitle}>Halo</Text>
-      <View style={styles.fakeActions}>
-        <Button label={panel === 'fake' ? 'Decline' : 'End call'} variant="danger" onPress={() => setPanel(null)} />
-        {panel === 'fake' && <Button label="Answer" icon="call-outline" onPress={() => setPanel('fake-connected')} />}
-      </View>
-    </View>
-  </SOSPage>;
+  if (panel === 'fake' || panel === 'fake-connected') {
+    return (
+      <FakeCallFlow
+        userId={userId}
+        suggestedNames={contacts.map(c => c.name)}
+        onClose={() => setPanel(null)}
+      />
+    );
+  }
 
   if (panel === 'reach-contacts') return <SOSPage compact>
     <View style={styles.activeHeader}>

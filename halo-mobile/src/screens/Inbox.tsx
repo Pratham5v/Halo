@@ -7,6 +7,12 @@ import { SessionNotice } from '../components/SessionNotice';
 import {
   Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
 } from '../components/ui';
+import {
+  isThreadUnread,
+  readSeenThreads,
+  subscribeInboxSeen,
+  type SeenThreadsMap,
+} from '../inbox-unread';
 import { formatTime, useSession } from '../session';
 import { useWorkMode } from '../work-mode';
 import { WorkInbox } from './WorkInbox';
@@ -42,6 +48,8 @@ function InboxContent() {
     router.push({ pathname: '/conversation', params: { ...chat } });
   }
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const [seenThreads, setSeenThreads] = useState<SeenThreadsMap>({});
+  const userId = data?.me.id;
   const seenPingId = useRef<number | null>(null);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
   const previewByThread = useMemo(() => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])), [snapshot, api]);
@@ -69,9 +77,17 @@ function InboxContent() {
     let current = true;
     const load = () => void loadAlerts(() => current);
     load();
+    if (userId !== undefined) {
+      void readSeenThreads(userId).then(map => {
+        if (current) setSeenThreads(map);
+      });
+    }
+    const unsub = subscribeInboxSeen((uid, map) => {
+      if (current && uid === userId) setSeenThreads(map);
+    });
     const timer = setInterval(load, 12_000);
-    return () => { current = false; clearInterval(timer); };
-  }, [loadAlerts]));
+    return () => { current = false; clearInterval(timer); unsub(); };
+  }, [loadAlerts, userId]));
   const latestAlerts = useMemo(() => {
     const seen = new Set<string>();
     return alerts.filter(item => {
@@ -191,9 +207,10 @@ function InboxContent() {
               ? `${latest.mine ? 'You' : latest.sender_name}: ${latest.body}`
               : demoCircle ? (data.me.first_name === 'Dev' ? 'Riya: Text me when you’re home.' : 'Dev: On my way, back by 7.') : 'Circle conversation';
             const time = latest ? formatTime(latest.sent_at) : demoCircle ? '6:20 PM' : undefined;
+            const unread = (demoCircle && !demoRead) || isThreadUnread(latest, seenThreads, thread);
             return <Conversation key={circle.id} title={circle.name}
               detail={detail}
-              time={time} unread={demoCircle && !demoRead}
+              time={time} unread={unread}
               leading={otherNames.length > 1
                 ? <AvatarStack names={otherNames.slice(0, 2)} size={25} />
                 : <View style={styles.glyph}><Icon name="people-outline" tint={color.violet} size={17} /></View>}
@@ -209,7 +226,8 @@ function InboxContent() {
             const example = !latest && isDemo ? demoPreviews[name.toLowerCase()] : undefined;
             const detail = latest ? `${latest.mine ? 'You: ' : ''}${latest.body}` : example?.detail ?? 'Direct conversation';
             const time = latest ? formatTime(latest.sent_at) : example?.time;
-            return <Conversation key={member.user_id} title={name} detail={detail} time={time}
+            const unread = isThreadUnread(latest, seenThreads, thread);
+            return <Conversation key={member.user_id} title={name} detail={detail} time={time} unread={unread}
               leading={<Avatar name={name} size={38} />}
               onPress={() => openChat({ thread, title: name, subtitle: 'Direct message', avatarName: name })} />;
           })}
@@ -241,7 +259,7 @@ function Conversation({ title, detail, time, unread, leading, onPress }: {
     <View style={styles.avatarBox}>{leading}</View>
     <View style={styles.threadCopy}>
       <Strong>{title}</Strong>
-      <Quiet style={styles.threadDetail}>{detail}</Quiet>
+      <Quiet style={unread ? { ...styles.threadDetail, color: color.ink, fontFamily: 'DMSans_700Bold' } : styles.threadDetail}>{detail}</Quiet>
     </View>
     {time || unread ? <View style={styles.threadEnd}>
       {time ? <Quiet style={styles.time}>{time}</Quiet> : null}
