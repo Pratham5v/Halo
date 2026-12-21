@@ -4,7 +4,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { demoAccounts } from '../api';
+import { betaAuthEnabled, demoAccounts } from '../api';
 import { cognitoAvailable } from '../cognito';
 import { Avatar, Button, Icon, Notice, color } from '../components/ui';
 import { demoCode, demoPhone } from '../demo-sign-in';
@@ -74,7 +74,9 @@ export function Welcome() {
           {cognitoAvailable ? <>
             <Button label="Continue with email" icon="arrow-forward" busy={action.busy} onPress={() => void action.run(() => signInCognito(mode))} />
             {hasDemo ? <Button label="Use demo account" variant="link" disabled={action.busy} onPress={phoneSignIn} /> : null}
-          </> : hasDemo ? (
+          </> : betaAuthEnabled ? (
+            <Button label="Continue with email" icon="arrow-forward" onPress={() => router.push('/email-auth')} />
+          ) : hasDemo ? (
             <Button label="Continue with phone" icon="arrow-forward" onPress={phoneSignIn} />
           ) : <Text style={styles.intro}>Email sign-in is available in the configured Android app.</Text>}
         </View>

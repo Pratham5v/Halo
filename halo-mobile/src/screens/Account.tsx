@@ -367,7 +367,12 @@ function AccountContent() {
       ) : (
         <View style={styles.signOut}>
           <Notice text={switchAction.error} />
-          <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => void switchAction.run(signOutCognito)} />
+          <Button
+            label="Sign out"
+            variant="secondary"
+            busy={switchAction.busy}
+            onPress={() => void switchAction.run(account?.startsWith('email:') ? resetDemoSignIn : signOutCognito)}
+          />
         </View>
       )}
     </Page>

@@ -3,7 +3,7 @@ import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
+import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
@@ -27,6 +27,8 @@ type Session = {
   isDemo: boolean;
   signInCognito: (mode: Mode) => Promise<void>;
   signOutCognito: () => Promise<void>;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  registerEmail: (email: string, password: string, firstName?: string) => Promise<void>;
   signInDemo: (code: string, mode: Mode, phone?: string) => Promise<void>;
   needsOnboarding: boolean;
   completeOnboarding: () => Promise<void>;
@@ -167,13 +169,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [snapshot, account?.name],
   );
   const accountName = account?.name ?? null;
-  const isDemo = account?.kind === 'demo';
+  const isDemo = account?.kind === 'demo' && !account.name.startsWith('email:');
   const mode: Mode = work ? 'work' : 'personal';
-  const profileName = data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined);
+  const profileName = data?.me.first_name || (account?.kind === 'demo' && !account.name.startsWith('email:') ? account.name : undefined);
   const needsOnboarding = Boolean(
     ready && account && !work && data &&
     onboardingState.account === account.name && !onboardingState.done &&
-    (account.name.startsWith('phone:') || (!data.me.first_name && !data.circles.length)),
+    (account.name.startsWith('phone:') || account.name.startsWith('email:') || (!data.me.first_name && !data.circles.length)),
   );
   const error = failure && failure.account === account?.name ? failure.message : null;
 
@@ -227,6 +229,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSnapshot(null);
       setFailure(null);
       setAccount(null);
+    },
+    signInEmail: async (email, password) => {
+      const res = await betaEmailLogin(email, password);
+      const next = { name: `email:${res.email.toLowerCase()}`, token: res.token };
+      if (usesAndroidPush) {
+        const previousName = await restorePushAccount().catch(() => null);
+        const previous = demoAccounts.find(item => item.name === previousName);
+        await changePushAccount(next.name, previous ? createApi(previous.token) : null).catch(() => undefined);
+      }
+      if (res.is_new) await saveOnboardingDone(next.name, false);
+      await saveDemoSignIn(next);
+      setAccount({ kind: 'demo', ...next });
+    },
+    registerEmail: async (email, password, firstName = '') => {
+      const res = await betaEmailRegister(email, password, firstName);
+      const next = { name: `email:${res.email.toLowerCase()}`, token: res.token };
+      if (usesAndroidPush) {
+        const previousName = await restorePushAccount().catch(() => null);
+        const previous = demoAccounts.find(item => item.name === previousName);
+        await changePushAccount(next.name, previous ? createApi(previous.token) : null).catch(() => undefined);
+      }
+      await saveOnboardingDone(next.name, false);
+      await saveDemoSignIn(next);
+      setAccount({ kind: 'demo', ...next });
     },
     signInDemo: async (code, nextMode, phone) => {
       if (code !== demoCode) throw new Error('That code doesn’t match. Try again.');

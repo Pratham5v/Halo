@@ -8,7 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 
 import { color } from '../components/ui';
-import { demoAccounts } from '../api';
+import { betaAuthEnabled, demoAccounts } from '../api';
 import { PushNotifications } from '../push-notifications';
 import { SessionProvider, useSession } from '../session';
 import { TravelModeProvider } from '../travel-mode';
@@ -46,6 +46,9 @@ function Navigator() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Protected guard={!account}>
           <Stack.Screen name="welcome" />
+          <Stack.Protected guard={betaAuthEnabled}>
+            <Stack.Screen name="email-auth" />
+          </Stack.Protected>
           <Stack.Protected guard={demoAccounts.some(demo => demo.name === 'Maya')}>
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="verify-code" />

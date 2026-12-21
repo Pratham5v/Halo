@@ -25,6 +25,12 @@ module.exports = {
       projectId: '58bde980-2dfc-427e-bafd-e1a140f195c9',
     },
   },
+  runtimeVersion: {
+    policy: "appVersion",
+  },
+  updates: {
+    url: "https://u.expo.dev/58bde980-2dfc-427e-bafd-e1a140f195c9",
+  },
   web: { favicon: "./assets/favicon.png", bundler: "metro" },
   plugins: [
     "@rnmapbox/maps",

@@ -1,0 +1,229 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button, color, Icon, Notice, Quiet, Strong, Title } from '../components/ui';
+import { useAction, useSession } from '../session';
+
+export function EmailAuthScreen() {
+  const { signInEmail, registerEmail } = useSession();
+  const action = useAction();
+  const [creating, setCreating] = useState(false);
+  const [firstName, setFirstName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const trimmedEmail = email.trim().toLowerCase();
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+  const passwordValid = creating ? password.length >= 6 : password.length >= 1;
+  const canSubmit = emailValid && passwordValid && !action.busy;
+
+  const submit = () => {
+    if (!canSubmit) return;
+    void action.run(async () => {
+      if (creating) {
+        await registerEmail(trimmedEmail, password, firstName.trim());
+      } else {
+        await signInEmail(trimmedEmail, password);
+      }
+    });
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={styles.backBtn}
+          >
+            <Icon name="chevron-back" size={20} tint={color.ink} />
+          </Pressable>
+          <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+          <View style={{ width: 38 }} />
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.heading}>
+            <Title compact>{creating ? 'Create your account' : 'Welcome back'}</Title>
+            <Quiet style={styles.lede}>
+              {creating
+                ? 'Start using Halo Beta with your email and a password.'
+                : 'Sign in with your Halo Beta email and password.'}
+            </Quiet>
+          </View>
+
+          <View style={styles.segmented} accessibilityRole="tablist">
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: !creating }}
+              onPress={() => { setCreating(false); action.clear(); }}
+              style={[styles.segBtn, !creating && styles.segBtnActive]}
+            >
+              <Strong style={!creating ? { fontSize: 14, color: color.violet } : { fontSize: 14, color: color.muted }}>
+                Sign in
+              </Strong>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: creating }}
+              onPress={() => { setCreating(true); action.clear(); }}
+              style={[styles.segBtn, creating && styles.segBtnActive]}
+            >
+              <Strong style={creating ? { fontSize: 14, color: color.violet } : { fontSize: 14, color: color.muted }}>
+                Create account
+              </Strong>
+            </Pressable>
+          </View>
+
+          <View style={styles.form}>
+            {creating ? (
+              <View style={styles.fieldGroup}>
+                <Strong>First name</Strong>
+                <TextInput
+                  accessibilityLabel="First name"
+                  placeholder="e.g. Riya"
+                  placeholderTextColor={color.muted}
+                  value={firstName}
+                  onChangeText={val => { setFirstName(val); action.clear(); }}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  style={styles.input}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.fieldGroup}>
+              <Strong>Email</Strong>
+              <TextInput
+                accessibilityLabel="Email"
+                placeholder="you@example.com"
+                placeholderTextColor={color.muted}
+                value={email}
+                onChangeText={val => { setEmail(val); action.clear(); }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                autoComplete="email"
+                style={styles.input}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <View style={styles.labelRow}>
+                <Strong>Password</Strong>
+                <Pressable onPress={() => setShowPassword(v => !v)} accessibilityRole="button">
+                  <Strong style={{ fontSize: 13, color: color.violet }}>
+                    {showPassword ? 'Hide' : 'Show'}
+                  </Strong>
+                </Pressable>
+              </View>
+              <TextInput
+                accessibilityLabel="Password"
+                placeholder={creating ? 'At least 6 characters' : 'Enter your password'}
+                placeholderTextColor={color.muted}
+                value={password}
+                onChangeText={val => { setPassword(val); action.clear(); }}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete={creating ? 'new-password' : 'current-password'}
+                style={styles.input}
+                onSubmitEditing={submit}
+              />
+            </View>
+
+            <Notice text={action.error} />
+
+            <Button
+              label={creating ? 'Create account' : 'Sign in'}
+              icon="arrow-forward"
+              busy={action.busy}
+              disabled={!canSubmit}
+              onPress={submit}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brand: {
+    fontFamily: 'PlayfairDisplay_800ExtraBold',
+    fontSize: 22,
+    color: color.ink,
+  },
+  body: {
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 32,
+    gap: 20,
+  },
+  heading: { gap: 5 },
+  lede: { fontSize: 14.5, lineHeight: 20 },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: '#F2EBF6',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  segBtn: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segBtnActive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E1D5EF',
+  },
+  form: { gap: 14 },
+  fieldGroup: { gap: 6 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  input: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: '#FFFCFA',
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 15.5,
+    color: color.ink,
+  },
+});

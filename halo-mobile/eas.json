@@ -14,13 +14,16 @@
     },
     "preview": {
       "distribution": "internal",
+      "channel": "preview",
       "environment": "preview",
       "env": {
-        "HALO_APP_VARIANT": "beta"
+        "HALO_APP_VARIANT": "beta",
+        "EXPO_PUBLIC_HALO_BETA_AUTH": "1"
       }
     },
     "production": {
       "autoIncrement": true,
+      "channel": "production",
       "environment": "production"
     }
   },

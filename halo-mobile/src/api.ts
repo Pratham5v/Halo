@@ -177,6 +177,8 @@ const localAccounts = [
   { name: 'Prathmesh', token: process.env.EXPO_PUBLIC_HALO_PRATHMESH_TOKEN },
 ];
 
+export const betaAuthEnabled = process.env.EXPO_PUBLIC_HALO_BETA_AUTH === '1';
+
 export const demoAccounts = __DEV__
   ? localAccounts.filter((account): account is { name: string; token: string } => Boolean(account.token))
   : [];
@@ -197,6 +199,27 @@ function newKey() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+
+export type BetaEmailAuthResponse = { token: string; is_new: boolean; email: string };
+
+async function postBetaAuth(path: '/auth/login/' | '/auth/register/', body: Record<string, string>): Promise<BetaEmailAuthResponse> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(parseMessage(data) ?? 'Could not sign in right now.', response.status);
+  return data as BetaEmailAuthResponse;
+}
+
+export function betaEmailLogin(email: string, password: string) {
+  return postBetaAuth('/auth/login/', { email: email.trim().toLowerCase(), password });
+}
+
+export function betaEmailRegister(email: string, password: string, first_name = '') {
+  return postBetaAuth('/auth/register/', { email: email.trim().toLowerCase(), password, first_name: first_name.trim() });
+}
 
 export async function demoPhoneSignIn(phone_number: string, code: string): Promise<Schema['DemoPhoneSignInOutput']> {
   const response = await fetch(`${apiBase}/demo/phone-signin/`, {
