@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { SavedTrip } from '../api';
 import { DaybookRealMap } from '../components/DaybookRealMap';
 import { SessionNotice } from '../components/SessionNotice';
+import { TravelGlyph } from '../components/TravelChrome';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
@@ -32,7 +33,7 @@ function DaybookContent() {
     close();
   });
   const depart = useSavedDeparture();
-  const { travelActive } = useTravelMode();
+  const { travelActive, prepared, activeTrip, setTravelActive, palette } = useTravelMode();
   const [selectedId, setSelectedId] = useState<string>();
   const [now, setNow] = useState(Date.now);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -129,6 +130,22 @@ function DaybookContent() {
         <View style={styles.shortcuts}>
           <Shortcut icon="time-outline" label="Quick check-in" onPress={() => router.push('/quick-checkin')} />
           <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
+          {!employee ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open Travel mode"
+              onPress={() => {
+                if (prepared && activeTrip) {
+                  void setTravelActive(true);
+                } else {
+                  router.push('/travel-prepare');
+                }
+              }}
+              style={({ pressed }) => [styles.travelIconBtn, pressed && styles.pressed]}
+            >
+              <TravelGlyph name="map" size={18} tint={palette.accent} />
+            </Pressable>
+          ) : null}
         </View>
         <SessionNotice />
       </View>
@@ -204,6 +221,7 @@ const styles = StyleSheet.create({
   shortcuts: { flexDirection: 'row', gap: 7 },
   shortcut: { flex: 1, minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 3, borderWidth: 1, borderColor: color.line, borderRadius: 12, backgroundColor: '#FFFCFA' },
   shortcutText: { fontSize: 13, lineHeight: 17, textAlign: 'center' },
+  travelIconBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCCEEA', borderRadius: 12, backgroundColor: '#F6F1FC' },
   pressed: { opacity: 0.65 },
   chips: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 4 },
   chipScroll: { flexShrink: 1, minWidth: 0 },
