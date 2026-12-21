@@ -40,6 +40,15 @@ type Session = {
 
 const Context = createContext<Session | undefined>(undefined);
 
+function SosRouteObserver({ onChange }: { onChange: (isSos: boolean) => void }) {
+  const pathname = usePathname();
+  const isSos = pathname === '/sos' || pathname.startsWith('/sos-alert/');
+  useEffect(() => {
+    onChange(isSos);
+  }, [isSos, onChange]);
+  return null;
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
@@ -102,8 +111,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return () => { active = false; };
   }, [account, work]);
-  const pathname = usePathname();
-  const personal = employee || !work || pathname === '/sos' || pathname.startsWith('/sos-alert/');
+  const [onSosRoute, setOnSosRoute] = useState(false);
+  const personal = employee || !work || onSosRoute;
   const refresh = useCallback(async (quiet = false) => {
     if (!api || !account) return;
     const attempt = ++sequence.current;
@@ -153,8 +162,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh, personal]);
 
-  const data = snapshot && snapshot.account === account?.name ? snapshot.data : null;
-  const value: Session = {
+  const data = useMemo(
+    () => (snapshot && snapshot.account === account?.name ? snapshot.data : null),
+    [snapshot, account?.name],
+  );
+  const accountName = account?.name ?? null;
+  const isDemo = account?.kind === 'demo';
+  const mode: Mode = work ? 'work' : 'personal';
+  const profileName = data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined);
+  const needsOnboarding = Boolean(
+    ready && account && !work && data &&
+    onboardingState.account === account.name && !onboardingState.done &&
+    (account.name.startsWith('phone:') || (!data.me.first_name && !data.circles.length)),
+  );
+  const error = failure && failure.account === account?.name ? failure.message : null;
+
+  const value = useMemo<Session>(() => ({
     ready,
     employee,
     selectShift: setChoice,
@@ -176,18 +199,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSnapshot(null);
       setFailure(null);
     },
-    mode: work ? 'work' : 'personal',
+    mode,
     api,
-    account: account?.name ?? null,
-    profileName: data?.me.first_name || (account?.kind === 'demo' ? account.name : undefined),
-    isDemo: account?.kind === 'demo',
-    signInCognito: async (mode) => {
+    account: accountName,
+    profileName,
+    isDemo,
+    signInCognito: async (nextMode) => {
       const tokens = await authorizeWithCognito();
       if (!tokens) return;
       const me = await createApi(tokens.accessToken, 'Bearer').me();
       const name = `cognito:${me.id}`;
       await saveDemoSignIn(false);
-      const session = await saveCognitoSession(name, tokens, mode === 'work');
+      const session = await saveCognitoSession(name, tokens, nextMode === 'work');
       if (usesAndroidPush) {
         const previousName = await restorePushAccount().catch(() => null);
         const previousDemo = demoAccounts.find(item => item.name === previousName);
@@ -205,10 +228,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setFailure(null);
       setAccount(null);
     },
-    signInDemo: async (code, mode, phone) => {
+    signInDemo: async (code, nextMode, phone) => {
       if (code !== demoCode) throw new Error('That code doesn’t match. Try again.');
       const cleanPhone = (phone ?? '').replace(/\D/g, '');
-      if (mode === 'personal' && cleanPhone.length === 10 && cleanPhone !== demoPhone) {
+      if (nextMode === 'personal' && cleanPhone.length === 10 && cleanPhone !== demoPhone) {
         const res = await demoPhoneSignIn(`+91${cleanPhone}`, code);
         const next = { name: `phone:${cleanPhone}`, token: res.token };
         if (usesAndroidPush) {
@@ -221,7 +244,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setAccount({ kind: 'demo', ...next });
         return;
       }
-      const name = mode === 'work' ? 'Prathmesh' : 'Maya';
+      const name = nextMode === 'work' ? 'Prathmesh' : 'Maya';
       const selected = demoAccounts.find(item => item.name === name);
       if (!selected) throw new Error(name + ' demo account is unavailable in this build.');
       if (usesAndroidPush) {
@@ -234,11 +257,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await saveDemoSignIn(selected.name);
       setAccount({ kind: 'demo', ...selected });
     },
-    needsOnboarding: Boolean(
-      ready && account && !work && data &&
-      onboardingState.account === account.name && !onboardingState.done &&
-      (account.name.startsWith('phone:') || (!data.me.first_name && !data.circles.length)),
-    ),
+    needsOnboarding,
     completeOnboarding: async () => {
       if (!account) return;
       await saveOnboardingDone(account.name, true);
@@ -265,12 +284,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccount({ kind: 'demo', ...next });
     },
     data,
-    error: failure && failure.account === account?.name ? failure.message : null,
+    error,
     refreshing,
     refresh,
-  };
+  }), [
+    ready,
+    employee,
+    work,
+    account,
+    data,
+    api,
+    mode,
+    accountName,
+    profileName,
+    isDemo,
+    needsOnboarding,
+    error,
+    refreshing,
+    refresh,
+  ]);
 
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={value}>
+      <SosRouteObserver onChange={setOnSosRoute} />
+      {children}
+    </Context.Provider>
+  );
 }
 
 export function useSession() {
