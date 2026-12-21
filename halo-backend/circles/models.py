@@ -45,6 +45,7 @@ class CircleMessage(models.Model):
     is_ping = models.BooleanField(default=False)
     postcard = models.JSONField(null=True, blank=True)
     media = models.JSONField(null=True, blank=True)
+    reactions = models.JSONField(default=dict, blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

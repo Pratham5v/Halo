@@ -386,8 +386,16 @@ class CircleMessageSerializer(serializers.Serializer):
     is_ping = serializers.BooleanField()
     postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
     media = CircleMessageMediaSerializer(required=False, allow_null=True)
+    reactions = serializers.DictField(child=serializers.CharField(max_length=24), required=False, default=dict)
     mine = serializers.BooleanField()
     sent_at = serializers.DateTimeField()
+
+
+REACTION_CHOICES = ("heart", "safe_travels", "call_soon")
+
+
+class MessageReactInput(serializers.Serializer):
+    reaction = serializers.ChoiceField(choices=REACTION_CHOICES, allow_blank=True)
 
 
 class MessageSendInput(serializers.Serializer):
@@ -406,12 +414,46 @@ def serialize_circle_message(msg, user_id, thread=None, include_attachments=True
         "is_ping": msg.is_ping,
         "postcard": msg.postcard if include_attachments else None,
         "media": msg.media if include_attachments else None,
+        "reactions": (msg.reactions or {}) if include_attachments else {},
         "mine": msg.sender_id == user_id,
         "sent_at": msg.sent_at,
     }
     if thread is not None:
         data["thread"] = thread
     return data
+
+
+class MessageReactView(APIView):
+    @extend_schema(request=MessageReactInput, responses={200: CircleMessageSerializer})
+    @transaction.atomic
+    def post(self, request, message_id):
+        payload = MessageReactInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        reaction = payload.validated_data["reaction"]
+        msg = get_object_or_404(
+            CircleMessage.objects.select_for_update().select_related("sender"),
+            pk=message_id,
+        )
+        if msg.circle_id is not None:
+            allowed = Membership.objects.filter(
+                circle_id=msg.circle_id, user=request.user, active=True
+            ).exists()
+            thread = f"circle:{msg.circle_id}"
+        else:
+            allowed = request.user.id in (msg.sender_id, msg.recipient_id)
+            peer_id = msg.recipient_id if msg.sender_id == request.user.id else msg.sender_id
+            thread = f"dm:{peer_id}"
+        if not allowed:
+            raise PermissionDenied("You do not have access to this message.")
+        reactions = dict(msg.reactions or {})
+        key = str(request.user.id)
+        if not reaction or reactions.get(key) == reaction:
+            reactions.pop(key, None)
+        else:
+            reactions[key] = reaction
+        msg.reactions = reactions
+        msg.save(update_fields=["reactions"])
+        return Response(CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=thread)).data)
 
 
 class MessageOverviewView(APIView):
@@ -427,7 +469,7 @@ class MessageOverviewView(APIView):
         circle_msgs = (
             CircleMessage.objects.filter(circle_id__in=circle_ids)
             .select_related("sender")
-            .defer("postcard", "media")
+            .defer("postcard", "media", "reactions")
             .annotate(rank=Window(RowNumber(), partition_by=["circle_id"], order_by="-id"))
             .filter(rank=1)
         )
@@ -450,7 +492,7 @@ class MessageOverviewView(APIView):
                     | Q(sender_id__in=peer_ids, recipient=user)
                 )
                 .select_related("sender")
-                .defer("postcard", "media")
+                .defer("postcard", "media", "reactions")
                 .order_by("-id")
             )
             seen_peers = set()
