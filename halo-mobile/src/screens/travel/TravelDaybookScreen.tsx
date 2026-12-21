@@ -297,13 +297,20 @@ export function TravelDaybookScreen() {
   const stopMarkers = useMemo(
     () =>
       stops
-        .filter(s => typeof s.latitude === 'number' && typeof s.longitude === 'number')
+        .filter(s => {
+          if (typeof s.latitude !== 'number' || typeof s.longitude !== 'number') return false;
+          if (!isArrived) return true;
+          return (
+            Math.abs(s.latitude - destinationPlace.latitude) < 1.5 &&
+            Math.abs(s.longitude - destinationPlace.longitude) < 1.5
+          );
+        })
         .map((s, idx) => ({
           id: s.id,
           coordinate: [s.longitude as number, s.latitude as number] as Coordinate,
           selected: idx === stopIndex,
         })),
-    [stopIndex, stops],
+    [destinationPlace.latitude, destinationPlace.longitude, isArrived, stopIndex, stops],
   );
 
   return (

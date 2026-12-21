@@ -446,12 +446,21 @@ function TravelPrepareForm() {
         <View style={styles.tripCard}>
           <View style={styles.routeTop}>
             <Text style={styles.routeHeading} numberOfLines={1}>
-              {originPlace.name}{' '}
-              <Text style={styles.routeConnector}>to</Text>{' '}
-              {destinationPlace.name}
+              {alreadyThere ? (
+                <>
+                  <Text style={styles.routeConnector}>Staying in</Text>{' '}
+                  {destinationPlace.name}
+                </>
+              ) : (
+                <>
+                  {originPlace.name}{' '}
+                  <Text style={styles.routeConnector}>to</Text>{' '}
+                  {destinationPlace.name}
+                </>
+              )}
             </Text>
             <View style={[styles.roundIcon, { backgroundColor: palette.mist }]}>
-              <TravelGlyph name="route" tint={palette.mistInk} size={17} />
+              <TravelGlyph name={alreadyThere ? 'home' : 'route'} tint={palette.mistInk} size={17} />
             </View>
           </View>
 
@@ -459,9 +468,10 @@ function TravelPrepareForm() {
             palette={palette}
             fromLabel={originPlace.name}
             toLabel={destinationPlace.name}
-            originCoord={[originPlace.longitude, originPlace.latitude]}
+            originCoord={alreadyThere ? null : [originPlace.longitude, originPlace.latitude]}
             destinationCoord={[destinationPlace.longitude, destinationPlace.latitude]}
-            routePoints={displayedRoute}
+            routePoints={alreadyThere ? null : displayedRoute}
+            destinationOnly={alreadyThere}
           />
 
           <View style={styles.routePoints}>

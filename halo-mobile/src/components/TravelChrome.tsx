@@ -266,6 +266,7 @@ export const MiniTripMap = memo(function MiniTripMap({
   originCoord,
   destinationCoord,
   routePoints,
+  destinationOnly = false,
 }: {
   palette: TravelPalette;
   fromLabel: string;
@@ -273,6 +274,7 @@ export const MiniTripMap = memo(function MiniTripMap({
   originCoord?: Coordinate | null;
   destinationCoord?: Coordinate | null;
   routePoints?: Coordinate[] | null;
+  destinationOnly?: boolean;
 }) {
   const svgFallback = (
     <Svg width="100%" height={128} viewBox="0 0 350 100" preserveAspectRatio="xMidYMid slice">
@@ -288,16 +290,25 @@ export const MiniTripMap = memo(function MiniTripMap({
         stroke={palette.mapBlock}
         strokeWidth={12}
       />
-      <Path
-        d="M28 76c36-2 50-21 78-22 32-2 40 18 71 12 35-6 45-39 82-38 23 1 33 8 54 7"
-        fill="none"
-        stroke={palette.accent}
-        strokeWidth={3.5}
-        strokeLinecap="round"
-      />
-      <Circle cx={28} cy={76} r={6} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3} />
-      <Circle cx={313} cy={35} r={8} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
-      <Path d="M313 31v8m-3-4h6" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" />
+      {destinationOnly ? (
+        <>
+          <Circle cx={175} cy={50} r={22} fill={palette.accent} opacity={0.14} />
+          <Circle cx={175} cy={50} r={8} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
+        </>
+      ) : (
+        <>
+          <Path
+            d="M28 76c36-2 50-21 78-22 32-2 40 18 71 12 35-6 45-39 82-38 23 1 33 8 54 7"
+            fill="none"
+            stroke={palette.accent}
+            strokeWidth={3.5}
+            strokeLinecap="round"
+          />
+          <Circle cx={28} cy={76} r={6} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3} />
+          <Circle cx={313} cy={35} r={8} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
+          <Path d="M313 31v8m-3-4h6" stroke="#FFFFFF" strokeWidth={1.6} strokeLinecap="round" />
+        </>
+      )}
     </Svg>
   );
 
@@ -306,17 +317,21 @@ export const MiniTripMap = memo(function MiniTripMap({
       <TravelMapCanvas
         palette={palette}
         height={100}
-        origin={originCoord}
+        origin={destinationOnly ? null : originCoord}
         destination={destinationCoord}
-        routePoints={routePoints}
-        bottomPadding={26}
+        routePoints={destinationOnly ? null : routePoints}
+        bottomPadding={destinationOnly ? 16 : 26}
         fallback={svgFallback}
       />
-      <View style={[styles.mapCornerLabel, { left: 8, bottom: 8 }]}>
-        <Text style={styles.mapCornerText}>{fromLabel.toUpperCase()}</Text>
-      </View>
+      {!destinationOnly && fromLabel ? (
+        <View style={[styles.mapCornerLabel, { left: 8, bottom: 8 }]}>
+          <Text style={styles.mapCornerText}>{fromLabel.toUpperCase()}</Text>
+        </View>
+      ) : null}
       <View style={[styles.mapCornerLabel, { right: 8, top: 8 }]}>
-        <Text style={styles.mapCornerText}>{toLabel.toUpperCase()}</Text>
+        <Text style={styles.mapCornerText}>
+          {destinationOnly ? `IN ${toLabel.toUpperCase()}` : toLabel.toUpperCase()}
+        </Text>
       </View>
     </View>
   );
