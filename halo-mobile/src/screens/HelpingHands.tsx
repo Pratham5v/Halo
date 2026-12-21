@@ -7,6 +7,7 @@ import type { TravelMapMarker } from '../components/TravelRealMap';
 import { Icon, Notice, Quiet, Strong, color, type IconName } from '../components/ui';
 import type { Coordinate } from '../directions';
 import { findCurrentCoordinate } from '../foreground-place';
+import { useTravelMode } from '../travel-mode';
 
 type HelperCategory = 'all' | 'first-aid' | 'safe-place' | 'ride' | 'local';
 
@@ -165,6 +166,127 @@ const SEEDED_HELPERS: HelperEntry[] = [
 ];
 
 const SAMPLE_CENTER: Coordinate = [77.0624, 28.4673];
+const LISBON_SAMPLE_CENTER: Coordinate = [-9.1393, 38.7223];
+
+const LISBON_HELPERS: HelperEntry[] = [
+  {
+    id: 'h-pt-sofia',
+    name: 'Dra. Sofia Mendes',
+    category: 'first-aid',
+    role: 'ER nurse · Red Cross Portugal',
+    distance: '380 m',
+    eta: '5 min walk',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified ID · 21 assists',
+    phone: '+351210001122',
+    badge: 'FIRST AID',
+    pinX: 118,
+    pinY: 66,
+  },
+  {
+    id: 'h-pt-farmacia',
+    name: 'Farmácia Alfama',
+    category: 'safe-place',
+    role: '24-hour pharmacy · Well-lit counter',
+    distance: '240 m',
+    eta: '3 min walk',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified host · Open now',
+    phone: '+351210004455',
+    badge: 'SAFE PLACE',
+    pinX: 214,
+    pinY: 74,
+    isPlace: true,
+    address: 'Rua de São Pedro, Alfama, Lisboa',
+  },
+  {
+    id: 'h-pt-tiago',
+    name: 'Tiago Costa',
+    category: 'ride',
+    role: 'Verified ride volunteer · Sedan',
+    distance: '690 m',
+    eta: '4 min away',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified ID · 19 assists',
+    phone: '+351210007788',
+    badge: 'RIDE',
+    pinX: 268,
+    pinY: 122,
+  },
+  {
+    id: 'h-pt-ana',
+    name: 'Ana Ferreira',
+    category: 'local',
+    role: 'Local coordinator · Calls & escort',
+    distance: '510 m',
+    eta: '6 min walk',
+    languages: 'Portuguese · English · Spanish',
+    trustLine: 'Verified ID · 14 assists',
+    phone: '+351210002233',
+    badge: 'LOCAL HELP',
+    pinX: 88,
+    pinY: 128,
+  },
+  {
+    id: 'h-pt-cafe',
+    name: 'Café do Rio',
+    category: 'safe-place',
+    role: 'Community host · Staff till 11 PM',
+    distance: '450 m',
+    eta: '6 min walk',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified host · Safe seating',
+    phone: '+351210006677',
+    badge: 'SAFE PLACE',
+    pinX: 152,
+    pinY: 142,
+    isPlace: true,
+    address: 'Praça do Comércio, Baixa, Lisboa',
+  },
+  {
+    id: 'h-pt-miguel',
+    name: 'Miguel Santos',
+    category: 'first-aid',
+    role: 'EMT volunteer · Basic life support',
+    distance: '880 m',
+    eta: '5 min away',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified ID · 12 assists',
+    phone: '+351210003344',
+    badge: 'FIRST AID',
+    pinX: 294,
+    pinY: 56,
+  },
+  {
+    id: 'h-pt-pedro',
+    name: 'Pedro Alves',
+    category: 'ride',
+    role: 'Roadside helper · Jump-start & tyre kit',
+    distance: '1.1 km',
+    eta: '6 min away',
+    languages: 'Portuguese · English',
+    trustLine: 'Verified ID · 8 assists',
+    phone: '+351210005566',
+    badge: 'ROAD',
+    pinX: 60,
+    pinY: 52,
+  },
+  {
+    id: 'h-pt-ines',
+    name: 'Inês Ribeiro',
+    category: 'local',
+    role: 'Local volunteer · Knows Baixa & Alfama',
+    distance: '760 m',
+    eta: '9 min walk',
+    languages: 'Portuguese · English · French',
+    trustLine: 'Verified ID · 10 assists',
+    phone: '+351210008899',
+    badge: 'LOCAL HELP',
+    pinX: 238,
+    pinY: 150,
+  },
+];
+
 const PIN_STYLE: Record<Exclude<HelperCategory, 'all'>, { tint: string; icon: IconName }> = {
   'first-aid': { tint: '#176C61', icon: 'add' },
   'safe-place': { tint: '#6249A5', icon: 'home-outline' },
@@ -184,13 +306,19 @@ function helperPoint(center: Coordinate, helper: HelperEntry): Coordinate {
 }
 
 export function HelpingHands({ onBack }: { onBack: () => void }) {
+  const { travelActive, tripScope } = useTravelMode();
+  const isAbroad = travelActive && tripScope === 'abroad';
+  const helpers = isAbroad ? LISBON_HELPERS : SEEDED_HELPERS;
+  const fallbackCenter = isAbroad ? LISBON_SAMPLE_CENTER : SAMPLE_CENTER;
+  const fallbackAreaLabel = isAbroad ? 'Lisbon sample area' : 'Gurugram sample area';
+
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.max(230, Math.min(width, 520) - 36);
   const deck = useRef<ScrollView>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [category, setCategory] = useState<HelperCategory>('all');
-  const [selectedId, setSelectedId] = useState('h-ananya');
-  const [center, setCenter] = useState<Coordinate>(SAMPLE_CENTER);
+  const [selectedId, setSelectedId] = useState(helpers[0].id);
+  const [center, setCenter] = useState<Coordinate>(fallbackCenter);
   const [hasLocation, setHasLocation] = useState(false);
   const [locating, setLocating] = useState(true);
   const [locationAttempt, setLocationAttempt] = useState(0);
@@ -207,18 +335,18 @@ export function HelpingHands({ onBack }: { onBack: () => void }) {
     }).catch(() => {
       if (!active) return;
       setHasLocation(false);
-      setCenter(SAMPLE_CENTER);
+      setCenter(fallbackCenter);
     }).finally(() => { if (active) setLocating(false); });
     return () => { active = false; };
-  }, [locationAttempt]);
+  }, [fallbackCenter, locationAttempt]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const filtered = useMemo(() => category === 'all'
-    ? SEEDED_HELPERS
-    : SEEDED_HELPERS.filter(item => item.category === category), [category]);
+    ? helpers
+    : helpers.filter(item => item.category === category), [category, helpers]);
   const selectedIndex = Math.max(0, filtered.findIndex(item => item.id === selectedId));
-  const requestedHelper = SEEDED_HELPERS.find(item => item.id === requestedId);
+  const requestedHelper = helpers.find(item => item.id === requestedId);
   const markers = useMemo<TravelMapMarker[]>(() => filtered.map(item => ({
     id: item.id,
     coordinate: helperPoint(center, item),
@@ -236,7 +364,7 @@ export function HelpingHands({ onBack }: { onBack: () => void }) {
   }, [filtered, cardWidth]);
 
   const changeCategory = (next: HelperCategory) => {
-    const items = next === 'all' ? SEEDED_HELPERS : SEEDED_HELPERS.filter(item => item.category === next);
+    const items = next === 'all' ? helpers : helpers.filter(item => item.category === next);
     setCategory(next);
     setSelectedId(items[0].id);
     setNotice('');
@@ -278,7 +406,7 @@ export function HelpingHands({ onBack }: { onBack: () => void }) {
         </View>
         <View style={styles.mapLabel} pointerEvents="none">
           <View style={styles.liveDot} />
-          <Text style={styles.mapLabelText}>{locating ? 'Finding location' : hasLocation ? 'Around your location' : 'Gurugram sample area'}</Text>
+          <Text style={styles.mapLabelText}>{locating ? 'Finding location' : hasLocation ? 'Around your location' : fallbackAreaLabel}</Text>
         </View>
       </View>
 

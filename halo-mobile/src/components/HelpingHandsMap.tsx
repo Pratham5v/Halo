@@ -52,7 +52,7 @@ function StaticMap({ center, markers, onSelect, showUser }: {
     }}>
       {url && !failed ? (
         <>
-          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="stretch" onError={() => setFailed(true)} />
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} />
           {map?.positions.map((p, index) => {
             const marker = markers[index];
             const tint = marker.tint || mapPalette.accent;

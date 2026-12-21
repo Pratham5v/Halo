@@ -343,6 +343,9 @@ export function TravelAudienceSheet({
           </ScrollView>
 
           <View style={styles.footer}>
+            <Quiet style={styles.scopeNote}>
+              Trip updates only — doesn’t change your SOS emergency contacts.
+            </Quiet>
             <Pressable
               onPress={handleClose}
               accessibilityRole="button"
@@ -525,9 +528,15 @@ const styles = StyleSheet.create({
   },
   saveContactText: { color: color.white, fontSize: 14 },
   footer: {
-    paddingTop: 6,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderColor: color.line,
+    gap: 8,
+  },
+  scopeNote: {
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
   },
   doneBtn: {
     height: 50,

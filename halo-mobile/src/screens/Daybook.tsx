@@ -97,8 +97,11 @@ function DaybookContent() {
           <Strong style={styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
           <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
         </> : <>
+          <Strong style={styles.eyebrow}>
+            {data.me.first_name ? `Welcome, ${data.me.first_name}` : 'Welcome to Halo'}
+          </Strong>
           <Title compact>Where are you headed?</Title>
-          <Copy>Choose a starting point and destination.</Copy>
+          <Copy>Halo stays quiet until you need it. Start with your first route or a quick check-in.</Copy>
         </>}
       </RouteArt>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
@@ -110,7 +113,19 @@ function DaybookContent() {
             <Quiet style={styles.sharingDetail}>{employee ? 'Shift manager · Updates only' : circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
           </View>
           <Button label={employee?'Plan':'Edit'} variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, !employee)} />
-        </View> : null}
+        </View> : !employee ? (
+          <View style={styles.welcomeCard}>
+            <Strong style={styles.welcomeTitle}>Make it yours</Strong>
+            <Quiet style={styles.welcomeCopy}>
+              Save a regular route like Home or Work so starting a trip takes one tap next time.
+            </Quiet>
+            <Button
+              label="Plan first journey"
+              icon="arrow-forward"
+              onPress={() => depart.plan()}
+            />
+          </View>
+        ) : null}
         <View style={styles.shortcuts}>
           <Shortcut icon="time-outline" label="Quick check-in" onPress={() => router.push('/quick-checkin')} />
           <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
@@ -172,6 +187,16 @@ const styles = StyleSheet.create({
   content: { paddingTop: 0, paddingBottom: 8, gap: 8 },
   actions: { gap: 8 },
   eyebrow: { color: color.lilacText, fontSize: 13 },
+  welcomeCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    padding: 14,
+    gap: 8,
+  },
+  welcomeTitle: { fontSize: 15.5 },
+  welcomeCopy: { fontSize: 13, lineHeight: 18 },
   sharing: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: 9, minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 8 },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
   sharingDetail: { fontSize: 11, lineHeight: 16 },
