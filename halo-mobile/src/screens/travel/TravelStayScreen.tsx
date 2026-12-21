@@ -30,6 +30,16 @@ import { useTravelAudience, useTravelMode } from '../../travel-mode';
 
 type RideMode = 'cab' | 'walk' | 'transit';
 
+// Stay journeys are local. A trip preview may be opened from another country.
+function distanceBetweenPlaces(a: Place, b: Place): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLng = (b.longitude - a.longitude) * rad;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+
 export function TravelStayScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ placeId?: string }>();
@@ -40,7 +50,6 @@ export function TravelStayScreen() {
     countryPack,
     stayPlace,
     safePlaces,
-    destinationPlace,
   } = useTravelMode();
   const { audience } = useTravelAudience();
 
@@ -63,10 +72,11 @@ export function TravelStayScreen() {
       ? countryPack.phrases.find(p => p.category === 'stay')?.local
       : undefined);
 
-  const [originPlace, setOriginPlace] = useState<Place>(destinationPlace);
-  const [routePoints, setRoutePoints] = useState<Coordinate[] | null>(null);
-  const [etaMinutes, setEtaMinutes] = useState<number>(18);
-  const [distanceKm, setDistanceKm] = useState<number | null>(null);
+  const [originPlace, setOriginPlace] = useState<Place | null>(null);
+  const [locationChecked, setLocationChecked] = useState(false);
+  const [routeResult, setRouteResult] = useState<{
+    key: string; points: Coordinate[]; minutes: number; km: number;
+  } | null>(null);
   const [rideMode, setRideMode] = useState<RideMode>('cab');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,30 +122,37 @@ export function TravelStayScreen() {
       .then(place => {
         if (active) setOriginPlace(place);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => { if (active) setLocationChecked(true); });
     return () => {
       active = false;
     };
   }, []);
 
+  const localOrigin = originPlace && distanceBetweenPlaces(originPlace, targetPlace) <= 100
+    ? originPlace : null;
+
+  const routeKey = localOrigin
+    ? `${localOrigin.latitude},${localOrigin.longitude}:${targetPlace.latitude},${targetPlace.longitude}:${rideMode}`
+    : '';
+  const currentRoute = routeResult?.key === routeKey ? routeResult : null;
+  const etaMinutes = localOrigin && rideMode === 'transit' ? 18
+    : currentRoute ? Math.max(5, Math.round(currentRoute.minutes)) : null;
+  const routePoints = currentRoute?.points ?? null;
+  const distanceKm = currentRoute?.km ?? null;
+
   useEffect(() => {
     const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
-    if (!token || rideMode === 'transit') {
-      return;
-    }
-    const start: Coordinate = [originPlace.longitude, originPlace.latitude];
+    if (!token || !localOrigin || rideMode === 'transit') return;
+    const start: Coordinate = [localOrigin.longitude, localOrigin.latitude];
     const end: Coordinate = [targetPlace.longitude, targetPlace.latitude];
     if (start[0] === end[0] && start[1] === end[1]) return;
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     let active = true;
     void directions(start, end, rideMode === 'walk', controller.signal)
       .then(res => {
-        if (!active) return;
-        setRoutePoints(res.points);
-        setEtaMinutes(Math.max(5, Math.round(res.minutes)));
-        setDistanceKm(res.km);
+        if (active) setRouteResult({ key: routeKey, ...res });
       })
       .catch(() => undefined)
       .finally(() => clearTimeout(timer));
@@ -144,13 +161,7 @@ export function TravelStayScreen() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [
-    originPlace.latitude,
-    originPlace.longitude,
-    rideMode,
-    targetPlace.latitude,
-    targetPlace.longitude,
-  ]);
+  }, [localOrigin, rideMode, routeKey, targetPlace.latitude, targetPlace.longitude]);
 
   const isPrimaryStay = !chosenSafe || chosenSafe.kind === 'stay';
 
@@ -167,7 +178,7 @@ export function TravelStayScreen() {
         .map(m => m.name)
     : [];
 
-  const arrivalTime = new Date(nowMs + etaMinutes * 60_000).toLocaleTimeString([], {
+  const arrivalTime = etaMinutes === null ? null : new Date(nowMs + etaMinutes * 60_000).toLocaleTimeString([], {
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -176,6 +187,10 @@ export function TravelStayScreen() {
   const activeDistanceKm = rideMode === 'transit' ? null : distanceKm;
 
   const handleStartJourney = async () => {
+    if (!localOrigin || !etaMinutes) {
+      setError('A local route and ETA are needed to start this journey.');
+      return;
+    }
     if (!api || !primaryCircle) {
       setError('Add or join a Halo circle first to share your return journey.');
       return;
@@ -187,8 +202,8 @@ export function TravelStayScreen() {
       const result = await api.start({
         circle_id: primaryCircle.id,
         route: {
-          origin_label: originPlace.name || 'Current location',
-          origin_place: originPlace,
+          origin_label: localOrigin.name || 'Current location',
+          origin_place: localOrigin,
           destination_label: targetPlace.name,
           destination_place: targetPlace,
         },
@@ -222,6 +237,7 @@ export function TravelStayScreen() {
         stroke="#FFFFFF"
         strokeWidth={6}
       />
+      {localOrigin && activeRoutePoints?.length ? <>
       <Path
         d="M52 162c44-16 86-42 132-52 38-8 78-22 122-48"
         fill="none"
@@ -231,6 +247,7 @@ export function TravelStayScreen() {
       />
       <Circle cx={52} cy={162} r={8} fill="#FFFFFF" stroke={palette.accent} strokeWidth={3.5} />
       <Circle cx={306} cy={62} r={9} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3.5} />
+      </> : <Circle cx={180} cy={110} r={9} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3.5} />}
     </Svg>
   );
 
@@ -260,18 +277,21 @@ export function TravelStayScreen() {
           <TravelMapCanvas
             palette={palette}
             height={200}
-            origin={[originPlace.longitude, originPlace.latitude]}
+            origin={localOrigin && activeRoutePoints?.length ? [localOrigin.longitude, localOrigin.latitude] : null}
             destination={[targetPlace.longitude, targetPlace.latitude]}
-            routePoints={activeRoutePoints}
+            routePoints={localOrigin ? activeRoutePoints : null}
             bottomPadding={44}
             fallback={svgFallback}
           />
           <View style={styles.etaBadge}>
             <View style={[styles.etaDot, { backgroundColor: palette.accent }]} />
             <Text style={styles.etaBadgeText}>
-              {rideMode === 'transit'
-                ? `Transit · Arrive ~${arrivalTime}`
-                : `${etaMinutes} min · Arrive ${arrivalTime}${activeDistanceKm ? ` · ${activeDistanceKm.toFixed(1)} km` : ''}`}
+              {!locationChecked ? 'Checking your location…'
+                : !originPlace ? 'Location unavailable · Showing saved stay'
+                : !localOrigin ? 'Stay preview · You’re outside the local area'
+                : etaMinutes && arrivalTime
+                  ? `${rideMode === 'transit' ? 'Transit estimate · ' : ''}${etaMinutes} min · Arrive ${arrivalTime}${activeDistanceKm ? ` · ${activeDistanceKm.toFixed(1)} km` : ''}`
+                  : 'Route estimate unavailable · Open Directions'}
             </Text>
           </View>
         </View>
@@ -353,7 +373,7 @@ export function TravelStayScreen() {
 
       <View style={styles.footer}>
         <TravelPrimaryButton
-          label={busy ? 'Starting journey…' : `Start journey · ${arrivalTime}`}
+          label={busy ? 'Starting journey…' : arrivalTime ? `Start journey · ${arrivalTime}` : 'Start journey'}
           palette={palette}
           onPress={() => {
             if (!busy) void handleStartJourney();

@@ -29,7 +29,6 @@ export function TravelCityArrivalScreen() {
   const { audience } = useTravelAudience();
 
   const [busy, setBusy] = useState(false);
-  const [notified, setNotified] = useState(false);
 
   const clocks = getCallWindowStatus(
     homeTimezone,
@@ -43,7 +42,6 @@ export function TravelCityArrivalScreen() {
     setBusy(true);
     try {
       await markArrivedInCity(true);
-      setNotified(true);
       router.navigate('/');
     } finally {
       setBusy(false);
@@ -53,6 +51,17 @@ export function TravelCityArrivalScreen() {
   const handleQuietContinue = async () => {
     await markArrivedInCity(false);
     router.navigate('/');
+  };
+
+  const handleGoToStay = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markArrivedInCity(false);
+      router.replace('/travel-stay');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -136,29 +145,26 @@ export function TravelCityArrivalScreen() {
 
       <View style={styles.footer}>
         <TravelPrimaryButton
-          label={
-            notified
-              ? 'Sent ✓'
-              : busy
-                ? 'Sending…'
-                : audience.peopleCount > 0
-                  ? 'I’ve arrived · Send update'
-                  : 'Open daybook'
-          }
+          label={busy ? 'Continuing…' : 'Go to my stay'}
           palette={palette}
-          onPress={() => {
-            if (busy) return;
-            if (audience.peopleCount > 0) void handleArriveAndNotify();
-            else void handleQuietContinue();
-          }}
+          onPress={() => void handleGoToStay()}
         />
-        <Pressable
-          onPress={() => void handleQuietContinue()}
-          accessibilityRole="button"
-          style={styles.skipBtn}
-        >
-          <Text style={styles.skipText}>Continue without sending</Text>
-        </Pressable>
+        {audience.peopleCount > 0 ? (
+          <Pressable accessibilityRole="button" disabled={busy}
+            onPress={() => void handleArriveAndNotify()} style={styles.skipBtn}>
+            <Text style={[styles.skipText, { color: palette.accent }]}>
+              Send arrival update to {audience.shortTitle}
+            </Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => void handleQuietContinue()}
+            accessibilityRole="button"
+            style={styles.skipBtn}
+          >
+            <Text style={styles.skipText}>Open Daybook</Text>
+          </Pressable>
+        )}
       </View>
     </SafeAreaView>
   );

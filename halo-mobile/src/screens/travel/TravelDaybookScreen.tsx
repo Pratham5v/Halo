@@ -398,318 +398,129 @@ export function TravelDaybookScreen() {
                 }
               }}
             >
-              <Text style={styles.headline}>{dayHeadline}</Text>
-
-              {isArrived ? (
-                <>
-                  <Pressable
-                    onPress={() => router.push('/travel-stay')}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.nextStopCard, pressed && { opacity: 0.78 }]}
-                  >
-                    <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                      <TravelGlyph name="home" tint={palette.mistInk} size={18} />
-                    </View>
-                    <View style={styles.stopCopy}>
-                      <Text style={styles.stopEyebrow}>
-                        {eveningPromptActive ? 'GET HOME SAFE' : 'GO TO MY STAY'}
-                      </Text>
-                      <Strong style={styles.stopStatus}>{stayPlace.name}</Strong>
-                    </View>
-                    <Text style={[styles.etaText, { color: palette.accent }]}>Start →</Text>
-                  </Pressable>
-
-                  {isAbroad ? (
-                    <Pressable
-                      onPress={() => setTimesOpen(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit calling window"
-                      style={({ pressed }) => [styles.clockCard, pressed && { opacity: 0.8 }]}
-                    >
-                      <View style={styles.clockRow}>
-                        <View style={styles.clockCell}>
-                          <Text numberOfLines={1} style={styles.clockLabel}>{destLabel}</Text>
-                          <Strong style={styles.clockTime}>{clocks.localTime}</Strong>
-                        </View>
-                        <View style={styles.clockDivider} />
-                        <View style={styles.clockCell}>
-                          <Text numberOfLines={1} style={styles.clockLabel}>
-                            Home · {clocks.shortOffsetLabel}
-                          </Text>
-                          <Strong style={styles.clockTime}>{clocks.homeTime}</Strong>
-                        </View>
-                        <Icon name="chevron-forward" size={15} tint={color.muted} />
-                      </View>
-                      <View style={styles.clockStatusRow}>
-                        <View
-                          style={[
-                            styles.clockStatusDot,
-                            { backgroundColor: clocks.goodTime ? '#1F8A68' : '#B7A9BA' },
-                          ]}
-                        />
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.clockStatusText,
-                            { color: clocks.goodTime ? '#1F6E56' : color.muted },
-                          ]}
-                        >
-                          {clocks.statusLabel} · {clocks.homeWindowLabel} home
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ) : null}
-
-                  {isAbroad ? (
-                    <View style={styles.abroadGrid}>
-                      <Pressable
-                        onPress={() => router.push('/travel-local-help')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.abroadTile, pressed && { opacity: 0.78 }]}
-                      >
-                        <View style={[styles.abroadIcon, { backgroundColor: palette.mist }]}>
-                          <TravelGlyph name="phone" tint={palette.mistInk} size={16} />
-                        </View>
-                        <View style={styles.abroadCopy}>
-                          <Strong style={styles.toolLabel}>Local help</Strong>
-                          <Text style={styles.abroadSub}>Call {countryPack.emergencyNumber}</Text>
-                        </View>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => router.push('/travel-local-help')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.abroadTile, pressed && { opacity: 0.78 }]}
-                      >
-                        <View style={[styles.abroadIcon, { backgroundColor: palette.mist }]}>
-                          <TravelGlyph name="home" tint={palette.mistInk} size={16} />
-                        </View>
-                        <View style={styles.abroadCopy}>
-                          <Strong style={styles.toolLabel}>Embassy</Strong>
-                          <Text style={styles.abroadSub} numberOfLines={1}>
-                            {countryPack.embassy ? 'Hours & call' : 'Consulate info'}
-                          </Text>
-                        </View>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => router.push('/travel-phrases')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.abroadTile, pressed && { opacity: 0.78 }]}
-                      >
-                        <View style={[styles.abroadIcon, { backgroundColor: palette.mist }]}>
-                          <Icon name="message-outline" tint={palette.mistInk} size={15} />
-                        </View>
-                        <View style={styles.abroadCopy}>
-                          <Strong style={styles.toolLabel}>Say it</Strong>
-                          <Text style={styles.abroadSub}>{countryPack.languageName}</Text>
-                        </View>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => router.push('/travel-places')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.abroadTile, pressed && { opacity: 0.78 }]}
-                      >
-                        <View style={[styles.abroadIcon, { backgroundColor: palette.mist }]}>
-                          <TravelGlyph name="pin" tint={palette.mistInk} size={16} />
-                        </View>
-                        <View style={styles.abroadCopy}>
-                          <Strong style={styles.toolLabel}>My places</Strong>
-                          <Text style={styles.abroadSub} numberOfLines={1}>
-                            {stayPlace.name}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <View style={styles.toolsRow}>
-                      <Pressable
-                        onPress={() => router.push('/travel-places')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                      >
-                        <TravelGlyph name="home" tint={color.ink} size={18} />
-                        <Strong style={styles.toolLabel}>My places</Strong>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => router.push('/travel-local-help')}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                      >
-                        <TravelGlyph name="phone" tint={color.ink} size={18} />
-                        <Strong style={styles.toolLabel}>Local help</Strong>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() =>
-                          router.push({ pathname: '/travel-nearby', params: { category: 'all' } })
-                        }
-                        accessibilityRole="button"
-                        style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                      >
-                        <TravelGlyph name="pin" tint={color.ink} size={18} />
-                        <Strong style={styles.toolLabel}>Nearby</Strong>
-                      </Pressable>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <>
-                  <Pressable
-                    onPress={() => router.push('/travel-arrival')}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.nextStopCard, pressed && { opacity: 0.78 }]}
-                  >
-                    <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                      <TravelGlyph name="pin" tint={palette.mistInk} size={18} />
-                    </View>
-                    <View style={styles.stopCopy}>
-                      <Text style={styles.stopEyebrow}>{activeStop.eyebrow}</Text>
-                      <Strong style={styles.stopStatus}>{activeStop.statusLine}</Strong>
-                    </View>
-                    <Text style={[styles.etaText, { color: palette.accent }]}>{activeStop.etaLabel} →</Text>
-                  </Pressable>
-
-                  <View style={styles.toolsRow}>
-                    <Pressable
-                      onPress={() => router.push('/travel-disruption')}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                    >
-                      <TravelGlyph name="fuel" tint={color.ink} size={18} />
-                      <Strong style={styles.toolLabel}>Fuel</Strong>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'food' } })}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                    >
-                      <TravelGlyph name="food" tint={color.ink} size={18} />
-                      <Strong style={styles.toolLabel}>Food</Strong>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'rest' } })}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.75 }]}
-                    >
-                      <TravelGlyph name="rest" tint={color.ink} size={18} />
-                      <Strong style={styles.toolLabel}>Rest</Strong>
-                    </Pressable>
+              <Text accessibilityRole="header" style={styles.headline}>{dayHeadline}</Text>
+              {!(isArrived && isAbroad) ? (
+                <Quiet style={styles.stageSubtitle}>
+                  {isArrived ? `Local time · ${clocks.localTime}`
+                    : `${activeStop.title} · ${activeStop.etaLabel}`}
+                </Quiet>
+              ) : null}
+              {isArrived && isAbroad ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="View local and home times"
+                  onPress={() => setTimesOpen(true)} style={styles.stageClock}>
+                  <View style={styles.stageClockTop}>
+                    <Text numberOfLines={1} style={styles.stageClockText}>{destLabel} · {clocks.localTime}</Text>
+                    <View style={styles.stageClockSep} />
+                    <Text numberOfLines={1} style={styles.stageClockText}>Home · {clocks.homeTime}</Text>
+                    <Icon name="chevron-forward" tint={palette.mistInk} size={14} />
                   </View>
-                </>
-              )}
-
-              <Pressable
-                onPress={() => setAudienceOpen(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.circleLine, pressed && { opacity: 0.78 }]}
-              >
-                {audience.names.length ? (
-                  <AvatarStack names={audience.names} size={30} />
+                  <View style={styles.stageClockStatus}>
+                    <View
+                      style={[
+                        styles.clockStatusDot,
+                        { backgroundColor: clocks.goodTime ? '#1F8A68' : '#B7A9BA' },
+                      ]}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.clockStatusText,
+                        { color: clocks.goodTime ? '#1F6E56' : color.muted },
+                      ]}
+                    >
+                      {clocks.statusLabel} · {clocks.homeWindowLabel} home
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : null}
+              <Pressable accessibilityRole="button"
+                onPress={() => router.push(isArrived ? '/travel-stay' : '/travel-arrival')}
+                style={({ pressed }) => [styles.stagePrimary, { backgroundColor: palette.accent }, pressed && { opacity: 0.8 }]}>
+                <TravelGlyph name={isArrived ? 'home' : 'check'} tint={color.white} size={19} />
+                <Text style={styles.stagePrimaryText}>
+                  {isArrived
+                    ? eveningPromptActive
+                      ? 'Get home safe'
+                      : 'Go to my stay'
+                    : 'I’ve reached this stop'}
+                </Text>
+                <Icon name="arrow-forward" tint={color.white} size={18} />
+              </Pressable>
+              <View style={styles.stageActions}>
+                {isArrived ? (
+                  isAbroad ? (
+                    <>
+                      <Pressable accessibilityRole="button" onPress={() => router.push('/travel-local-help')}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <TravelGlyph name="phone" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>Local help</Strong>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => router.push('/travel-local-help')}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <TravelGlyph name="home" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>Embassy</Strong>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => router.push('/travel-phrases')}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <Icon name="message-outline" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>Say it</Strong>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <>
+                      <Pressable accessibilityRole="button" onPress={() => router.push('/travel-places')}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <TravelGlyph name="home" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>My places</Strong>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => router.push('/travel-local-help')}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <TravelGlyph name="phone" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>Local help</Strong>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'all' } })}
+                        style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                        <TravelGlyph name="pin" tint={palette.mistInk} size={18} />
+                        <Strong style={styles.stageActionText}>Nearby</Strong>
+                      </Pressable>
+                    </>
+                  )
                 ) : (
+                  <>
+                    <Pressable accessibilityRole="button" onPress={() => router.push('/travel-disruption')}
+                      style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                      <TravelGlyph name="fuel" tint={palette.mistInk} size={18} />
+                      <Strong style={styles.stageActionText}>Fuel</Strong>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'food' } })}
+                      style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                      <TravelGlyph name="food" tint={palette.mistInk} size={18} />
+                      <Strong style={styles.stageActionText}>Food</Strong>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/travel-nearby', params: { category: 'rest' } })}
+                      style={({ pressed }) => [styles.stageAction, pressed && { opacity: 0.75 }]}>
+                      <TravelGlyph name="rest" tint={palette.mistInk} size={18} />
+                      <Strong style={styles.stageActionText}>Rest</Strong>
+                    </Pressable>
+                  </>
+                )}
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setAudienceOpen(true)}
+                style={({ pressed }) => [styles.circleLine, pressed && { opacity: 0.78 }]}>
+                {audience.names.length ? <AvatarStack names={audience.names} size={30} /> :
                   <View style={[styles.emptyAvatarBadge, { backgroundColor: palette.mist }]}>
                     <Icon name="people-outline" tint={palette.mistInk} size={16} />
-                  </View>
-                )}
+                  </View>}
                 <View style={styles.circleCopy}>
                   <Strong style={styles.circleTitle}>{audience.title}</Strong>
-                  <Quiet style={styles.circleSub}>
-                    {isOffline
-                      ? 'Offline · Messages send when signal returns'
-                      : `Trip updates only · ${audience.countLabel}`}
-                  </Quiet>
+                  <Quiet style={styles.circleSub}>{isOffline ? 'Offline · Updates wait for signal' :
+                    audience.peopleCount ? 'Trip updates · Manage sharing' : 'Choose who gets updates'}</Quiet>
                 </View>
-                <View style={[styles.managePill, { backgroundColor: palette.mist }]}>
-                  <Text style={[styles.manageText, { color: palette.mistInk }]}>MANAGE</Text>
-                </View>
+                <Icon name="chevron-forward" tint={palette.mistInk} size={17} />
               </Pressable>
             </View>
 
             <View style={styles.drawerSection}>
-              {!isArrived ? (
-                <Pressable
-                  onPress={() => router.push('/travel-city-arrival')}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
-                >
-                  <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                    <TravelGlyph name="check" tint={palette.mistInk} size={16} />
-                  </View>
-                  <View style={styles.stopCopy}>
-                    <Strong style={{ fontSize: 14 }}>Reached {destLabel}?</Strong>
-                    <Quiet style={{ fontSize: 12.5 }}>
-                      Switch to your on-the-ground stay &amp; local help
-                    </Quiet>
-                  </View>
-                  <Icon name="chevron-forward" tint={color.ink} size={16} />
-                </Pressable>
-              ) : null}
-
-              <Pressable
-                onPress={() => setPostcardOpen(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
-              >
-                <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                  <TravelGlyph name="camera" tint={palette.mistInk} size={16} />
-                </View>
-                <View style={styles.stopCopy}>
-                  <Strong style={{ fontSize: 14 }}>Send a postcard</Strong>
-                  <Quiet style={{ fontSize: 12.5 }}>
-                    Share a moment, short line or snapshot with your circle
-                  </Quiet>
-                </View>
-                <Icon name="chevron-forward" tint={color.ink} size={16} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTimesOpen(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
-              >
-                <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                  <TravelGlyph name="rest" tint={palette.mistInk} size={16} />
-                </View>
-                <View style={styles.stopCopy}>
-                  <Strong style={{ fontSize: 14 }}>
-                    {isAbroad ? 'Calling & “I’m OK” times' : 'Daily “I’m OK” reminder'}
-                  </Strong>
-                  <Quiet style={{ fontSize: 12.5 }}>
-                    {dailyCheckinEnabled
-                      ? `Reminder at ${formatClockLabel(dailyCheckinHour, 0)} · ${isAbroad ? clocks.homeWindowLabel + ' call window' : 'tap to edit'}`
-                      : isAbroad
-                        ? `Call window ${clocks.homeWindowLabel} home · reminder off`
-                        : 'Optional calm daily reminder · off'}
-                  </Quiet>
-                </View>
-                <View style={[styles.managePill, { backgroundColor: dailyCheckinEnabled ? '#E4F2ED' : palette.mist }]}>
-                  <Text style={[styles.manageText, { color: dailyCheckinEnabled ? '#16745D' : palette.mistInk }]}>
-                    {dailyCheckinEnabled ? formatClockLabel(dailyCheckinHour, 0) : 'EDIT'}
-                  </Text>
-                </View>
-              </Pressable>
-
-              <Pressable
-                onPress={() => router.push('/travel-pocket-check')}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}
-              >
-                <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
-                  <TravelGlyph name="check" tint={palette.mistInk} size={16} />
-                </View>
-                <View style={styles.stopCopy}>
-                  <Strong style={{ fontSize: 14 }}>Pocket check</Strong>
-                  <Quiet style={{ fontSize: 12.5 }}>
-                    Passport, keys, charger &amp; everyday essentials
-                  </Quiet>
-                </View>
-                <Icon name="chevron-forward" tint={color.ink} size={16} />
-              </Pressable>
-
               <View style={styles.drawerHeader}>
                 <Strong style={styles.drawerTitle}>Planned stops in {destLabel}</Strong>
                 <Quiet style={styles.drawerMeta}>Tap to select</Quiet>
@@ -769,47 +580,51 @@ export function TravelDaybookScreen() {
                 })}
               </View>
 
-              <View style={styles.essentialsRow}>
-                <Pressable
-                  onPress={() => router.push('/travel-offline')}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.essentialCard, pressed && { opacity: 0.78 }]}
-                >
-                  <Icon
-                    name={offlineSaved ? 'checkmark-circle' : 'book-outline'}
-                    tint={offlineSaved ? '#16745D' : palette.accent}
-                    size={18}
-                  />
-                  <View style={styles.essentialCopy}>
-                    <Strong style={styles.essentialTitle}>Offline kit</Strong>
-                    <Quiet style={styles.essentialSub}>
-                      {offlineSaved ? 'Saved on device' : 'Save for offline'}
-                    </Quiet>
-                  </View>
-                  <Icon name="chevron-forward" tint={color.muted} size={15} />
-                </Pressable>
 
-                <Pressable
-                  onPress={openStayDirections}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.essentialCard, pressed && { opacity: 0.78 }]}
-                >
-                  <TravelGlyph name="home" tint={palette.mistInk} size={17} />
-                  <View style={styles.essentialCopy}>
-                    <Strong style={styles.essentialTitle}>Safe base</Strong>
-                    <Text style={styles.essentialSubText} numberOfLines={1}>
-                      {stayPlace.name}
-                    </Text>
+              <View style={styles.sectionDivider} />
+              <Text style={styles.essentialsHeading}>Trip essentials</Text>
+              {([
+                { label: 'My places', detail: stayPlace.name, route: '/travel-places', glyph: 'home' },
+                { label: 'Trip docs', detail: 'Documents on this phone', route: '/travel-docs', glyph: 'lock' },
+                { label: 'Pocket check', detail: 'Keys, charger and travel essentials', route: '/travel-pocket-check', glyph: 'check' },
+                { label: 'Offline kit', detail: offlineSaved ? 'Saved on device' : 'Save for offline', route: '/travel-offline', glyph: 'signal' },
+              ] as const).map(item => (
+                <Pressable key={item.label} accessibilityRole="button" onPress={() => router.push(item.route)}
+                  style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}>
+                  <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
+                    <TravelGlyph name={item.glyph} tint={palette.mistInk} size={16} />
                   </View>
-                  <TravelGlyph name="navigation" tint={palette.accent} size={14} />
+                  <View style={styles.stopCopy}>
+                    <Strong>{item.label}</Strong><Quiet style={{ fontSize: 12.5 }}>{item.detail}</Quiet>
+                  </View>
+                  <Icon name="chevron-forward" tint={color.muted} size={16} />
                 </Pressable>
-              </View>
-
-              <Pressable
-                onPress={() => router.push('/travel-prepare')}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.editTripRow, pressed && { opacity: 0.75 }]}
-              >
+              ))}
+              <View style={styles.sectionDivider} />
+              <Text style={styles.essentialsHeading}>Sharing &amp; reminders</Text>
+              {([
+                { label: 'Trip sharing', detail: audience.title, glyph: 'route', action: () => setAudienceOpen(true) },
+                { label: 'Calling & “I’m OK” times', detail: dailyCheckinEnabled ? `Reminder at ${formatClockLabel(dailyCheckinHour, 0)}` : 'Daily reminder off', glyph: 'rest', action: () => setTimesOpen(true) },
+                { label: 'Send a postcard', detail: 'Share a moment with your circle', glyph: 'camera', action: () => setPostcardOpen(true) },
+              ] as const).map(item => (
+                <Pressable key={item.label} accessibilityRole="button" onPress={item.action}
+                  style={({ pressed }) => [styles.arrivedPromptRow, pressed && { opacity: 0.78 }]}>
+                  <View style={[styles.stopIconCircle, { backgroundColor: palette.mist }]}>
+                    <TravelGlyph name={item.glyph} tint={palette.mistInk} size={16} />
+                  </View>
+                  <View style={styles.stopCopy}>
+                    <Strong>{item.label}</Strong><Quiet style={{ fontSize: 12.5 }}>{item.detail}</Quiet>
+                  </View>
+                  <Icon name="chevron-forward" tint={color.muted} size={16} />
+                </Pressable>
+              ))}
+              <View style={styles.sectionDivider} />
+              <Pressable accessibilityRole="button" onPress={openStayDirections} style={styles.editTripRow}>
+                <TravelGlyph name="navigation" tint={palette.mistInk} size={16} />
+                <Strong style={styles.editTripText}>Directions to my stay</Strong>
+                <Icon name="chevron-forward" tint={color.muted} size={15} />
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/travel-prepare')} style={styles.editTripRow}>
                 <TravelGlyph name="route" tint={palette.mistInk} size={16} />
                 <Strong style={styles.editTripText}>Edit trip dates &amp; plan</Strong>
                 <Icon name="chevron-forward" tint={color.muted} size={15} />
@@ -835,6 +650,22 @@ export function TravelDaybookScreen() {
 }
 
 const styles = StyleSheet.create({
+  stageClock: { gap: 6, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line },
+  stageClockTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stageClockSep: { width: 1, height: 14, backgroundColor: color.line },
+  stageClockStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 6, borderTopWidth: 1, borderColor: 'rgba(231, 220, 232, 0.7)' },
+  stageClockText: { flex: 1, fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: 12.5 },
+  stageBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: '#EEE7F7' },
+  stageDot: { width: 7, height: 7, borderRadius: 4 },
+  stageLabel: { fontFamily: 'DMSans_700Bold', fontSize: 12 },
+  stageSubtitle: { fontSize: 14, lineHeight: 20 },
+  stagePrimary: { minHeight: 50, borderRadius: 16, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  stagePrimaryText: { color: color.white, fontFamily: 'DMSans_700Bold', fontSize: 15, flexShrink: 1 },
+  stageActions: { flexDirection: 'row', gap: 9 },
+  stageAction: { flex: 1, minHeight: 62, borderWidth: 1, borderColor: color.line, borderRadius: 14, backgroundColor: '#FFFCFA', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  stageActionText: { fontSize: 13, flexShrink: 1 },
+  essentialsHeading: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: 22, marginTop: 2 },
+  sectionDivider: { height: 1, backgroundColor: color.line, marginVertical: 10 },
   page: { flex: 1, backgroundColor: color.paper },
   stage: { flex: 1, position: 'relative', overflow: 'hidden' },
   sheet: {

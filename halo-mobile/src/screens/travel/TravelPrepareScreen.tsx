@@ -637,6 +637,37 @@ function TravelPrepareForm() {
           </View>
         </Pressable>
 
+        {(() => {
+          const missing: { label: string; onPress: () => void }[] = [];
+          if (!stayPlace.name) missing.push({ label: 'stay', onPress: () => setPickerTarget('stay') });
+          if (!saveOffline) missing.push({ label: 'offline pack', onPress: () => setSaveOffline(true) });
+          if (audience.peopleCount === 0) missing.push({ label: 'sharing', onPress: () => setAudienceOpen(true) });
+          const doneCount = 3 - missing.length;
+          const allReady = missing.length === 0;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              disabled={allReady}
+              onPress={missing[0]?.onPress}
+              style={({ pressed }) => [styles.readinessStrip, !allReady && pressed && { opacity: 0.78 }]}
+            >
+              <Icon
+                name={allReady ? 'checkmark-circle' : 'time-outline'}
+                tint={allReady ? '#216653' : palette.accent}
+                size={16}
+              />
+              <Text style={styles.readinessStripText}>
+                {allReady
+                  ? '3/3 ready · Stay, offline & sharing set'
+                  : `${doneCount}/3 ready · Add ${missing.map(m => m.label).join(' & ')}`}
+              </Text>
+              {!allReady ? (
+                <Text style={[styles.readinessActionText, { color: palette.accent }]}>Set up</Text>
+              ) : null}
+            </Pressable>
+          );
+        })()}
+
         {activeTrip ? (
           <Pressable
             onPress={() => {
@@ -652,7 +683,7 @@ function TravelPrepareForm() {
 
       <View style={styles.footer}>
         <TravelPrimaryButton
-          label={syncBusy ? 'Saving…' : prepared ? 'Save trip plan' : 'Prepare my trip'}
+          label={syncBusy ? 'Saving…' : prepared ? 'Save trip plan' : 'Save trip & continue'}
           palette={palette}
           onPress={() => {
             if (!syncBusy) void handlePrepare();
@@ -668,6 +699,10 @@ function TravelPrepareForm() {
 }
 
 const styles = StyleSheet.create({
+  readinessStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 14, backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line },
+  readinessStripText: { flex: 1, fontFamily: 'DMSans_700Bold', fontSize: 12.5, color: color.muted },
+  readinessActionText: { fontFamily: 'DMSans_700Bold', fontSize: 12.5 },
+
   page: { flex: 1, backgroundColor: color.paper },
   scroll: { flex: 1 },
   content: {

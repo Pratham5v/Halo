@@ -147,6 +147,7 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
 }) {
   const Mapbox = maps;
   const [failed, setFailed] = useState(false);
+  const [loadedStyle, setLoadedStyle] = useState<string | null>(null);
 
   const styleJSON = useMemo(() => buildTravelMapStyle(palette), [palette]);
 
@@ -208,6 +209,7 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
   return (
     <View style={[styles.wrap, typeof height === 'number' ? { height } : { flex: 1 }, { backgroundColor: palette.mapBg }]}>
       <Mapbox.MapView
+        key={styleJSON}
         style={StyleSheet.absoluteFill}
         styleJSON={styleJSON}
         surfaceView={false}
@@ -219,6 +221,7 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
         zoomEnabled={interactive}
         logoEnabled={false}
         attributionEnabled={false}
+        onDidFinishLoadingStyle={() => setLoadedStyle(styleJSON)}
         onMapLoadingError={event => {
           if (!event?.type || event.type === 'source' || event.type === 'style') {
             setFailed(true);
@@ -226,7 +229,7 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
         }}
       >
         <Mapbox.Camera key={interactive ? boundsKey : undefined} {...camera} animationDuration={interactive ? 0 : 350} />
-        {lineShape ? (
+        {loadedStyle === styleJSON && lineShape ? (
           <Mapbox.ShapeSource id="travel-route" shape={lineShape}>
             <Mapbox.LineLayer
               id="travel-route-casing"

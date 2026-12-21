@@ -8,7 +8,7 @@ import {
 import Animated, {
   cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -66,10 +66,13 @@ export default function SOS() {
   const journeyId = employee ? (['active','overdue'].includes(shift?.trip_status ?? '') ? shift?.trip_id : undefined) : data?.journeys.find(journey => journey.sender_id === userId &&
     (journey.status === 'active' || journey.status === 'overdue'))?.id;
   const { width, height } = useWindowDimensions();
-  const holdSize = Math.min(width - 40, height * 0.39, 328);
+  const [readyViewportHeight, setReadyViewportHeight] = useState(0);
   const [readyTopHeight, setReadyTopHeight] = useState(0);
   const [readyBottomHeight, setReadyBottomHeight] = useState(0);
   const readyBandHeight = Math.max(readyTopHeight, readyBottomHeight);
+  // Equal space above and below keeps the hold target centred in the safe area.
+  const holdSize = Math.max(132, Math.min(width - 40, height * 0.39, 328,
+    readyViewportHeight ? readyViewportHeight - 2 * readyBandHeight - 40 : height * 0.39));
   const remaining = Math.max(0, Math.ceil((deadline - clock) / 1000));
   const members = data?.circles.flatMap(circle => circle.members.map(member => member.user_id)) ?? [];
   const available = contacts.filter(contact => contact.halo_user_id && members.includes(contact.halo_user_id));
@@ -416,7 +419,7 @@ export default function SOS() {
     </SOSPage>;
   }
 
-  return <SOSPage ready>
+  return <SOSPage ready onReadyLayout={setReadyViewportHeight}>
     <View style={[styles.readyBand, { minHeight: readyBandHeight }]}>
       <View onLayout={event => setReadyTopHeight(event.nativeEvent.layout.height)}>
         <View style={styles.readyHeader}><Close onPress={leave} /><Strong style={styles.lightLabel}>SOS</Strong></View>
@@ -426,7 +429,9 @@ export default function SOS() {
         </View>
       </View>
     </View>
-    <SOSHold size={holdSize} retentionOffset={Math.max(width, height)} disabled={!api} onComplete={start} />
+    <View style={{ alignSelf: 'center', flexShrink: 0, transform: [{ translateY: -Math.min(32, height * 0.04) }] }}>
+      <SOSHold size={holdSize} retentionOffset={Math.max(width, height)} disabled={!api} onComplete={start} />
+    </View>
     <View style={[styles.readyBand, styles.readyBottom, { minHeight: readyBandHeight }]}>
       <View style={styles.actions} onLayout={event => setReadyBottomHeight(event.nativeEvent.layout.height)}>
         <View style={[styles.card, styles.audience]}>
@@ -579,10 +584,9 @@ function SOSHold({ size, retentionOffset, disabled, onComplete }: {
   </View>;
 }
 
-function SOSPage({ dark = false, ready = false, compact = false, children }: {
-  dark?: boolean; ready?: boolean; compact?: boolean; children: ReactNode;
+function SOSPage({ dark = false, ready = false, compact = false, onReadyLayout, children }: {
+  dark?: boolean; ready?: boolean; compact?: boolean; onReadyLayout?: (height: number) => void; children: ReactNode;
 }) {
-  const { top, bottom } = useSafeAreaInsets();
   return <SafeAreaView style={[styles.page, dark && styles.dark]} edges={['top', 'bottom']}>
     <StatusBar style={dark ? 'light' : 'dark'} />
     {ready && <Svg pointerEvents="none" width="100%" height="75%" style={StyleSheet.absoluteFill} aria-hidden>
@@ -593,9 +597,10 @@ function SOSPage({ dark = false, ready = false, compact = false, children }: {
       </LinearGradient></Defs>
       <Rect width="100%" height="100%" fill="url(#sosReadyGlow)" />
     </Svg>}
-    <ScrollView contentContainerStyle={[styles.content, compact && styles.compactContent, ready && {
-      justifyContent: 'flex-start', paddingTop: 16 + Math.max(0, bottom - top), paddingBottom: 16 + Math.max(0, top - bottom),
-    }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ScrollView
+      onLayout={ready ? event => onReadyLayout?.(event.nativeEvent.layout.height) : undefined}
+      contentContainerStyle={[styles.content, compact && styles.compactContent, ready && styles.readyContent]}
+      keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {children}
     </ScrollView>
   </SafeAreaView>;
@@ -717,6 +722,7 @@ const styles = StyleSheet.create({
   dark: { backgroundColor: INK },
   content: { flexGrow: 1, justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16 },
   compactContent: { justifyContent: 'flex-start', gap: 12 },
+  readyContent: { justifyContent: 'flex-start', paddingTop: 12, paddingBottom: 12, gap: 8 },
   readyBand: { flexGrow: 1, flexBasis: 0 },
   readyIntro: { marginTop: 8 },
   readyBottom: { justifyContent: 'flex-end' },
