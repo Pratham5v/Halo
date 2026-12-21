@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import Http404
@@ -120,3 +122,71 @@ class DemoPhoneResetView(APIView):
         if request.user.username == "demo-phone-918080808080":
             request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BetaEmailRegisterInput(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(min_length=6, max_length=128, write_only=True)
+    first_name = serializers.CharField(max_length=60, allow_blank=True, required=False, default="")
+
+
+class BetaEmailLoginInput(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(min_length=1, max_length=128, write_only=True)
+
+
+class BetaEmailAuthOutput(serializers.Serializer):
+    token = serializers.CharField()
+    is_new = serializers.BooleanField()
+    email = serializers.EmailField()
+
+
+class BetaEmailRegisterView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=BetaEmailRegisterInput, responses=BetaEmailAuthOutput)
+    @transaction.atomic
+    def post(self, request):
+        if not settings.BETA_EMAIL_AUTH:
+            raise Http404()
+        payload = BetaEmailRegisterInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        email = payload.validated_data["email"].strip().lower()
+        password = payload.validated_data["password"]
+        first_name = (payload.validated_data.get("first_name") or "").strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("An account with this email already exists. Try signing in instead.")
+        user = User(
+            username=f"beta-{uuid.uuid4().hex[:16]}",
+            email=email,
+            first_name=first_name,
+        )
+        user.set_password(password)
+        user.save()
+        token, _ = Token.objects.get_or_create(user=user)
+        return Response(
+            BetaEmailAuthOutput({"token": token.key, "is_new": True, "email": email}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class BetaEmailLoginView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=BetaEmailLoginInput, responses=BetaEmailAuthOutput)
+    def post(self, request):
+        if not settings.BETA_EMAIL_AUTH:
+            raise Http404()
+        payload = BetaEmailLoginInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        email = payload.validated_data["email"].strip().lower()
+        password = payload.validated_data["password"]
+        user = User.objects.filter(email__iexact=email).order_by("id").first()
+        if not user or not user.check_password(password):
+            raise ValidationError("Email or password didn’t match.")
+        token, _ = Token.objects.get_or_create(user=user)
+        has_circles = user.owned_circles.exists() or user.membership_set.filter(active=True).exists()
+        is_new = not user.first_name and not has_circles
+        return Response(BetaEmailAuthOutput({"token": token.key, "is_new": is_new, "email": user.email}).data)

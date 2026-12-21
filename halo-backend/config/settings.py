@@ -11,6 +11,7 @@ load_dotenv(BASE_DIR / ".env")
 
 DEBUG = os.getenv("HALO_DEBUG") == "1"
 DEMO_AUTH = os.getenv("HALO_DEMO_AUTH") == "1"
+BETA_EMAIL_AUTH = os.getenv("HALO_BETA_EMAIL_AUTH") == "1"
 PLACE_SEARCH_URL = os.getenv("HALO_PLACE_SEARCH_URL", "https://photon.komoot.io/api/" if DEBUG else "").strip()
 SECRET_KEY = os.getenv("HALO_SECRET_KEY") or ("django-insecure-local-halo-development" if DEBUG else "")
 if not SECRET_KEY or (DEMO_AUTH and not DEBUG):
@@ -93,7 +94,7 @@ PUSH_ACCESS_TOKEN = os.getenv("HALO_PUSH_ACCESS_TOKEN", "")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "accounts.authentication.CognitoAuthentication",
-        *(["rest_framework.authentication.TokenAuthentication"] if DEMO_AUTH else []),
+        *(["rest_framework.authentication.TokenAuthentication"] if (DEMO_AUTH or BETA_EMAIL_AUTH) else []),
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
