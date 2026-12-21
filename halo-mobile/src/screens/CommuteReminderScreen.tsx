@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { TravelGlyph, TravelPrimaryButton } from '../components/TravelChrome';
+import { TravelGlyph } from '../components/TravelChrome';
 import { Icon, Quiet, Strong, color } from '../components/ui';
 import {
   DEFAULT_COMMUTE_REMINDER,
@@ -66,6 +66,7 @@ export function CommuteReminderScreen() {
   };
 
   const reminderFire = computeReminderTime(prefs.hour, prefs.minute, prefs.leadMinutes);
+  const routeName = prefs.routeLabel.trim() || 'Office to Home';
 
   const handleSave = async () => {
     if (userId === undefined || busy) return;
@@ -73,7 +74,7 @@ export function CommuteReminderScreen() {
     try {
       const clean: CommuteReminderPrefs = {
         ...prefs,
-        routeLabel: prefs.routeLabel.trim() || 'Office to Home',
+        routeLabel: routeName,
       };
       await saveCommuteReminder(userId, clean);
       setPrefs(clean);
@@ -113,145 +114,170 @@ export function CommuteReminderScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.titleBlock}>
-            <Text style={styles.headline}>Daily nudge before you leave.</Text>
+            <Text style={styles.headline}>Daily nudge{'\n'}before you leave.</Text>
             <Quiet style={styles.lede}>
-              Set your usual commute time and Halo will quietly remind you right before you head out.
+              A quiet heads-up right before your usual commute — never sent to your circle.
             </Quiet>
           </View>
 
-          <View style={styles.card}>
-            <Pressable
-              onPress={() => {
-                setPrefs(p => ({ ...p, enabled: !p.enabled }));
-                setSavedNotice(null);
-              }}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: prefs.enabled }}
-              style={styles.switchRow}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Strong style={{ fontSize: 15.5 }}>Daily commute reminder</Strong>
-                <Quiet style={{ fontSize: 12.5 }}>
-                  {prefs.enabled
-                    ? `Notifies you at ${reminderFire.label} every day`
-                    : 'Off · No daily notification scheduled'}
-                </Quiet>
+          {/* Hero Preview + Integrated Switch */}
+          <View style={[styles.heroCard, !prefs.enabled && styles.heroCardOff]}>
+            <View style={styles.heroGlow} />
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroBadge}>
+                <Icon
+                  name="time-outline"
+                  size={13}
+                  tint={prefs.enabled ? color.violet : color.muted}
+                />
+                <Text style={[styles.heroBadgeText, !prefs.enabled && { color: color.muted }]}>
+                  {prefs.enabled ? 'ACTIVE DAILY' : 'PAUSED'}
+                </Text>
               </View>
-              <View style={[styles.track, prefs.enabled && styles.trackOn]}>
+              <Pressable
+                onPress={() => {
+                  setPrefs(p => ({ ...p, enabled: !p.enabled }));
+                  setSavedNotice(null);
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: prefs.enabled }}
+                hitSlop={10}
+                style={[styles.track, prefs.enabled && styles.trackOn]}
+              >
                 <View style={[styles.thumb, prefs.enabled && styles.thumbOn]} />
-              </View>
-            </Pressable>
+              </Pressable>
+            </View>
+
+            <View style={styles.heroCenter}>
+              <Text style={[styles.heroCaption, !prefs.enabled && { color: color.muted }]}>
+                {prefs.enabled ? 'Notifies you at' : 'Would notify you at'}
+              </Text>
+              <Text style={[styles.heroTime, !prefs.enabled && { color: color.muted }]}>
+                {reminderFire.label}
+              </Text>
+              <Text style={styles.heroRoute} numberOfLines={1}>
+                {routeName} · {prefs.leadMinutes} min before leaving
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.label}>ROUTE</Text>
-            <TextInput
-              value={prefs.routeLabel}
-              onChangeText={val => {
-                setPrefs(p => ({ ...p, routeLabel: val }));
-                setSavedNotice(null);
-              }}
-              placeholder="Office to Home"
-              placeholderTextColor={color.muted}
-              style={styles.input}
-              maxLength={60}
-            />
-            {savedRouteOptions.length > 0 ? (
+          {/* Single Refined Grouped Settings Card */}
+          <View style={styles.groupCard}>
+            {/* Route */}
+            <View style={styles.groupSection}>
+              <Text style={styles.sectionLabel}>ROUTE</Text>
+              <TextInput
+                value={prefs.routeLabel}
+                onChangeText={val => {
+                  setPrefs(p => ({ ...p, routeLabel: val }));
+                  setSavedNotice(null);
+                }}
+                placeholder="Office to Home"
+                placeholderTextColor={color.muted}
+                style={styles.input}
+                maxLength={60}
+              />
+              {savedRouteOptions.length > 0 ? (
+                <View style={styles.chipRow}>
+                  {savedRouteOptions.map(route => {
+                    const active = prefs.routeLabel.trim() === route;
+                    return (
+                      <Pressable
+                        key={route}
+                        onPress={() => {
+                          setPrefs(p => ({ ...p, routeLabel: route }));
+                          setSavedNotice(null);
+                        }}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          active && styles.chipActive,
+                          pressed && { opacity: 0.72 },
+                        ]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {route}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.hairline} />
+
+            {/* Departure Time */}
+            <View style={styles.groupSection}>
+              <Text style={styles.sectionLabel}>USUAL DEPARTURE</Text>
+              <View style={styles.stepperBox}>
+                <Pressable
+                  onPress={() => adjustMinutes(-5)}
+                  accessibilityLabel="5 minutes earlier"
+                  style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.stepGlyph}>−</Text>
+                </Pressable>
+                <View style={styles.timeCenter}>
+                  <Text style={styles.timeValue}>{formatTime12h(prefs.hour, prefs.minute)}</Text>
+                  <Quiet style={{ fontSize: 11.5 }}>Tap − or + in 5 min steps</Quiet>
+                </View>
+                <Pressable
+                  onPress={() => adjustMinutes(5)}
+                  accessibilityLabel="5 minutes later"
+                  style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.stepGlyph}>+</Text>
+                </Pressable>
+              </View>
               <View style={styles.chipRow}>
-                {savedRouteOptions.map(route => {
-                  const active = prefs.routeLabel.trim() === route;
+                {QUICK_TIMES.map(item => {
+                  const active = prefs.hour === item.hour && prefs.minute === item.minute;
                   return (
                     <Pressable
-                      key={route}
+                      key={item.label}
                       onPress={() => {
-                        setPrefs(p => ({ ...p, routeLabel: route }));
+                        setPrefs(p => ({ ...p, hour: item.hour, minute: item.minute }));
                         setSavedNotice(null);
                       }}
-                      style={[styles.chip, active && styles.chipActive]}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        active && styles.chipActive,
+                        pressed && { opacity: 0.72 },
+                      ]}
                     >
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                        {route}
+                        {item.label}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
-            ) : null}
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.label}>USUAL DEPARTURE TIME</Text>
-            <View style={styles.stepperRow}>
-              <Pressable
-                onPress={() => adjustMinutes(-5)}
-                accessibilityLabel="5 minutes earlier"
-                style={styles.stepBtn}
-              >
-                <Text style={styles.stepGlyph}>−</Text>
-              </Pressable>
-              <Text style={styles.timeValue}>{formatTime12h(prefs.hour, prefs.minute)}</Text>
-              <Pressable
-                onPress={() => adjustMinutes(5)}
-                accessibilityLabel="5 minutes later"
-                style={styles.stepBtn}
-              >
-                <Text style={styles.stepGlyph}>+</Text>
-              </Pressable>
             </View>
-            <View style={styles.chipRow}>
-              {QUICK_TIMES.map(item => {
-                const active = prefs.hour === item.hour && prefs.minute === item.minute;
-                return (
-                  <Pressable
-                    key={item.label}
-                    onPress={() => {
-                      setPrefs(p => ({ ...p, hour: item.hour, minute: item.minute }));
-                      setSavedNotice(null);
-                    }}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
 
-          <View style={styles.card}>
-            <Text style={styles.label}>REMIND ME</Text>
-            <View style={styles.leadRow}>
-              {LEADS.map(min => {
-                const active = prefs.leadMinutes === min;
-                return (
-                  <Pressable
-                    key={min}
-                    onPress={() => {
-                      setPrefs(p => ({ ...p, leadMinutes: min }));
-                      setSavedNotice(null);
-                    }}
-                    style={[styles.leadBtn, active && styles.leadBtnActive]}
-                  >
-                    <Strong
-                      style={
-                        active
-                          ? { fontSize: 13.5, color: color.violet }
-                          : { fontSize: 13.5, color: color.ink }
-                      }
+            <View style={styles.hairline} />
+
+            {/* Lead Time Segmented Control */}
+            <View style={styles.groupSection}>
+              <Text style={styles.sectionLabel}>HEADS-UP BEFORE</Text>
+              <View style={styles.segmented}>
+                {LEADS.map(min => {
+                  const active = prefs.leadMinutes === min;
+                  return (
+                    <Pressable
+                      key={min}
+                      onPress={() => {
+                        setPrefs(p => ({ ...p, leadMinutes: min }));
+                        setSavedNotice(null);
+                      }}
+                      style={[styles.segBtn, active && styles.segBtnActive]}
                     >
-                      {min} min before
-                    </Strong>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.previewStrip}>
-              <TravelGlyph name="rest" tint={color.violet} size={15} />
-              <Text style={styles.previewText}>
-                You’ll get a quiet nudge at <Strong style={{ fontSize: 13, color: color.violet }}>{reminderFire.label}</Strong> for {prefs.routeLabel.trim() || 'your commute'}.
-              </Text>
+                      <Text style={[styles.segText, active && styles.segTextActive]}>
+                        {min} min
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
 
@@ -264,30 +290,19 @@ export function CommuteReminderScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
-          <TravelPrimaryButton
-            label={busy ? 'Saving…' : 'Save reminder'}
-            palette={{
-              id: 'violet',
-              name: 'Halo Violet',
-              accent: color.violet,
-              mist: '#EEE6FA',
-              mistInk: '#532C73',
-              dashBorder: '#CDBCE3',
-              softBg: '#FCF9FF',
-              heroBg: '#ECE4F7',
-              heroBorder: '#DBCEEB',
-              bannerBg: '#F6F1FA',
-              bannerBorder: '#E9DFF1',
-              orbitOuter: '#F0EAFA',
-              orbitRing: '#B7A0EA',
-              orbitInner: '#E3D8F6',
-              mapBg: '#F0EDF5',
-              mapBlock: '#DCD3EF',
-              mapRiver: '#DBD2ED',
-              mapCasing: '#C6B4E5',
-            }}
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
             onPress={() => void handleSave()}
-          />
+            style={({ pressed }) => [styles.saveBtn, (pressed || busy) && { opacity: 0.78 }]}
+          >
+            <Strong style={{ fontSize: 16, color: color.white }}>
+              {busy ? 'Saving…' : 'Save reminder'}
+            </Strong>
+          </Pressable>
+          <Quiet style={{ fontSize: 11.5, textAlign: 'center' }}>
+            Local notification only · Change or pause anytime
+          </Quiet>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -305,20 +320,20 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: '#FFFCFA',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backSpacer: { width: 40 },
+  backSpacer: { width: 38 },
   headerTag: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 11,
-    letterSpacing: 1.2,
+    letterSpacing: 1.3,
     color: color.muted,
   },
   scroll: { flex: 1 },
@@ -326,46 +341,120 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 24,
-    gap: 13,
+    gap: 16,
   },
-  titleBlock: { gap: 4 },
+  titleBlock: { gap: 5 },
   headline: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 31,
-    lineHeight: 35,
+    fontSize: 33,
+    lineHeight: 37,
     letterSpacing: -0.9,
     color: color.ink,
   },
   lede: { fontSize: 14, lineHeight: 20 },
-  card: {
-    backgroundColor: '#FFFCFA',
+
+  heroCard: {
+    backgroundColor: '#F3ECFB',
     borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: 19,
-    padding: 15,
-    gap: 11,
+    borderColor: '#DFD2F2',
+    borderRadius: 24,
+    padding: 18,
+    gap: 14,
+    overflow: 'hidden',
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroCardOff: {
+    backgroundColor: '#F4F1F6',
+    borderColor: '#E4DCE8',
+  },
+  heroGlow: {
+    position: 'absolute',
+    top: -36,
+    right: -28,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(71, 32, 234, 0.09)',
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.72)',
+  },
+  heroBadgeText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1,
+    color: color.violet,
+  },
+  heroCenter: {
+    alignItems: 'center',
+    paddingVertical: 4,
+    gap: 2,
+  },
+  heroCaption: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: color.lilacText,
+  },
+  heroTime: {
+    fontFamily: 'PlayfairDisplay_800ExtraBold',
+    fontSize: 42,
+    lineHeight: 48,
+    letterSpacing: -1,
+    color: color.ink,
+  },
+  heroRoute: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13,
+    color: color.muted,
+    marginTop: 2,
+  },
   track: {
-    width: 44,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#DFD7E2',
+    width: 46,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: '#D6CDD9',
     padding: 3,
     justifyContent: 'center',
   },
   trackOn: { backgroundColor: color.violet },
   thumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 21,
+    height: 21,
+    borderRadius: 10.5,
     backgroundColor: '#FFFFFF',
   },
   thumbOn: { alignSelf: 'flex-end' },
-  label: {
+
+  groupCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  groupSection: {
+    paddingVertical: 15,
+    gap: 11,
+  },
+  hairline: {
+    height: 1,
+    backgroundColor: '#EFE7F2',
+  },
+  sectionLabel: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 10.5,
-    letterSpacing: 1,
+    letterSpacing: 1.1,
     color: color.muted,
   },
   input: {
@@ -374,24 +463,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.paper,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     fontFamily: 'DMSans_700Bold',
     fontSize: 15,
     color: color.ink,
   },
-  stepperRow: {
+  stepperBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: '#EDE4F2',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  timeCenter: {
+    alignItems: 'center',
+    gap: 1,
   },
   stepBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
+    borderColor: '#DFD4E8',
+    backgroundColor: '#FFFCFA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -403,67 +501,77 @@ const styles = StyleSheet.create({
   },
   timeValue: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.6,
+    fontSize: 28,
+    lineHeight: 33,
+    letterSpacing: -0.5,
     color: color.ink,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.paper,
   },
-  chipActive: { backgroundColor: '#EEE6FA', borderColor: color.violet },
+  chipActive: { backgroundColor: '#EEE6FA', borderColor: '#B89FF2' },
   chipText: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
   chipTextActive: { color: color.violet },
-  leadRow: { flexDirection: 'row', gap: 8 },
-  leadBtn: {
+
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: '#F3EDF6',
+    borderRadius: 13,
+    padding: 4,
+    gap: 4,
+  },
+  segBtn: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.paper,
+    minHeight: 38,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  leadBtnActive: { backgroundColor: '#EEE6FA', borderColor: color.violet },
-  previewStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#F6F1FA',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  segBtnActive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E1D5EF',
   },
-  previewText: {
-    flex: 1,
-    fontFamily: 'DMSans_400Regular',
+  segText: {
+    fontFamily: 'DMSans_700Bold',
     fontSize: 13,
-    lineHeight: 18,
-    color: color.ink,
+    color: color.muted,
   },
+  segTextActive: {
+    color: color.violet,
+  },
+
   savedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#E4F2ED',
-    borderRadius: 13,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
   savedText: { fontFamily: 'DMSans_700Bold', fontSize: 13, color: '#16745D' },
+
   footer: {
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 14,
+    gap: 8,
     borderTopWidth: 1,
     borderColor: color.line,
     backgroundColor: color.paper,
+  },
+  saveBtn: {
+    minHeight: 52,
+    borderRadius: 16,
+    backgroundColor: color.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from '../api';
 import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
-import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Strong, Title, type IconName } from '../components/ui';
+import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { useAction, useSession } from '../session';
 
 const templates = [
@@ -141,16 +141,46 @@ function CircleContent() {
                 onPress={() => { setSelected(selected === item.id ? '' : item.id); setCreating(false); action.clear(); }} />
               {circle?.id === item.id ? (
                 <View style={styles.details}>
-                  <Strong>{circle.name} members</Strong>
-                  {circle.members.map(person => (
-                    <Row key={person.user_id} title={person.name || 'Circle member'}
-                      detail={person.user_id === data.me.id ? 'You' : undefined} leading={<Avatar name={person.name} size={32} />} />
-                  ))}
+                  <View style={styles.detailsHeader}>
+                    <Strong style={styles.detailsTitle}>{circle.name} members</Strong>
+                    <View style={styles.countBadge}>
+                      <Strong style={styles.countBadgeText}>{circle.members.length}</Strong>
+                    </View>
+                  </View>
+
+                  <View style={styles.memberList}>
+                    {circle.members.map((person, idx) => (
+                      <View key={person.user_id} style={[styles.memberRow, idx > 0 && styles.memberDivider]}>
+                        <Avatar name={person.name} size={34} />
+                        <View style={styles.memberCopy}>
+                          <Strong style={{ fontSize: 14.5 }}>{person.name || 'Circle member'}</Strong>
+                          <Quiet style={styles.detailText}>
+                            {person.user_id === data.me.id ? 'You' : person.user_id === circle.owner_id ? 'Circle organiser' : 'Member'}
+                          </Quiet>
+                        </View>
+                        {person.user_id === circle.owner_id ? (
+                          <View style={styles.ownerBadge}>
+                            <Strong style={styles.ownerBadgeText}>Owner</Strong>
+                          </View>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
 
                   {isOwner ? (
                     <View style={styles.inviteBlock}>
-                      <Button variant="link" label="Invite someone" icon="person-add-outline" disabled={action.busy}
-                        onPress={() => setInviteShare(null)} />
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={action.busy}
+                        onPress={() => setInviteShare(null)}
+                        style={({ pressed }) => [styles.inviteCta, pressed && styles.pressed]}
+                      >
+                        <View style={styles.inviteCtaIcon}>
+                          <Icon name="person-add-outline" size={16} tint={color.violet} />
+                        </View>
+                        <Strong style={{ flex: 1, fontSize: 14.5, color: color.violet }}>Invite someone</Strong>
+                        <Icon name="chevron-forward" size={16} tint={color.violet} />
+                      </Pressable>
                       {pendingForCircle.length > 0 ? (
                         <View style={styles.pendingList}>
                           <Quiet style={styles.pendingHeading}>Invitations</Quiet>
@@ -163,13 +193,26 @@ function CircleContent() {
                                 : inv.status === 'expired'
                                   ? 'Expired'
                                   : expiryLabel(inv.expires_at);
+                            const badgeStyle = inv.status === 'accepted'
+                              ? styles.statusAccepted
+                              : pending
+                                ? styles.statusPending
+                                : styles.statusMuted;
                             return (
                               <View key={inv.id} style={styles.pendingRow}>
-                                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                                   <Strong style={{ fontSize: 14 }}>{inv.email || 'Shareable link'}</Strong>
-                                  <Quiet style={inv.status === 'accepted' ? { ...styles.detailText, color: '#168475' } : styles.detailText}>
-                                    {inv.short_code ? `${formatInviteCode(inv.short_code)} · ` : ''}{statusLabel}
-                                  </Quiet>
+                                  <View style={styles.inviteMetaRow}>
+                                    <View style={[styles.statusBadge, badgeStyle]}>
+                                      <Strong style={{
+                                        fontSize: 10.5,
+                                        color: inv.status === 'accepted' ? '#16745D' : pending ? color.lilacText : color.muted,
+                                      }}>{statusLabel}</Strong>
+                                    </View>
+                                    {inv.short_code ? (
+                                      <Quiet style={styles.detailText}>{formatInviteCode(inv.short_code)}</Quiet>
+                                    ) : null}
+                                  </View>
                                 </View>
                                 {pending && inv.short_code ? (
                                   <Button label="QR" variant="link" style={styles.rowAction} disabled={action.busy}
@@ -189,13 +232,31 @@ function CircleContent() {
                     </View>
                   ) : null}
 
-                  {member && api ? <Button variant="secondary"
-                    label={member.share_phone ? 'Stop sharing my phone number' : 'Share my phone number with this circle'}
-                    busy={action.busy} disabled={!data.me.phone_number && !member.share_phone}
-                    onPress={() => {
-                      void action.run(async () => { await api.sharePhone(circle.id, !member.share_phone); await refresh(); });
-                    }} /> : null}
-                  {member && !data.me.phone_number ? <Quiet>Add your phone number under You before sharing it.</Quiet> : null}
+                  {member && api ? (
+                    <Pressable
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: member.share_phone, disabled: !data.me.phone_number && !member.share_phone }}
+                      disabled={action.busy || (!data.me.phone_number && !member.share_phone)}
+                      onPress={() => {
+                        void action.run(async () => { await api.sharePhone(circle.id, !member.share_phone); await refresh(); });
+                      }}
+                      style={({ pressed }) => [styles.phoneToggleRow, pressed && styles.pressed]}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Strong style={{ fontSize: 14 }}>Share my phone number</Strong>
+                        <Quiet style={styles.detailText}>
+                          {!data.me.phone_number
+                            ? 'Add your number under You first'
+                            : member.share_phone
+                              ? 'Visible to this circle'
+                              : 'Hidden from this circle'}
+                        </Quiet>
+                      </View>
+                      <View style={[styles.toggleTrack, member.share_phone && styles.toggleTrackOn]}>
+                        <View style={[styles.toggleThumb, member.share_phone && styles.toggleThumbOn]} />
+                      </View>
+                    </Pressable>
+                  ) : null}
                   <Notice text={action.error} />
                 </View>
               ) : null}
@@ -221,15 +282,23 @@ function CircleContent() {
                     setCreating(true);
                     action.clear();
                   }}
-                  style={({ pressed }) => [styles.tile, { minHeight: compact ? 93 : 104 + room * 34, padding: compact ? 8 : 11 + room * 4 }, pressed && styles.pressed]}>
-                  <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
-                    <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : color.violet} />
+                  style={({ pressed }) => [
+                    styles.tile,
+                    tile.icon === 'add' && styles.customTile,
+                    { minHeight: compact ? 96 : 108 + room * 28, padding: compact ? 11 : 13 + room * 3 },
+                    pressed && styles.pressed,
+                  ]}>
+                  <View style={styles.tileTopRow}>
+                    <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
+                      <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : color.violet} />
+                    </View>
+                    <Icon name="add" size={16} tint={tile.icon === 'add' ? color.violet : '#B8A8C8'} />
                   </View>
                   <Strong style={styles.tileName}>{tile.name}</Strong>
                   <Quiet style={styles.tileDetail}>{tile.detail}</Quiet>
                 </Pressable>)}
               </View>)}
-              <Button variant="secondary" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
+              <Button variant="secondary" icon="mail-open-outline" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
                 onPress={() => { setSelected(''); setJoining(true); }} />
             </View>
           )}
@@ -284,67 +353,102 @@ function CircleCard({ circle, journeys, me, now, room, expanded, disabled, onPre
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} disabled={disabled} onPress={onPress}
       accessibilityLabel={[`${circle.name}, ${count} ${count === 1 ? 'member' : 'members'}`, 'Leave and arrive', 'Live location off',
         ...updates.map(update => update.label)].join('. ')}
-      style={({ pressed }) => [styles.circleCard, { paddingVertical: 13 + room * 5, gap: 10 + room * 5 }, pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.circleCard,
+        expanded && styles.circleCardExpanded,
+        { paddingVertical: 15 + room * 4, gap: 11 + room * 4 },
+        pressed && styles.pressed,
+      ]}>
       <View style={styles.cardHeader}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <AvatarStack names={circle.members.map(person => person.name)} size={31} />
+          <AvatarStack names={circle.members.map(person => person.name)} size={36} />
         </View>
         <View style={styles.cardName}>
           <Strong style={styles.circleName}>{circle.name}</Strong>
           <Quiet style={styles.detailText}>{count} {count === 1 ? 'member' : 'members'}</Quiet>
         </View>
-        <Icon name={expanded ? 'chevron-down' : 'chevron-forward'} tint={color.muted} size={19} />
+        <View style={[styles.chevronPill, expanded && styles.chevronPillExpanded]}>
+          <Icon name={expanded ? 'chevron-down' : 'chevron-forward'} tint={expanded ? color.violet : color.muted} size={16} />
+        </View>
       </View>
       <View style={styles.chips}>
-        <View style={styles.chip}><Icon name="arrow-forward" tint={color.violet} size={13} /><Strong style={styles.chipText}>Leave and arrive</Strong></View>
-        <View style={[styles.chip, styles.privacyChip]}><Icon name="lock-closed-outline" tint={color.muted} size={13} /><Strong style={styles.privacyText}>Live location off</Strong></View>
+        <View style={styles.chip}><Icon name="arrow-forward" tint={color.violet} size={12} /><Strong style={styles.chipText}>Leave and arrive</Strong></View>
+        <View style={[styles.chip, styles.privacyChip]}><Icon name="lock-closed-outline" tint="#6A5B7A" size={12} /><Strong style={styles.privacyText}>Live location off</Strong></View>
       </View>
-      <View style={styles.updates}>
+      <View style={[styles.updates, updates.length > 0 && styles.updatesActive]}>
         {updates.length ? updates.map(update => <View key={update.id} style={styles.update}>
-          <View style={[styles.dot, { backgroundColor: update.tint }]} /><Quiet style={styles.detailText}>{update.label}</Quiet>
-        </View>) : <Quiet style={styles.detailText}>No recent trip updates</Quiet>}
+          <View style={[styles.dot, { backgroundColor: update.tint }]} /><Quiet style={{ ...styles.detailText, color: color.ink }}>{update.label}</Quiet>
+        </View>) : <Quiet style={styles.detailText}>Quiet for now · No recent trip updates</Quiet>}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pageContent: { paddingBottom: 8 },
-  compactContent: { gap: 10, paddingBottom: 6 },
+  pageContent: { paddingBottom: 14, gap: 14 },
+  compactContent: { gap: 10, paddingBottom: 8 },
   heading: { gap: 3 },
   pendingSection: { gap: 8 },
-  pendingCard: { backgroundColor: color.lilac, borderRadius: 18, padding: 14, gap: 12 },
+  pendingCard: { backgroundColor: color.lilac, borderRadius: 20, padding: 15, gap: 12, borderWidth: 1, borderColor: '#DED0F2' },
   pendingTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   pendingActions: { flexDirection: 'row', gap: 8 },
-  circleGroup: { gap: 9 },
-  circleCard: { backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: '#EBE3F2', borderRadius: 19, paddingHorizontal: 13 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cardName: { flex: 1, minWidth: 0 },
-  circleName: { fontSize: 17, lineHeight: 22 },
+  circleGroup: { gap: 8 },
+  circleCard: { backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#E9DFEE', borderRadius: 22, paddingHorizontal: 15 },
+  circleCardExpanded: { borderColor: '#CBB8EE', backgroundColor: '#FFFFFF' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardName: { flex: 1, minWidth: 0, gap: 1 },
+  circleName: { fontSize: 18, lineHeight: 22 },
+  chevronPill: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#F4EEF7', alignItems: 'center', justifyContent: 'center' },
+  chevronPillExpanded: { backgroundColor: '#EEE6FA' },
   detailText: { fontSize: 12, lineHeight: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 27, paddingHorizontal: 8, borderRadius: 15, backgroundColor: '#EEE8FE' },
-  chipText: { color: '#4420B8', fontSize: 11, lineHeight: 15 },
-  privacyChip: { backgroundColor: '#EFECF4' },
-  privacyText: { color: '#554866', fontSize: 11, lineHeight: 15 },
-  updates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 13, rowGap: 4, borderTopWidth: 1, borderColor: '#EEE8F2', paddingTop: 9 },
-  update: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#EEE8FE' },
+  chipText: { color: '#4420B8', fontSize: 11.5, lineHeight: 15 },
+  privacyChip: { backgroundColor: '#F2EEF5' },
+  privacyText: { color: '#5E506E', fontSize: 11.5, lineHeight: 15 },
+  updates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 5, backgroundColor: '#F7F3FA', borderRadius: 13, paddingHorizontal: 11, paddingVertical: 9 },
+  updatesActive: { backgroundColor: '#F1ECFA' },
+  update: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  addSection: { marginTop: 3 },
+  addSection: { marginTop: 6 },
   addTitle: { fontSize: 16, lineHeight: 22 },
   tileRow: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, minWidth: 0, borderWidth: 1, borderStyle: 'dashed', borderColor: '#DCCFED', borderRadius: 17 },
-  tileIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#EEE8FE', alignItems: 'center', justifyContent: 'center', marginBottom: 7 },
-  compactTileIcon: { width: 32, height: 32, marginBottom: 5 },
+  tile: { flex: 1, minWidth: 0, backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#EAE0F0', borderRadius: 20, justifyContent: 'space-between', gap: 4 },
+  customTile: { backgroundColor: '#F6F1FC', borderColor: '#D9C8F2' },
+  tileTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  tileIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#EEE8FE', alignItems: 'center', justifyContent: 'center' },
+  compactTileIcon: { width: 32, height: 32 },
   customIcon: { backgroundColor: color.violet },
-  tileName: { fontSize: 15, lineHeight: 20 },
+  tileName: { fontSize: 15.5, lineHeight: 20 },
   tileDetail: { fontSize: 12, lineHeight: 16 },
-  joinButton: { borderColor: '#E1D5EF', borderRadius: 14, marginTop: 2 },
+  joinButton: { borderColor: '#DCCEEA', borderRadius: 16, marginTop: 4, backgroundColor: '#FFFCFA' },
   pressed: { opacity: 0.72 },
-  details: { borderWidth: 1, borderColor: color.line, borderRadius: 14, padding: 12, gap: 8, backgroundColor: '#FFFCFA' },
-  inviteBlock: { gap: 6 },
-  pendingList: { borderTopWidth: 1, borderColor: color.line, paddingTop: 8, gap: 6 },
-  pendingHeading: { fontSize: 12 },
+  details: { borderWidth: 1, borderColor: '#E5DAEE', borderRadius: 20, padding: 14, gap: 12, backgroundColor: '#FFFCFA' },
+  detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  detailsTitle: { fontSize: 15, color: color.ink },
+  countBadge: { backgroundColor: color.lilac, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  countBadgeText: { fontSize: 11.5, color: color.lilacText },
+  memberList: { borderRadius: 14, backgroundColor: color.paper, borderWidth: 1, borderColor: '#EFE7F2', paddingHorizontal: 11 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  memberDivider: { borderTopWidth: 1, borderColor: '#EFE7F2' },
+  memberCopy: { flex: 1, gap: 1 },
+  ownerBadge: { backgroundColor: '#EEE8FE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  ownerBadgeText: { fontSize: 10.5, color: color.violet },
+  inviteBlock: { gap: 8 },
+  inviteCta: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F3ECFB', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: '#E2D4F4' },
+  inviteCtaIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  pendingList: { borderTopWidth: 1, borderColor: color.line, paddingTop: 10, gap: 8 },
+  pendingHeading: { fontSize: 11.5, letterSpacing: 0.6 },
   pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
-  rowAction: { minHeight: 38, paddingHorizontal: 6 },
+  inviteMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  statusAccepted: { backgroundColor: '#E3F3EE' },
+  statusPending: { backgroundColor: '#EEE6FA' },
+  statusMuted: { backgroundColor: '#F1EDF3' },
+  rowAction: { minHeight: 34, paddingHorizontal: 6 },
+  phoneToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, borderTopWidth: 1, borderColor: '#EFE7F2' },
+  toggleTrack: { width: 44, height: 26, borderRadius: 13, backgroundColor: '#D6CDD9', padding: 3, justifyContent: 'center' },
+  toggleTrackOn: { backgroundColor: color.violet },
+  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  toggleThumbOn: { alignSelf: 'flex-end' },
 });

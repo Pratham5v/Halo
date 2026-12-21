@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, type EmergencyContact } from '../api';
 import { ProfileSettings } from '../components/ProfileSettings';
@@ -180,6 +180,24 @@ function AccountContent() {
 
           {mode === 'personal' ? (
             <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Your Halo log, 2026 recap, 31 journeys safely home"
+                onPress={() => router.push('/halo-log')}
+                style={({ pressed }) => [styles.logSpotlight, pressed && { opacity: 0.9 }]}
+              >
+                <View style={styles.logGlow} />
+                <View style={styles.logCopy}>
+                  <Strong style={styles.logEyebrow}>2026 RECAP · PERSONAL</Strong>
+                  <Strong style={styles.logTitle}>Your Halo log</Strong>
+                  <Quiet style={styles.logSub}>31 journeys safely home · Zero emergencies</Quiet>
+                </View>
+                <View style={styles.logPill}>
+                  <Strong style={styles.logPillText}>View</Strong>
+                  <Icon name="arrow-forward" size={14} tint="#231340" />
+                </View>
+              </Pressable>
+
               <Section title="Safety & SOS" panel>
                 <Row
                   title="SOS PIN"
@@ -236,12 +254,6 @@ function AccountContent() {
                   detail="Manage pinned routes"
                   leading={<Icon name="pin-outline" tint={color.violet} />}
                   onPress={() => router.push('/saved-journeys')}
-                />
-                <Row
-                  title="Your Halo log"
-                  detail="31 journeys safely home · 2026 recap"
-                  leading={<Icon name="book-outline" tint={color.violet} />}
-                  onPress={() => router.push('/halo-log')}
                 />
                 <Row
                   title="Commute reminder"
@@ -364,6 +376,54 @@ function AccountContent() {
 
 const styles = StyleSheet.create({
   identity: { flexDirection: 'row', gap: 13, alignItems: 'center', padding: 15, borderRadius: 15, backgroundColor: color.lilac },
+  logSpotlight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#231340',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    overflow: 'hidden',
+  },
+  logGlow: {
+    position: 'absolute',
+    top: -30,
+    right: -18,
+    width: 118,
+    height: 118,
+    borderRadius: 59,
+    backgroundColor: 'rgba(130, 95, 240, 0.30)',
+  },
+  logCopy: { flex: 1, gap: 2 },
+  logEyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.2,
+    color: '#C8B8F2',
+  },
+  logTitle: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 21,
+    lineHeight: 26,
+    color: '#FFF9F7',
+  },
+  logSub: {
+    fontSize: 12.5,
+    color: 'rgba(255, 249, 247, 0.78)',
+  },
+  logPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#FFF9F7',
+  },
+  logPillText: {
+    fontSize: 12.5,
+    color: '#231340',
+  },
   accountIntro: { paddingTop: 12, paddingBottom: 3 },
   signOut: { gap: 8, marginTop: 12 },
 });
