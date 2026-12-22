@@ -4,9 +4,11 @@ import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View
 
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SessionNotice } from '../components/SessionNotice';
 import { TimeWheelPicker } from '../components/TimeWheelPicker';
+import { clearPlanDraft, readPlanDraft, savePlanDraft, setPlanReturnTarget } from '../plan-draft';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
 import { readJourneyPrefs } from '../user-preferences';
@@ -31,22 +33,30 @@ export default function PlanJourney() {
     </Page>;
   }
 
-  return <PlanForm key={`${account}/${tripId ?? 'new'}`} trip={trip} circles={circles} circleId={circleId}
-    ownerId={data.me.id} showSharing={sharing === 'open'} back={back} />;
+  const draftKey = `${account}/${tripId ?? 'new'}`;
+  const leaveBack = () => {
+    clearPlanDraft(draftKey);
+    back();
+  };
+
+  return <PlanForm key={draftKey} draftKey={draftKey} tripId={tripId} trip={trip} circles={circles} circleId={circleId}
+    ownerId={data.me.id} showSharing={sharing === 'open'} back={leaveBack} />;
 }
 
-function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
-  trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
+function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showSharing, back }: {
+  draftKey: string; tripId?: string; trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
 }) {
   const { api, isDemo, refresh, data } = useSession();
   const action = useAction();
-  const [mode, setMode] = useState<TravelMode>(trip?.default_mode ?? 'cab');
-  const [plate, setPlate] = useState('');
-  const [selectedCircle, setSelectedCircle] = useState(circleId || trip?.default_circle_id || '');
-  const [shareRoute, setShareRoute] = useState(false);
-  const [grace, setGrace] = useState(trip?.default_grace_minutes ?? 10);
+  const [initialDraft] = useState(() => readPlanDraft(draftKey));
+  const [mode, setMode] = useState<TravelMode>(initialDraft?.mode ?? trip?.default_mode ?? 'cab');
+  const [plate, setPlate] = useState(initialDraft?.plate ?? '');
+  const [selectedCircle, setSelectedCircle] = useState(initialDraft?.selectedCircle || circleId || trip?.default_circle_id || '');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>(initialDraft?.selectedMemberIds ?? []);
+  const [shareRoute, setShareRoute] = useState(initialDraft?.shareRoute ?? false);
+  const [grace, setGrace] = useState(initialDraft?.grace ?? trip?.default_grace_minutes ?? 10);
   useEffect(() => {
-    if (trip) return;
+    if (trip || initialDraft) return;
     let active = true;
     void readJourneyPrefs(ownerId).then(prefs => {
       if (!active) return;
@@ -54,15 +64,18 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
       setGrace(prefs.defaultGraceMinutes);
     });
     return () => { active = false; };
-  }, [ownerId, trip]);
-  const [eta, setEta] = useState(() => estimateArrival(trip?.estimated_minutes ?? 20));
+  }, [initialDraft, ownerId, trip]);
+  const [eta, setEta] = useState(() => initialDraft?.eta ?? estimateArrival(trip?.estimated_minutes ?? 20));
   const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);
-  const [from, setFrom] = useState<JourneyStop | null>(null);
-  const [to, setTo] = useState<JourneyStop | null>(null);
+  const [from, setFrom] = useState<JourneyStop | null>(initialDraft?.from ?? null);
+  const [to, setTo] = useState<JourneyStop | null>(initialDraft?.to ?? null);
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
   const circle = journeyCircle(circles, selectedCircle);
-  const people = circle?.members.filter(member => member.user_id !== ownerId)
-    .map(member => member.name || 'Circle member') ?? [];
+  const allCircleMembers = circle?.members.filter(member => member.user_id !== ownerId) ?? [];
+  const activeMembers = selectedMemberIds.length
+    ? allCircleMembers.filter(member => selectedMemberIds.includes(member.user_id))
+    : allCircleMembers;
+  const people = activeMembers.map(member => member.name || 'Circle member');
   const showPlate = mode === 'transit' || mode === 'cab';
   const normalizedPlate = plate.trim().toUpperCase();
   const validPlate = !showPlate || /^[A-Z0-9 -]*$/.test(normalizedPlate);
@@ -106,6 +119,7 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
         vehicle_plate: showPlate ? normalizedPlate : '',
         sharing_mode: canDemoRoute && shareRoute ? 'demo_route' : 'updates_only',
       });
+      clearPlanDraft(draftKey);
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });
     });
@@ -183,29 +197,47 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
         <AvatarStack names={people} />
         <View style={styles.sharingText}>
           <Strong>{circle?.name ?? 'Choose a circle'}</Strong>
-          <Quiet>{circle ? shareRoute ? 'Trip updates and demo route' : 'Trip updates only · Location off'
-            : circles.length ? 'Choose who gets updates for this trip.' : 'Add someone in Circles before starting.'}</Quiet>
+          <Quiet>{formatSharingSummary({ circle, ownerId, selectedMemberIds, shareRoute, hasCircles: circles.length > 0 })}</Quiet>
         </View>
         {canChangeSharing ? <Button label={editor === 'sharing' ? 'Done' : circle ? 'Change' : 'Choose'} variant="link" style={styles.change}
           onPress={() => toggleEditor('sharing')} /> : !circle ? <Button label="Circles" variant="link" style={styles.change}
-          onPress={() => router.navigate('/circles')} /> : null}
+          onPress={() => {
+            savePlanDraft(draftKey, {
+              tripId,
+              circleId,
+              mode,
+              plate,
+              selectedCircle,
+              selectedMemberIds,
+              shareRoute,
+              grace,
+              eta,
+              from,
+              to,
+            });
+            setPlanReturnTarget(draftKey);
+            router.navigate('/circles');
+          }} /> : null}
       </View>
       {editor === 'sharing' && canChangeSharing ? (
-        <View style={styles.editor}>
-          {circles.length ? <>
-            <Strong>Who gets updates</Strong>
-            <Quiet>After starting, you can share live location with individual people in this circle.</Quiet>
-            {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
-              onPress={() => { setSelectedCircle(item.id); setShareRoute(false); }} />)}
-          </> : null}
-          {canDemoRoute ? <>
-            <Strong>What they can see</Strong>
-            <Row title="Trip updates only" detail="Departure, ETA, and arrival" selected={!shareRoute} onPress={() => setShareRoute(false)}
-              trailing={<Icon name={shareRoute ? 'radio-button-off' : 'radio-button-on'} tint={color.violet} />} />
-            <Row title="Trip updates and demo route" detail="An illustrated route while your trip is active" selected={shareRoute} onPress={() => setShareRoute(true)}
-              trailing={<Icon name={shareRoute ? 'radio-button-on' : 'radio-button-off'} tint={color.violet} />} />
-          </> : null}
-        </View>
+        <JourneySharingPicker
+          circles={circles}
+          selectedCircle={circle}
+          ownerId={ownerId}
+          selectedMemberIds={selectedMemberIds}
+          onSelectCircle={id => {
+            setSelectedCircle(id);
+            setSelectedMemberIds([]);
+            setShareRoute(false);
+          }}
+          onToggleMember={userId => {
+            setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+          }}
+          onSelectWholeCircle={() => setSelectedMemberIds([])}
+          canDemoRoute={canDemoRoute}
+          shareRoute={shareRoute}
+          onChangeShareRoute={setShareRoute}
+        />
       ) : null}
 
       <View style={styles.route}>

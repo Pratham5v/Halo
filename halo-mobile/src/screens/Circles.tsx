@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from 
 import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
+import { clearPlanReturnTarget, getPlanReturnTarget } from '../plan-draft';
 import { useAction, useSession } from '../session';
 
 const templates = [
@@ -103,10 +105,33 @@ function CircleContent() {
     });
   };
 
+  const planReturn = getPlanReturnTarget();
+  const returnToPlan = () => {
+    if (!planReturn) return;
+    const { tripId, circleId } = planReturn.draft;
+    clearPlanReturnTarget();
+    router.push({
+      pathname: '/plan-journey',
+      params: {
+        ...(tripId ? { tripId } : {}),
+        ...(circleId ? { circleId } : {}),
+      },
+    });
+  };
+
   return (
     <Page onRefresh={() => void refresh().then(() => loadCircleInvites())} refreshing={refreshing} profile={profileName}
+      onProfilePress={() => router.navigate('/account')}
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
+      {planReturn ? (
+        <Pressable accessibilityRole="button" onPress={returnToPlan}
+          style={({ pressed }) => [styles.planReturnBar, pressed && { opacity: 0.72 }]}>
+          <Icon name="chevron-back" size={16} tint={color.violet} />
+          <Strong style={styles.planReturnText}>Back to planning your journey</Strong>
+          <Quiet style={styles.planReturnHint}>Draft saved</Quiet>
+        </Pressable>
+      ) : null}
       <View style={styles.heading}>
         <Title compact>Circles of care</Title>
         <Copy>Choose who gets your trip updates.</Copy>
@@ -546,4 +571,17 @@ const styles = StyleSheet.create({
   toggleTrackOn: { backgroundColor: color.violet },
   toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
   toggleThumbOn: { alignSelf: 'flex-end' },
+  planReturnBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: color.lilac,
+    borderWidth: 1,
+    borderColor: '#C9B7F1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  planReturnText: { flex: 1, fontSize: 13.5, color: color.ink },
+  planReturnHint: { fontSize: 11.5, color: color.violet },
 });

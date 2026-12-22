@@ -151,11 +151,11 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 }
 
 export function Page({
-  children, onSos, onBack, onRefresh, refreshing = false, profile, footer, contentStyle, brandAccessory,
+  children, onSos, onBack, onRefresh, refreshing = false, profile, onProfilePress, footer, contentStyle, brandAccessory,
   onViewportHeight, scrollOnlyWhenNeeded = false,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
-  onRefresh?: () => void; refreshing?: boolean; profile?: string; footer?: ReactNode;
+  onRefresh?: () => void; refreshing?: boolean; profile?: string; onProfilePress?: () => void; footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   brandAccessory?: ReactNode;
   onViewportHeight?: (height: number) => void;
@@ -181,7 +181,17 @@ export function Page({
             style={({ pressed }) => [styleSheet.sos, pressed && styleSheet.sosPressed]}>
             <Strong style={styleSheet.sosLabel}>SOS</Strong>
           </Pressable>
-        ) : profile ? <View style={styleSheet.profile}><Avatar name={profile} size={35} /><Strong>{profile}</Strong></View> : null}
+        ) : profile ? (
+          onProfilePress ? (
+            <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
+              hitSlop={8} style={({ pressed }) => [styleSheet.profile, pressed && { opacity: 0.65 }]}>
+              <Avatar name={profile} size={35} />
+              <Strong>{profile}</Strong>
+            </Pressable>
+          ) : (
+            <View style={styleSheet.profile}><Avatar name={profile} size={35} /><Strong>{profile}</Strong></View>
+          )
+        ) : null}
       </View>
       <ScrollView
         style={styleSheet.scroll}
