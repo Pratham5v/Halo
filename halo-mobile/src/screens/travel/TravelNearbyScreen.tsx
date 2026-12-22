@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import type { NearbyTravelPlace } from '../../api';
+import { useSampleData, type NearbyTravelPlace } from '../../api';
 import {
   NearbyPlacesMap,
   TravelGlyph,
@@ -121,9 +121,12 @@ export function TravelNearbyScreen() {
       if (offlinePack?.cachedPlaces?.length) {
         setLivePlaces(offlinePack.cachedPlaces);
         setSourceNote('Saved offline places');
-      } else {
+      } else if (useSampleData) {
         setLivePlaces(null);
         setSourceNote(`Sample places · ${destinationPlace.name}`);
+      } else {
+        setLivePlaces([]);
+        setSourceNote('No nearby places found right now');
       }
       setLoading(false);
     }
@@ -135,7 +138,7 @@ export function TravelNearbyScreen() {
   }, [api, category, destinationPlace.name, hasGps, offlinePack?.cachedPlaces, userLocation]);
 
   const filteredPlaces = useMemo(() => {
-    const base = livePlaces ?? FALLBACK_NEARBY;
+    const base = livePlaces ?? (useSampleData ? FALLBACK_NEARBY : []);
     if (category === 'all') return base;
     return base.filter(place => place.category === category);
   }, [category, livePlaces]);

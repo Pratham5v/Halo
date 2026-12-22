@@ -307,6 +307,42 @@ function helperPoint(center: Coordinate, helper: HelperEntry): Coordinate {
 }
 
 export function HelpingHands({ onBack }: { onBack: () => void }) {
+  if (!useSampleData) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to SOS" onPress={onBack} style={styles.mapButton}>
+            <Icon name="chevron-back" size={20} tint={color.ink} />
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28, gap: 12 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#E4F2ED', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="people-outline" size={28} tint="#176C61" />
+          </View>
+          <Text style={{ fontFamily: 'PlayfairDisplay_700Bold', fontSize: 30, lineHeight: 35, color: color.ink, textAlign: 'center' }}>
+            Helping hands.
+          </Text>
+          <Quiet style={{ textAlign: 'center', fontSize: 14.5, lineHeight: 21 }}>
+            No verified volunteers in your area yet. We’re rolling out community helpers city by city.
+          </Quiet>
+          <Quiet style={{ textAlign: 'center', fontSize: 13.5, lineHeight: 19 }}>
+            In the meantime, your Circle of Care and Nearby help are always one tap away.
+          </Quiet>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onBack}
+            style={{ marginTop: 10, paddingHorizontal: 22, minHeight: 46, borderRadius: 999, backgroundColor: '#176C61', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Strong style={{ color: '#FFFFFF', fontSize: 15 }}>Back to SOS</Strong>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <HelpingHandsSampleView onBack={onBack} />;
+}
+
+function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
   const { travelActive, tripScope } = useTravelMode();
   const isAbroad = travelActive && tripScope === 'abroad';
   const helpers = isAbroad ? LISBON_HELPERS : SEEDED_HELPERS;

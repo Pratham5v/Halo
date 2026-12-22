@@ -3,7 +3,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import type { NearbyTravelPlace } from '../../api';
+import { useSampleData, type NearbyTravelPlace } from '../../api';
 import {
   DisruptionRouteMap,
   TravelGlyph,
@@ -73,14 +73,16 @@ export function TravelDisruptionScreen() {
     };
   }, [api, destinationPlace.latitude, destinationPlace.longitude, originPlace.latitude, originPlace.longitude]);
 
-  const disruption = jaipurTripSeed.disruption;
-  const stopId = fuelPlace?.id ?? 'fuel-nh48';
+  const disruption = useSampleData ? jaipurTripSeed.disruption : null;
+  const stopId = fuelPlace?.id ?? 'fuel-nearest';
   const isSaved = savedStops.includes(stopId);
 
-  const displayName = fuelPlace?.name || disruption.stopName;
-  const displayDistance = fuelPlace?.distance_label || disruption.distanceBadge;
-  const displayDetour = fuelPlace ? `About ${fuelPlace.detour_label} off your route` : disruption.detourNote;
-  const displayAddress = fuelPlace?.address || disruption.address;
+  const displayName = fuelPlace?.name || disruption?.stopName || 'Nearest fuel station';
+  const displayDistance = fuelPlace?.distance_label || disruption?.distanceBadge || 'Along route';
+  const displayDetour = fuelPlace
+    ? `About ${fuelPlace.detour_label} off your route`
+    : disruption?.detourNote || 'Check connection to load live nearby stations';
+  const displayAddress = fuelPlace?.address || disruption?.address || destinationPlace.address || destinationPlace.name;
 
   const openDirections = () => {
     if (fuelPlace) {
@@ -132,9 +134,9 @@ export function TravelDisruptionScreen() {
             >
               <Icon name="chevron-back" size={18} tint={color.ink} />
             </Pressable>
-            <Text style={styles.headline}>{disruption.title}</Text>
+            <Text style={styles.headline}>{disruption?.title || 'Low on fuel?'}</Text>
           </View>
-          <Quiet style={styles.lede}>{disruption.subtitle}</Quiet>
+          <Quiet style={styles.lede}>{disruption?.subtitle || 'Here’s the closest fuel stop along your route.'}</Quiet>
         </View>
 
         <View
@@ -150,7 +152,7 @@ export function TravelDisruptionScreen() {
             <Strong style={styles.bannerTitle}>
               {userLocation ? 'Near your current route' : `On your way to ${destinationPlace.name}`}
             </Strong>
-            <Quiet style={styles.bannerDetail}>{disruption.bannerDetail}</Quiet>
+            <Quiet style={styles.bannerDetail}>{disruption?.bannerDetail || 'Keep calm and pull into the nearest station safely.'}</Quiet>
           </View>
         </View>
 
@@ -158,7 +160,7 @@ export function TravelDisruptionScreen() {
           palette={palette}
           originLabel={`${originPlace.name.toUpperCase()} → ${destinationPlace.name.toUpperCase()}`}
           aheadLabel={displayDistance}
-          routeBadge={disruption.routeBadge}
+          routeBadge={disruption?.routeBadge || destinationPlace.name}
           userLocation={userLocation ?? [originPlace.longitude, originPlace.latitude]}
           stopCoord={fuelPlace ? [fuelPlace.longitude, fuelPlace.latitude] : null}
           destinationCoord={[destinationPlace.longitude, destinationPlace.latitude]}
@@ -167,7 +169,7 @@ export function TravelDisruptionScreen() {
 
         <View style={styles.resultHead}>
           <Strong style={styles.resultHeadTitle}>Closest fuel stop</Strong>
-          <Quiet style={styles.resultHeadRight}>{fuelPlace ? 'Live nearby' : disruption.metaLeft}</Quiet>
+          <Quiet style={styles.resultHeadRight}>{fuelPlace ? 'Live nearby' : (disruption?.metaLeft || 'No live match yet')}</Quiet>
         </View>
 
         <View style={[styles.resultCard, { borderColor: palette.accent }]}>
