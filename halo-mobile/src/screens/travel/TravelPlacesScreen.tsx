@@ -3,7 +3,6 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -245,7 +244,7 @@ export function TravelPlacesScreen() {
         <SafeAreaView edges={['top', 'bottom']} style={styles.modalPage}>
           <KeyboardAvoidingView
             style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
           >
             <View style={styles.modalHead}>
               <Text style={styles.headline}>Edit place.</Text>

@@ -210,7 +210,7 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
       </View>
     </ScrollView>
     <Modal transparent visible={!!sheet} animationType="slide" onRequestClose={() => !busy && setSheet(null)}>
-      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss" onPress={() => !busy && setSheet(null)} />
         <SafeAreaView edges={['bottom']} style={styles.modal}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>

@@ -123,7 +123,7 @@ export default function AllJourneys() {
               journey.is_checkin ? 'Quick check-in' : 'Journey';
             return <View key={journey.id} style={styles.recentRow}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title}`} style={styles.recentDetails}
-                onPress={() => router.replace({ pathname: '/journey/[id]', params: { id: journey.id } })}>
+                onPress={() => router.push({ pathname: '/journey/[id]', params: { id: journey.id } })}>
                 <RowIcon name="time-outline" />
                 <View style={styles.rowText}>
                   <Strong>{title}</Strong>
@@ -138,8 +138,8 @@ export default function AllJourneys() {
           {history && !history.journeys.length && !loadingHistory ? <Quiet>Your finished journeys will appear here.</Quiet> : null}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Quick check-in" style={styles.checkin}
-          onPress={() => depart.active ? router.replace({ pathname: '/journey/[id]', params: { id: depart.active.id } })
-            : router.replace('/quick-checkin')}>
+          onPress={() => depart.active ? router.push({ pathname: '/journey/[id]', params: { id: depart.active.id } })
+            : router.push('/quick-checkin')}>
           <RowIcon name="time-outline" />
           <View style={styles.rowText}>
             <Strong>Quick check-in</Strong><Quiet style={styles.detail}>Set a timer to check in.</Quiet>
