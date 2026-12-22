@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Circle, SavedTrip } from '../api';
-import { AvatarStack, Button, color, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SessionNotice } from '../components/SessionNotice';
+import { TimeWheelPicker } from '../components/TimeWheelPicker';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
 import { readJourneyPrefs } from '../user-preferences';
@@ -55,7 +56,6 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
     return () => { active = false; };
   }, [ownerId, trip]);
   const [eta, setEta] = useState(() => estimateArrival(trip?.estimated_minutes ?? 20));
-  const [etaDraft, setEtaDraft] = useState('');
   const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);
   const [from, setFrom] = useState<JourneyStop | null>(null);
   const [to, setTo] = useState<JourneyStop | null>(null);
@@ -70,7 +70,6 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
   const destination = trip?.destination_place ?? to?.place;
   const routeKey = JSON.stringify([origin, destination, mode]);
   const alertAt = eta + grace * 60_000;
-  const etaChoice = parseClockTime(etaDraft);
   const canDemoRoute = Boolean(isDemo && trip && !trip.origin_current && !trip.origin_place && !trip.destination_place);
   const canChangeSharing = canDemoRoute || circles.length > 0;
   const ready = trip ? !trip.origin_current || Boolean(from) : Boolean(from && to);
@@ -83,7 +82,6 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
 
   function toggleEditor(next: Editor) {
     action.clear();
-    if (next === 'eta') setEtaDraft(clockInput(eta));
     setEditor(current => current === next ? null : next);
   }
 
@@ -163,21 +161,21 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
         {mode === 'transit' ? <Quiet>Set your arrival time manually for Metro rides.</Quiet> :
           origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} setEta={setEta} /> :
           ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
-        <View style={styles.timing}>
-          <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
-          <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
+        <View style={styles.timingWrap}>
+          <View style={styles.timing}>
+            <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
+            <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
+          </View>
+          {editor === 'eta' ? <View style={styles.etaPopover}>
+            <View pointerEvents="none" style={styles.etaNotch} />
+            <TimeWheelPicker timestamp={eta} onChange={setEta} />
+          </View> : editor === 'grace' ? <View style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
+            {availableGrace.map(minutes => <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: minutes === grace }}
+              onPress={() => { setGrace(minutes); setEditor(null); }} style={[styles.graceChoice, minutes === grace && styles.selected]}>
+              <Strong style={styles.modeLabel}>{minutes} min</Strong>
+            </Pressable>)}
+          </View> : null}
         </View>
-        {editor === 'eta' ? <View style={styles.editor}>
-          <Field label="Arrival time (24-hour)" value={etaDraft} placeholder="19:20" maxLength={5} onChangeText={setEtaDraft} />
-          <Button label="Set arrival time" variant="secondary" disabled={etaChoice === null} onPress={() => {
-            if (etaChoice !== null) { setEta(etaChoice); setEditor(null); Keyboard.dismiss(); }
-          }} />
-        </View> : editor === 'grace' ? <View style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
-          {availableGrace.map(minutes => <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: minutes === grace }}
-            onPress={() => { setGrace(minutes); setEditor(null); }} style={[styles.graceChoice, minutes === grace && styles.selected]}>
-            <Strong style={styles.modeLabel}>{minutes} min</Strong>
-          </Pressable>)}
-        </View> : null}
         {circle ? <Quiet>Halo alerts {circle.name} if you miss the <Strong>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} check-in deadline.</Quiet> : null}
       </View>
 
@@ -226,23 +224,13 @@ function TimingField({ label, value, expanded, onPress }: { label: string; value
   return <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`} accessibilityState={{ expanded }}
     onPress={onPress} style={[styles.timeField, expanded && styles.selected]}>
     <Quiet>{label}</Quiet>
-    <View style={styles.timeValue}><Strong style={styles.timeNumber}>{value}</Strong><Icon name="chevron-down" size={15} tint={color.muted} /></View>
+    <View style={styles.timeValue}>
+      <Strong style={styles.timeNumber}>{value}</Strong>
+      <View style={expanded ? styles.chevronOpen : undefined}>
+        <Icon name="chevron-down" size={15} tint={expanded ? color.violet : color.muted} />
+      </View>
+    </View>
   </Pressable>;
-}
-
-function clockInput(timestamp: number) {
-  const date = new Date(timestamp);
-  return [date.getHours(), date.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
-}
-
-function parseClockTime(text: string) {
-  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
-  if (!match) return null;
-  const date = new Date();
-  const now = date.getTime();
-  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  if (date.getTime() <= now) date.setDate(date.getDate() + 1);
-  return date.getTime();
 }
 
 const styles = StyleSheet.create({
@@ -257,11 +245,39 @@ const styles = StyleSheet.create({
   selected: { borderColor: '#C9B7F1', backgroundColor: color.lilac },
   plate: { minHeight: 46, flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 11, borderWidth: 1, borderColor: color.line, borderRadius: 10, backgroundColor: '#FFFCFA' },
   plateText: { fontFamily: 'DMSans_700Bold', fontSize: 14, color: color.ink, paddingHorizontal: 10, minHeight: 44, minWidth: 0, flex: 1, textAlign: 'right' },
+  timingWrap: { gap: 0 },
   timing: { flexDirection: 'row', gap: 8 },
+  etaPopover: {
+    marginTop: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    shadowColor: '#2D2044',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  etaNotch: {
+    position: 'absolute',
+    top: -8,
+    left: '22%',
+    width: 14,
+    height: 14,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: color.line,
+    transform: [{ rotate: '45deg' }],
+  },
   timeField: { flex: 1, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: '#FFFCFA' },
   timeValue: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   timeNumber: { fontSize: 17, flexShrink: 1 },
-  editor: { borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: 12, padding: 11, gap: 7 },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
+  editor: { borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: 16, padding: 10, gap: 8 },
   graceOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingVertical: 4 },
   graceChoice: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1, borderColor: color.line, borderRadius: 22 },
   sharing: { borderTopWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 9 },
