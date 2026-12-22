@@ -156,7 +156,7 @@ def _query_overpass(lat, lon, radius, category):
             continue
         if not (isfinite(p_lat_f) and isfinite(p_lon_f)):
             continue
-        name = (tags.get("name") or tags.get("brand") or tags.get("operator") or _default_name(cat)).strip()
+        name = (tags.get("name:en") or tags.get("name") or tags.get("brand") or tags.get("operator") or _default_name(cat)).strip()
         dedupe_key = (name.lower(), round(p_lat_f, 3), round(p_lon_f, 3))
         if dedupe_key in seen:
             continue
@@ -210,7 +210,7 @@ def _fallback_photon_nearby(lat, lon, category, radius_meters=8000):
     results = []
     seen = set()
     for term, cat in queries:
-        params = urlencode({"q": term, "lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "limit": 6})
+        params = urlencode({"q": term, "lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "limit": 6, "lang": "en"})
         upstream = Request(f"{endpoint}?{params}", headers={"Accept": "application/json", "User-Agent": "Halo/1.0"})
         try:
             with urlopen(upstream, timeout=3.0) as response:
@@ -297,7 +297,7 @@ class PlaceSearchView(APIView):
         if not endpoint:
             raise PlaceSearchUnavailable()
 
-        params = urlencode({"q": search.validated_data["query"], "limit": 6})
+        params = urlencode({"q": search.validated_data["query"], "limit": 6, "lang": "en"})
         upstream = Request(f"{endpoint}?{params}", headers={"Accept": "application/json", "User-Agent": "Halo/1.0"})
         try:
             with urlopen(upstream, timeout=7) as response:
