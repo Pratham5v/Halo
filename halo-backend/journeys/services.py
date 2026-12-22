@@ -16,6 +16,7 @@ from accounts.models import DeviceInstallation
 from circles.models import Circle, Membership
 from followups.models import FollowUp
 from notifications.models import InboxItem, NotificationOutbox
+from sos.models import EmergencyContact
 
 from .models import IdempotentAction, Journey, JourneyEvent, JourneyRecipient, SavedTrip
 
@@ -30,16 +31,15 @@ class Conflict(APIException):
 
 def visible_journeys(user):
     received = JourneyRecipient.objects.filter(
-        user=user, revoked=False, journey__circle__memberships__user=user, journey__circle__memberships__active=True
+        user=user, revoked=False, user__is_active=True
     ).values("journey_id")
     return Journey.objects.filter(Q(sender=user) | Q(id__in=received))
 
 
 def recipient_ids(journey):
-    active_members = Membership.objects.filter(circle_id=journey.circle_id, active=True, user__is_active=True).values("user_id")
-    return JourneyRecipient.objects.filter(journey=journey, user_id__in=active_members, revoked=False).values_list(
-        "user_id", flat=True
-    )
+    return JourneyRecipient.objects.filter(
+        journey=journey, revoked=False, user__is_active=True
+    ).values_list("user_id", flat=True)
 
 
 def record_event(journey, kind, actor=None, data=None, audience=None):
@@ -87,7 +87,7 @@ def validate_eta(eta, now):
 def start_journey(
     sender, circle_id, saved_trip_id, eta, is_checkin=False, note="", *,
     grace_minutes=DEFAULT_GRACE_MINUTES, travel_mode="", vehicle_plate="", sharing_mode=Journey.SharingMode.UPDATES_ONLY,
-    origin_label=None, route=None, recipient_ids=None,
+    origin_label=None, route=None, recipient_ids=None, extra_recipient_ids=None,
 ):
     now = timezone.now()
     validate_eta(eta, now)
@@ -122,6 +122,21 @@ def start_journey(
         if not selected:
             raise ValidationError({"recipient_ids": "Choose at least one active member of this circle."})
         members = selected
+    if extra_recipient_ids:
+        sender_circle_ids = Membership.objects.filter(user=sender, active=True).values("circle_id")
+        other_circle_users = set(
+            Membership.objects.filter(circle_id__in=sender_circle_ids, active=True, user__is_active=True)
+            .exclude(user=sender)
+            .values_list("user_id", flat=True)
+        )
+        linked_contact_users = set(
+            EmergencyContact.objects.filter(owner=sender, halo_user__isnull=False, halo_user__is_active=True)
+            .exclude(halo_user=sender)
+            .values_list("halo_user_id", flat=True)
+        )
+        allowed_extras = other_circle_users | linked_contact_users
+        extras = [uid for uid in dict.fromkeys(extra_recipient_ids) if uid in allowed_extras and uid not in members]
+        members = members + extras
     journey = Journey(
         sender=sender, circle=circle, saved_trip=trip, expected_arrival_at=eta,
         alert_at=eta + timedelta(minutes=grace_minutes), started_at=now, is_checkin=is_checkin, note=note,

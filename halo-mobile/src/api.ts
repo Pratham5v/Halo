@@ -344,8 +344,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     report: (id: string) => request<ShiftReport>('/work/reports/' + encodeURIComponent(id) + '/'),
     journey: (id: string) => request<Journey>(`/journeys/${id}/`),
     saveRecentJourney: (id: string) => request<SavedTrip>(`/journeys/${id}/save/`, 'POST'),
-    start: (body: Schema['StartInput'] & { work_shift_id?: string; recipient_ids?: number[] }) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
-    startCheckin: (body: { circle_id: string; expected_arrival_at: string; is_checkin: true; note: string; recipient_ids?: number[] }) =>
+    start: (body: Schema['StartInput'] & { work_shift_id?: string; recipient_ids?: number[]; extra_recipient_ids?: number[] }) => request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
+    startCheckin: (body: { circle_id: string; expected_arrival_at: string; is_checkin: true; note: string; recipient_ids?: number[]; extra_recipient_ids?: number[] }) =>
       request<Schema['JourneyState']>('/journeys/', 'POST', body, true),
     eta: (id: string, expected_arrival_at: string) =>
       request<Schema['JourneyState']>(`/journeys/${id}/eta/`, 'POST', { expected_arrival_at }, true),

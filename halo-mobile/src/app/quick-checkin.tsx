@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { JourneySharingPicker } from '../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySharingPicker';
 import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong, Title } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
@@ -14,6 +14,7 @@ export default function QuickCheckin() {
   const [minutes, setMinutes] = useState('30');
   const [circleId, setCircleId] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
+  const [extraRecipientIds, setExtraRecipientIds] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -23,13 +24,21 @@ export default function QuickCheckin() {
   const retry = useRef<{ options: string; eta: string } | null>(null);
   const circles = data?.circles.filter(circle => circle.members.some(member => member.user_id !== data.me.id)) ?? [];
   const circle = circles.find(item => item.id === circleId) ?? circles[0];
+  const extraPeople = data
+    ? buildExtraPeople({
+        allCircles: circles,
+        emergencyContacts: data.emergencyContacts ?? [],
+        selectedCircle: circle,
+        ownerId: data.me.id,
+      })
+    : [];
   const duration = Number(minutes);
   const valid = Number.isInteger(duration) && duration >= 1 && duration <= 1439;
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const start = () => {
     if (!api || !circle || !valid) return;
     void action.run(async () => {
-      const options = JSON.stringify([circle.id, selectedMemberIds, duration, note.trim()]);
+      const options = JSON.stringify([circle.id, selectedMemberIds, extraRecipientIds, duration, note.trim()]);
       if (retry.current?.options !== options) retry.current = { options, eta: new Date(Date.now() + duration * 60000).toISOString() };
       const result = await api.startCheckin({
         circle_id: circle.id,
@@ -37,6 +46,7 @@ export default function QuickCheckin() {
         is_checkin: true,
         note: note.trim(),
         ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
+        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
       });
       retry.current = null;
       void refresh();
@@ -73,14 +83,20 @@ export default function QuickCheckin() {
             selectedCircle={circle}
             ownerId={data.me.id}
             selectedMemberIds={selectedMemberIds}
+            extraPeople={extraPeople}
+            extraRecipientIds={extraRecipientIds}
             onSelectCircle={id => {
               setCircleId(id);
               setSelectedMemberIds([]);
+              setExtraRecipientIds([]);
             }}
             onToggleMember={userId => {
               setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
             }}
             onSelectWholeCircle={() => setSelectedMemberIds([])}
+            onToggleExtra={userId => {
+              setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            }}
           />
         ) : <Quiet>Add someone to a circle before starting a check-in.</Quiet>}
       </Section>

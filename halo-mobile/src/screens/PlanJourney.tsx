@@ -4,7 +4,7 @@ import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View
 
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
-import { JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SessionNotice } from '../components/SessionNotice';
 import { TimeWheelPicker } from '../components/TimeWheelPicker';
@@ -53,6 +53,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   const [plate, setPlate] = useState(initialDraft?.plate ?? '');
   const [selectedCircle, setSelectedCircle] = useState(initialDraft?.selectedCircle || circleId || trip?.default_circle_id || '');
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>(initialDraft?.selectedMemberIds ?? []);
+  const [extraRecipientIds, setExtraRecipientIds] = useState<number[]>(initialDraft?.extraRecipientIds ?? []);
   const [shareRoute, setShareRoute] = useState(initialDraft?.shareRoute ?? false);
   const [grace, setGrace] = useState(initialDraft?.grace ?? trip?.default_grace_minutes ?? 10);
   useEffect(() => {
@@ -75,7 +76,17 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   const activeMembers = selectedMemberIds.length
     ? allCircleMembers.filter(member => selectedMemberIds.includes(member.user_id))
     : allCircleMembers;
-  const people = activeMembers.map(member => member.name || 'Circle member');
+  const extraPeople = buildExtraPeople({
+    allCircles: circles,
+    emergencyContacts: data?.emergencyContacts ?? [],
+    selectedCircle: circle,
+    ownerId,
+  });
+  const activeExtras = extraPeople.filter(person => extraRecipientIds.includes(person.userId));
+  const people = [
+    ...activeMembers.map(member => member.name || 'Circle member'),
+    ...activeExtras.map(person => person.name),
+  ];
   const showPlate = mode === 'transit' || mode === 'cab';
   const normalizedPlate = plate.trim().toUpperCase();
   const validPlate = !showPlate || /^[A-Z0-9 -]*$/.test(normalizedPlate);
@@ -107,6 +118,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         work_shift_id: data?.shift?.id,
         circle_id: circle.id,
         ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
+        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
         ...(trip ? { saved_trip_id: trip.id, ...(trip.origin_current && from ? { origin_label: from.label } : {}) }
           : from && to ? { route: {
             origin_label: from.label, origin_place: from.place,
@@ -198,7 +210,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         <AvatarStack names={people} />
         <View style={styles.sharingText}>
           <Strong>{circle?.name ?? 'Choose a circle'}</Strong>
-          <Quiet>{formatSharingSummary({ circle, ownerId, selectedMemberIds, shareRoute, hasCircles: circles.length > 0 })}</Quiet>
+          <Quiet>{formatSharingSummary({ circle, ownerId, selectedMemberIds, extraPeople, extraRecipientIds, shareRoute, hasCircles: circles.length > 0 })}</Quiet>
         </View>
         {canChangeSharing ? <Button label={editor === 'sharing' ? 'Done' : circle ? 'Change' : 'Choose'} variant="link" style={styles.change}
           onPress={() => toggleEditor('sharing')} /> : !circle ? <Button label="Circles" variant="link" style={styles.change}
@@ -210,6 +222,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
               plate,
               selectedCircle,
               selectedMemberIds,
+              extraRecipientIds,
               shareRoute,
               grace,
               eta,
@@ -226,15 +239,21 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           selectedCircle={circle}
           ownerId={ownerId}
           selectedMemberIds={selectedMemberIds}
+          extraPeople={extraPeople}
+          extraRecipientIds={extraRecipientIds}
           onSelectCircle={id => {
             setSelectedCircle(id);
             setSelectedMemberIds([]);
+            setExtraRecipientIds([]);
             setShareRoute(false);
           }}
           onToggleMember={userId => {
             setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
           }}
           onSelectWholeCircle={() => setSelectedMemberIds([])}
+          onToggleExtra={userId => {
+            setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+          }}
           canDemoRoute={canDemoRoute}
           shareRoute={shareRoute}
           onChangeShareRoute={setShareRoute}

@@ -131,6 +131,9 @@ class StartInput(EtaInput):
     recipient_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), required=False, allow_empty=True
     )
+    extra_recipient_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, allow_empty=True
+    )
     saved_trip_id = serializers.UUIDField(required=False)
     origin_label = serializers.CharField(max_length=120, required=False)
     route = PlannedRouteSerializer(required=False)
@@ -444,6 +447,7 @@ class JourneyListView(generics.ListAPIView):
             travel_mode=data.get("travel_mode", ""), vehicle_plate=data["vehicle_plate"], sharing_mode=data["sharing_mode"],
             origin_label=data.get("origin_label"), route=data.get("route"),
             recipient_ids=data.get("recipient_ids"),
+            extra_recipient_ids=data.get("extra_recipient_ids"),
         )
         if data.get("work_shift_id"):
             from .work_inbox import assign_commute

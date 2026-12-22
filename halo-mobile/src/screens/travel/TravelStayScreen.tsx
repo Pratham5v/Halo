@@ -15,7 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import type { Place } from '../../api';
-import { JourneySharingPicker, formatSharingSummary } from '../../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../../components/JourneySharingPicker';
 import {
   TravelGlyph,
   TravelHeader,
@@ -85,6 +85,7 @@ export function TravelStayScreen() {
   const [sharingOpen, setSharingOpen] = useState(false);
   const [selectedCircleId, setSelectedCircleId] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
+  const [extraRecipientIds, setExtraRecipientIds] = useState<number[]>([]);
   const [addressCopied, setAddressCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -177,12 +178,23 @@ export function TravelStayScreen() {
     personalCircles.find(c => audience.selectedCircleIds.includes(c.id)) ??
     personalCircles[0] ??
     undefined;
-  const circleMemberNames = primaryCircle
-    ? primaryCircle.members
-        .filter(m => m.user_id !== data?.me.id)
-        .filter(m => selectedMemberIds.length === 0 || selectedMemberIds.includes(m.user_id))
-        .map(m => m.name)
+  const extraPeople = data
+    ? buildExtraPeople({
+        allCircles: personalCircles,
+        emergencyContacts: data.emergencyContacts ?? [],
+        selectedCircle: primaryCircle,
+        ownerId: data.me.id,
+      })
     : [];
+  const circleMemberNames = [
+    ...(primaryCircle
+      ? primaryCircle.members
+          .filter(m => m.user_id !== data?.me.id)
+          .filter(m => selectedMemberIds.length === 0 || selectedMemberIds.includes(m.user_id))
+          .map(m => m.name)
+      : []),
+    ...extraPeople.filter(p => extraRecipientIds.includes(p.userId)).map(p => p.name),
+  ];
 
   const arrivalTime = etaMinutes === null ? null : new Date(nowMs + etaMinutes * 60_000).toLocaleTimeString([], {
     hour: 'numeric',
@@ -208,6 +220,7 @@ export function TravelStayScreen() {
       const result = await api.start({
         circle_id: primaryCircle.id,
         ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
+        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
         route: {
           origin_label: localOrigin.name || 'Current location',
           origin_place: localOrigin,
@@ -355,7 +368,7 @@ export function TravelStayScreen() {
             </Strong>
             <Quiet style={{ fontSize: 12.5 }}>
               {primaryCircle && data
-                ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
+                ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
                 : 'Uses your Halo live Journey tracker once a circle is added'}
             </Quiet>
           </View>
@@ -369,14 +382,20 @@ export function TravelStayScreen() {
             selectedCircle={primaryCircle}
             ownerId={data.me.id}
             selectedMemberIds={selectedMemberIds}
+            extraPeople={extraPeople}
+            extraRecipientIds={extraRecipientIds}
             onSelectCircle={id => {
               setSelectedCircleId(id);
               setSelectedMemberIds([]);
+              setExtraRecipientIds([]);
             }}
             onToggleMember={userId => {
               setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
             }}
             onSelectWholeCircle={() => setSelectedMemberIds([])}
+            onToggleExtra={userId => {
+              setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            }}
           />
         ) : null}
 

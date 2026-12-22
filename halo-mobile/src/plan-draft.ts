@@ -8,6 +8,7 @@ export type PlanDraft = {
   plate: string;
   selectedCircle: string;
   selectedMemberIds?: number[];
+  extraRecipientIds?: number[];
   shareRoute: boolean;
   grace: number;
   eta: number;
