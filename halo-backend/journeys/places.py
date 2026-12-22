@@ -25,7 +25,7 @@ class NearbyInput(serializers.Serializer):
     latitude = serializers.FloatField(min_value=-90, max_value=90)
     longitude = serializers.FloatField(min_value=-180, max_value=180)
     category = serializers.ChoiceField(
-        choices=("all", "fuel", "food", "rest", "medical"),
+        choices=("all", "fuel", "food", "rest", "medical", "police", "hospital", "public_place", "help"),
         default="all",
         required=False,
     )
@@ -63,6 +63,27 @@ def _overpass_filter(category):
         return ['node["tourism"~"^(hotel|hostel|guest_house)$"]', 'node["highway"~"^(rest_area|services)$"]']
     if category == "medical":
         return ['node["amenity"~"^(hospital|clinic|pharmacy)$"]', 'way["amenity"~"^(hospital|clinic|pharmacy)$"]']
+    if category == "police":
+        return ['node["amenity"="police"]', 'way["amenity"="police"]']
+    if category == "hospital":
+        return ['node["amenity"~"^(hospital|clinic)$"]', 'way["amenity"~"^(hospital|clinic)$"]']
+    if category == "public_place":
+        return [
+            'node["shop"="mall"]',
+            'way["shop"="mall"]',
+            'node["amenity"~"^(fire_station|townhall|library|marketplace|bus_station)$"]',
+            'node["railway"="station"]',
+        ]
+    if category == "help":
+        return [
+            'node["amenity"="police"]',
+            'way["amenity"="police"]',
+            'node["amenity"~"^(hospital|clinic)$"]',
+            'way["amenity"~"^(hospital|clinic)$"]',
+            'node["shop"="mall"]',
+            'node["amenity"~"^(fire_station|bus_station)$"]',
+            'node["railway"="station"]',
+        ]
     return [
         'node["amenity"="fuel"]',
         'node["amenity"~"^(cafe|restaurant|fast_food)$"]',
@@ -76,12 +97,18 @@ def _classify_osm_tags(tags):
     amenity = (tags.get("amenity") or "").lower()
     tourism = (tags.get("tourism") or "").lower()
     highway = (tags.get("highway") or "").lower()
+    if amenity == "police":
+        return "police", "Police"
+    if amenity in ("hospital", "clinic"):
+        return "hospital", "24h care" if tags.get("opening_hours") == "24/7" else "Hospital"
+    if amenity == "pharmacy":
+        return "medical", "24h care" if tags.get("opening_hours") == "24/7" else "Medical"
+    if amenity in ("fire_station", "townhall", "library", "marketplace", "bus_station") or tags.get("shop") == "mall" or tags.get("railway") == "station":
+        return "public_place", "Public place"
     if amenity == "fuel":
         return "fuel", "Fuel"
     if amenity in ("cafe", "restaurant", "fast_food"):
         return "food", "Food"
-    if amenity in ("hospital", "clinic", "pharmacy"):
-        return "medical", "24h care" if tags.get("opening_hours") == "24/7" else "Medical"
     if tourism in ("hotel", "hostel", "guest_house") or highway in ("rest_area", "services"):
         return "rest", "Rest"
     return None, ""
@@ -93,6 +120,9 @@ def _default_name(cat):
         "food": "Roadside cafe",
         "rest": "Rest stop",
         "medical": "Medical care",
+        "police": "Police station",
+        "hospital": "Hospital / clinic",
+        "public_place": "Public place",
     }.get(cat, "Nearby place")
 
 

@@ -711,7 +711,12 @@ export const NearbyPlacesMap = memo(function NearbyPlacesMap({
           id: place.id,
           coordinate: [place.longitude, place.latitude],
           selected: place.id === selectedId,
-          kind: place.category,
+          kind:
+            place.category === 'police' || place.category === 'public_place'
+              ? 'stop'
+              : place.category === 'hospital'
+                ? 'medical'
+                : place.category,
         }))}
         onMarkerPress={onSelect}
         bottomPadding={40}

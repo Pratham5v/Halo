@@ -1,37 +1,160 @@
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Button, color, Dock, Icon, Page, Quiet, Strong, Title } from '../components/ui';
+import { useSampleData, type NearbyTravelPlace } from '../api';
+import { NearbyHelpRealMap } from '../components/NearbyHelpRealMap';
+import { Button, color, Dock, Icon, Notice, Page, Quiet, Strong, Title } from '../components/ui';
+import { findCurrentCoordinate } from '../foreground-place';
+import { gurgaonPlaces } from '../nearby-places';
+import { useSession } from '../session';
 
-import { gurgaonPlaces, type Category, type NearbyPlace } from '../nearby-places';
-
-type Filter = Category | 'all';
+type Filter = 'help' | 'police' | 'hospital' | 'public_place';
 type PlaceActionLabel = 'Call' | 'Directions';
 
 const filters: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
+  { id: 'help', label: 'All' },
   { id: 'police', label: 'Police' },
   { id: 'hospital', label: 'Hospitals' },
   { id: 'public_place', label: 'Public places' },
 ];
-const categories: Record<Category, { label: string; ink: string }> = {
-  police: { label: 'Police', ink: '#503681' },
-  hospital: { label: 'Hospital', ink: '#774C69' },
-  public_place: { label: 'Public place', ink: '#36645A' },
+
+const categoryLabels: Record<string, string> = {
+  police: 'Police',
+  hospital: 'Hospital',
+  medical: 'Hospital / clinic',
+  public_place: 'Public place',
 };
+
 const BRICK = '#AE301D';
-const MAP_HEIGHT = 174;
-const MAP_ORIGIN_Y = 65;
+
+function isInUAE(lat: number, lon: number) {
+  return lat >= 22.5 && lat <= 26.2 && lon >= 51.5 && lon <= 56.5;
+}
+
+const DEV_SAMPLE_PLACES: NearbyTravelPlace[] = gurgaonPlaces.map(place => ({
+  id: place.id,
+  name: place.name,
+  category: place.category,
+  address: place.address,
+  phone: place.phone,
+  latitude: 28.42 + (place.marker[1] - 70) * 0.0007,
+  longitude: 77.05 + (place.marker[0] - 0.5) * 0.08,
+  distance_km: place.distanceKm,
+  distance_label: `${place.distanceKm.toFixed(1)} km`,
+  detour_label: place.hours,
+  subtitle: place.hours,
+}));
 
 export function NearbyHelp({ onBack }: { onBack: () => void }) {
+  const { api } = useSession();
   const narrow = useWindowDimensions().width < 360;
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('help');
   const [selection, setSelection] = useState<string | null>(null);
+  const [coords, setCoords] = useState<[number, number] | null>(null);
+  const [locationError, setLocationError] = useState('');
+  const [places, setPlaces] = useState<NearbyTravelPlace[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusNote, setStatusNote] = useState('Finding your location…');
   const [actionError, setActionError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+  const cacheRef = useRef<Map<string, NearbyTravelPlace[]>>(new Map());
 
-  const places = filter === 'all' ? gurgaonPlaces : gurgaonPlaces.filter(place => place.category === filter);
-  const selectedPlaceId = selection ?? places[0]?.id;
+  const emergencyNumber = coords && isInUAE(coords[1], coords[0]) ? '999' : '112';
+
+  useEffect(() => {
+    let active = true;
+    void findCurrentCoordinate()
+      .then(pos => {
+        if (!active) return;
+        setCoords([pos.longitude, pos.latitude]);
+      })
+      .catch(err => {
+        if (!active) return;
+        if (useSampleData) {
+          setCoords([77.05, 28.42]);
+          setPlaces(DEV_SAMPLE_PLACES);
+          setStatusNote('Dev sample places (GPS unavailable)');
+        } else {
+          setCoords(null);
+          setPlaces([]);
+          setLocationError(err instanceof Error ? err.message : 'Turn on location services to find nearby help.');
+          setStatusNote('Location off');
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retryKey]);
+
+  useEffect(() => {
+    if (!coords) return;
+    const cached = cacheRef.current.get(filter);
+    if (cached) {
+      setPlaces(cached);
+      setStatusNote('Live near your location');
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    const [lon, lat] = coords;
+    async function load() {
+      setLoading(true);
+      setActionError('');
+      setStatusNote('Searching nearby…');
+      if (api) {
+        try {
+          const found = await api.nearbyTravelPlaces({
+            latitude: lat,
+            longitude: lon,
+            category: filter,
+            radius_meters: 9000,
+          });
+          if (!active) return;
+          cacheRef.current.set(filter, found);
+          setPlaces(found);
+          setStatusNote(found.length ? 'Live near your location' : 'No listed places within 9 km');
+          setLoading(false);
+          return;
+        } catch {
+          if (!active) return;
+          if (useSampleData) {
+            const sample = filter === 'help'
+              ? DEV_SAMPLE_PLACES
+              : DEV_SAMPLE_PLACES.filter(p => p.category === filter);
+            setPlaces(sample);
+            setStatusNote('Dev sample places (offline)');
+            setLoading(false);
+            return;
+          }
+          setPlaces([]);
+          setActionError('Couldn’t load nearby places right now. Check your connection and try again.');
+          setStatusNote('Unavailable');
+          setLoading(false);
+          return;
+        }
+      }
+      if (!active) return;
+      if (useSampleData) {
+        const sample = filter === 'help'
+          ? DEV_SAMPLE_PLACES
+          : DEV_SAMPLE_PLACES.filter(p => p.category === filter);
+        setPlaces(sample);
+        setStatusNote('Dev sample places');
+      } else {
+        setPlaces([]);
+        setStatusNote('Sign in to search nearby');
+      }
+      setLoading(false);
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [api, coords, filter, retryKey]);
+
+  const selectedPlaceId = selection && places.some(p => p.id === selection) ? selection : places[0]?.id;
 
   function openLink(url: string, error: string) {
     setActionError('');
@@ -39,31 +162,35 @@ export function NearbyHelp({ onBack }: { onBack: () => void }) {
   }
 
   function callEmergencyServices() {
-    openLink('tel:112', 'Halo couldn’t open the dialer. Dial 112 directly from your phone.');
+    openLink(`tel:${emergencyNumber}`, `Halo couldn’t open the dialer. Dial ${emergencyNumber} directly from your phone.`);
   }
 
-  function openPlace(place: NearbyPlace, action: PlaceActionLabel) {
+  function openPlace(place: NearbyTravelPlace, action: PlaceActionLabel) {
     setSelection(place.id);
     if (action === 'Call') {
+      if (!place.phone) return;
       openLink(`tel:${place.phone}`, `Halo couldn’t open the dialer. You can dial ${place.phone} directly.`);
       return;
     }
-    const destination = encodeURIComponent(`${place.name}, ${place.address}`);
-    openLink(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, 'Halo couldn’t open Google Maps.');
+    const destination = `${place.latitude},${place.longitude}`;
+    openLink(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`, 'Halo couldn’t open Google Maps.');
   }
 
   return (
     <Page onBack={onBack} contentStyle={styles.body} footer={
-      <Dock><Button label="Call 112" variant="danger" icon="call-outline" style={styles.emergency}
-        onPress={callEmergencyServices} /></Dock>
+      <Dock>
+        <Button label={`Call ${emergencyNumber}`} variant="danger" icon="call-outline" style={styles.emergency}
+          onPress={callEmergencyServices} />
+      </Dock>
     }>
       <View style={styles.heading}>
         <Title compact>Nearby help</Title>
         <View style={styles.status}>
           <Icon name="locate-outline" size={15} tint="#554577" />
-          <Quiet>Gurgaon</Quiet>
+          <Quiet>{statusNote}</Quiet>
         </View>
       </View>
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         contentContainerStyle={[styles.filters, narrow && styles.filtersNarrow]}>
         {filters.map(({ id, label }) => (
@@ -76,44 +203,76 @@ export function NearbyHelp({ onBack }: { onBack: () => void }) {
           </Pressable>
         ))}
       </ScrollView>
-      {actionError ? <View accessibilityLiveRegion="polite"><Quiet style={styles.actionError}>{actionError}</Quiet></View> : null}
-      <NearbyMap places={places} selectedPlaceId={selectedPlaceId} />
+
+      <Notice text={locationError || actionError} />
+      {locationError ? (
+        <Button label="Try again" variant="secondary" onPress={() => {
+          cacheRef.current.clear();
+          setLocationError('');
+          setLoading(true);
+          setStatusNote('Finding your location…');
+          setRetryKey(k => k + 1);
+        }} />
+      ) : null}
+
+      <NearbyHelpRealMap
+        center={coords}
+        places={places}
+        selectedPlaceId={selectedPlaceId}
+        onSelect={setSelection}
+      />
+
       <View style={styles.list}>
         <View style={styles.listHeader}>
-          <Strong style={styles.listTitle}>Places in Gurgaon</Strong>
-          <Quiet style={styles.meta}>By road from Sector 49</Quiet>
+          <Strong style={styles.listTitle}>Nearby places</Strong>
+          {loading ? (
+            <ActivityIndicator size="small" color={color.violet} />
+          ) : (
+            <Quiet style={styles.meta}>{places.length} found</Quiet>
+          )}
         </View>
-        {places.map(place => (
-          <PlaceRow key={place.id} place={place} selected={selectedPlaceId === place.id}
-            onSelect={() => setSelection(place.id)}
-            onAction={action => openPlace(place, action)} />
-        ))}
+
+        {!loading && places.length === 0 && !locationError ? (
+          <View style={styles.emptyCard}>
+            <Quiet>No matching places found within 9 km. Try another filter or refresh.</Quiet>
+            <Button label="Refresh" variant="secondary" onPress={() => { cacheRef.current.delete(filter); setRetryKey(k => k + 1); }} />
+          </View>
+        ) : (
+          places.map(place => (
+            <PlaceRow
+              key={place.id}
+              place={place}
+              selected={selectedPlaceId === place.id}
+              onSelect={() => setSelection(place.id)}
+              onAction={action => openPlace(place, action)}
+            />
+          ))
+        )}
       </View>
     </Page>
   );
 }
 
 function PlaceRow({ place, selected, onSelect, onAction }: {
-  place: NearbyPlace;
+  place: NearbyTravelPlace;
   selected: boolean;
   onSelect: () => void;
   onAction: (action: PlaceActionLabel) => void;
 }) {
-  const category = categories[place.category];
+  const label = categoryLabels[place.category] ?? 'Nearby place';
 
   return (
     <View style={[styles.card, selected && styles.cardSelected]}>
       <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onSelect}
         style={({ pressed }) => [styles.placeInfo, pressed && styles.pressed]}>
         <Strong style={styles.placeName}>{place.name}</Strong>
-        <Quiet style={styles.meta}>{category.label} · {place.distanceKm.toFixed(1)} km</Quiet>
-        <View style={styles.hours}>
-          <View style={styles.hoursDot} />
-          <Quiet style={styles.meta}>{place.hours}</Quiet>
-        </View>
+        <Quiet style={styles.meta}>{label} · {place.distance_label || `${place.distance_km.toFixed(1)} km`}</Quiet>
+        {place.subtitle || place.address ? (
+          <Quiet style={styles.meta}>{place.subtitle || place.address}</Quiet>
+        ) : null}
       </Pressable>
       <View style={styles.placeActions}>
-        <PlaceAction label="Call" name={place.name} onPress={() => onAction('Call')} />
+        {place.phone ? <PlaceAction label="Call" name={place.name} onPress={() => onAction('Call')} /> : null}
         <PlaceAction label="Directions" name={place.name} onPress={() => onAction('Directions')} />
       </View>
     </View>
@@ -130,62 +289,42 @@ function PlaceAction({ label, name, onPress }: { label: PlaceActionLabel; name: 
   );
 }
 
-function NearbyMap({ places, selectedPlaceId }: { places: NearbyPlace[]; selectedPlaceId?: string }) {
-  const [width, setWidth] = useState(340);
-
-  return (
-    <View style={styles.map} accessible accessibilityLabel="Illustrated overview of listed places in Gurgaon"
-      onLayout={event => { if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width); }}>
-      <Svg width="100%" height="100%" viewBox={`0 ${MAP_ORIGIN_Y - MAP_HEIGHT / 2} ${width} ${MAP_HEIGHT}`} aria-hidden>
-        <G transform={`scale(${width / 340} 1)`}>
-          <Path d="M-10 98C57 55 110 105 175 87S290 21 350 42" fill="none" stroke="#DAD0EB" strokeWidth={14} />
-          <Path d="M-5 4C89 13 171 -4 350 -10M-5 36C96 52 143 12 350 20M-5 74C83 66 151 56 350 69
-            M-5 114C129 107 218 126 350 94M-5 145C104 132 228 153 350 123
-            M50-28L55-5C60 40 43 92 67 140L74 158M131-28L128-5C120 45 142 85 131 140L128 158
-            M204-28L210-5C220 49 192 87 202 140L205 158M299-28L285-5C261 45 283 85 274 140L271 158"
-          fill="none" stroke="#FFFCFB" strokeWidth={2.5} />
-        </G>
-        {places.map(place => {
-          const [fraction, y] = place.marker;
-          const category = categories[place.category];
-          const selected = selectedPlaceId === place.id;
-          return <G key={place.id} transform={`translate(${fraction * width} ${y})`}>
-            {selected && <Circle r={17} fill="#A289DE" opacity={0.22} />}
-            <Circle r={selected ? 8 : 6} fill={selected ? color.violet : category.ink} stroke="#FFFFFF" strokeWidth={2} />
-          </G>;
-        })}
-      </Svg>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  body: { gap: 12, paddingTop: 2, paddingBottom: 16 },
-  heading: { gap: 5 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  filters: { gap: 6, alignItems: 'center' },
-  filtersNarrow: { gap: 4 },
-  chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: color.line, backgroundColor: color.white,
-    borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  chipSelected: { borderColor: color.violet, backgroundColor: color.violet },
-  chipNarrow: { paddingHorizontal: 6 },
-  pressed: { opacity: 0.65 },
-  map: { height: MAP_HEIGHT, borderRadius: 18, overflow: 'hidden', backgroundColor: '#EAE3F1' },
-  list: { gap: 8 },
-  listHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, marginBottom: 2 },
-  listTitle: { fontSize: 15 },
-  card: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10,
-    borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: color.white },
-  cardSelected: { borderColor: color.violet },
-  placeInfo: { flex: 1, minWidth: 120, gap: 2 },
-  placeName: { fontSize: 14, lineHeight: 18 },
-  meta: { fontSize: 12, lineHeight: 16 },
-  hours: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  hoursDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#247259' },
-  placeActions: { flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 'auto' },
-  placeAction: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.lilac,
-    alignItems: 'center', justifyContent: 'center' },
-  directionsAction: { backgroundColor: color.violet },
-  actionError: { color: color.red },
+  body: { gap: 14 },
+  heading: { gap: 4 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  filters: { gap: 7, paddingVertical: 2 },
+  filtersNarrow: { gap: 6 },
+  chip: {
+    minHeight: 40, paddingHorizontal: 14, borderRadius: 20,
+    backgroundColor: '#F3EDF8', borderWidth: 1, borderColor: color.line,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  chipNarrow: { paddingHorizontal: 11, minHeight: 38 },
+  chipSelected: { backgroundColor: color.violet, borderColor: color.violet },
+  list: { gap: 9 },
+  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  listTitle: { fontSize: 16 },
+  meta: { fontSize: 13 },
+  emptyCard: {
+    borderWidth: 1, borderColor: color.line, borderRadius: 16, padding: 14,
+    backgroundColor: '#FFFCFA', gap: 10,
+  },
+  card: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    borderWidth: 1, borderColor: color.line, borderRadius: 16, padding: 12,
+    backgroundColor: '#FFFCFA',
+  },
+  cardSelected: { borderColor: '#C9B7F1', backgroundColor: '#F7F3FC' },
+  placeInfo: { flex: 1, gap: 2 },
+  placeName: { fontSize: 15.5 },
+  placeActions: { flexDirection: 'row', gap: 7 },
+  placeAction: {
+    width: 42, height: 42, borderRadius: 21,
+    borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  directionsAction: { backgroundColor: color.violet, borderColor: color.violet },
   emergency: { backgroundColor: BRICK },
+  pressed: { opacity: 0.72 },
 });
