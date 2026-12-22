@@ -209,6 +209,15 @@ function PlanForm({ trip, circles, circleId, ownerId, showSharing, back }: {
           </> : null}
         </View>
       ) : null}
+
+      <View style={styles.route}>
+        <Row
+          title="Pocket check"
+          detail="Keys, wallet, charger & ID before leaving"
+          leading={<Icon name="checkmark-circle-outline" size={18} tint={color.violet} />}
+          onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
+        />
+      </View>
     </Page>
   );
 }

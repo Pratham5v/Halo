@@ -121,7 +121,7 @@ function JourneyContent({ id }: { id?: string }) {
   const expected = formatTime(trip.expected_arrival_at);
   const quick = Boolean(trip.is_checkin);
   const goingHome = !quick && (!trip.saved_trip || trip.saved_trip.destination_label.toLowerCase() === 'home');
-  if (owner && arrival && goingHome) {
+  if (owner && arrival) {
     return <HomeSafe trip={trip} onDone={() => router.dismissTo('/')} />;
   }
   const routeShared = trip.sharing_mode === 'demo_route';

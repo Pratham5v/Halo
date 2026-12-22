@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,24 +10,68 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import type { TravelPocketCheckItemRecord } from '../../api';
 import { TravelGlyph, TravelHeader } from '../../components/TravelChrome';
 import { Icon, Quiet, Strong, color } from '../../components/ui';
+import {
+  DEFAULT_DAILY_POCKET_CHECKLIST,
+  readDailyPocketChecklist,
+  saveDailyPocketChecklist,
+} from '../../daily-pocket-check';
+import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
 
 type GroupId = 'departure' | 'stepping_out';
 
 export function TravelPocketCheckScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const isDaily = params.mode === 'daily';
+  const { data } = useSession();
+  const userId = data?.me.id;
   const {
     palette,
-    pocketChecklist,
-    togglePocketCheckItem,
-    addPocketCheckItem,
-    removePocketCheckItem,
-    resetPocketCheckGroup,
+    pocketChecklist: travelChecklist,
+    togglePocketCheckItem: toggleTravelItem,
+    addPocketCheckItem: addTravelItem,
+    removePocketCheckItem: removeTravelItem,
+    resetPocketCheckGroup: resetTravelGroup,
   } = useTravelMode();
+
+  const [dailyList, setDailyList] = useState<TravelPocketCheckItemRecord[]>(DEFAULT_DAILY_POCKET_CHECKLIST);
+  useEffect(() => {
+    if (!isDaily || userId === undefined) return;
+    let active = true;
+    void readDailyPocketChecklist(userId).then(stored => {
+      if (active) setDailyList(stored);
+    });
+    return () => { active = false; };
+  }, [isDaily, userId]);
+
+  const persistDaily = async (updater: (prev: TravelPocketCheckItemRecord[]) => TravelPocketCheckItemRecord[]) => {
+    setDailyList(prev => {
+      const next = updater(prev);
+      if (userId !== undefined) void saveDailyPocketChecklist(userId, next).catch(() => undefined);
+      return next;
+    });
+  };
+
+  const pocketChecklist = isDaily ? dailyList : travelChecklist;
+  const togglePocketCheckItem = isDaily
+    ? (id: string) => persistDaily(prev => prev.map(i => (i.id === id ? { ...i, checked: !i.checked } : i)))
+    : toggleTravelItem;
+  const addPocketCheckItem = isDaily
+    ? (label: string, grp: GroupId) =>
+        persistDaily(prev => [...prev, { id: `dp-${Date.now()}`, label, group: grp, checked: false }])
+    : addTravelItem;
+  const removePocketCheckItem = isDaily
+    ? (id: string) => persistDaily(prev => prev.filter(i => i.id !== id))
+    : removeTravelItem;
+  const resetPocketCheckGroup = isDaily
+    ? (grp: GroupId) => persistDaily(prev => prev.map(i => (i.group === grp ? { ...i, checked: false } : i)))
+    : resetTravelGroup;
 
   const [group, setGroup] = useState<GroupId>('departure');
   const [draft, setDraft] = useState('');
@@ -82,14 +126,16 @@ export function TravelPocketCheckScreen() {
               </View>
             </View>
             <Quiet style={styles.lede}>
-              Small things people forget. Saved on your phone for future trips.
+              {isDaily
+                ? 'Small things you take every day. Saved privately on your phone.'
+                : 'Small things people forget. Saved on your phone for future trips.'}
             </Quiet>
           </View>
 
           <View style={styles.groupRow}>
             {([
-              { id: 'departure' as const, label: 'Before leaving' },
-              { id: 'stepping_out' as const, label: 'Stepping out' },
+              { id: 'departure' as const, label: isDaily ? 'Before stepping out' : 'Before leaving' },
+              { id: 'stepping_out' as const, label: isDaily ? 'For the ride home' : 'Stepping out' },
             ]).map(tab => {
               const active = group === tab.id;
               return (

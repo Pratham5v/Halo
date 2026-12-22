@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -104,6 +105,16 @@ export function LiveJourney({
             </View>
           </View>
           {children}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
+            style={({ pressed }) => [styles.pocketRow, pressed && styles.pressed]}
+          >
+            <Icon name="checkmark-circle-outline" size={18} tint={color.violet} />
+            <Strong style={{ flex: 1, fontSize: 14 }}>Pocket check</Strong>
+            <Quiet style={{ fontSize: 12 }}>Keys, ID &amp; phone</Quiet>
+            <Icon name="chevron-forward" size={15} tint={color.muted} />
+          </Pressable>
         </View>
       </ScrollView>
       <Dock>
@@ -183,5 +194,6 @@ const styles = StyleSheet.create({
   sharingTitle: { color: ink, fontSize: 14 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   privacyText: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  pocketRow: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, minHeight: 46 },
   arrive: { minHeight: 54, borderRadius: 15 },
 });

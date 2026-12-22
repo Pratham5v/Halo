@@ -1,9 +1,13 @@
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
+import { TravelPostcardSheet } from '../components/TravelPostcardSheet';
 import { AvatarStack, Button, Dock, Icon } from '../components/ui';
+import { useSession } from '../session';
 
 const ink = '#121936';
 const muted = '#565373';
@@ -11,11 +15,30 @@ const violet = '#4527E7';
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
 export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }) {
+  const { api, data, refresh } = useSession();
+  const [postcardOpen, setPostcardOpen] = useState(false);
+  const [postcardSent, setPostcardSent] = useState(false);
+  const autoSavedRef = useRef(false);
   const { width, height } = useWindowDimensions();
-  const compact = height < 720;
-  const room = Math.min(1.4, Math.max(0, (height - 724) / 120));
-  const size = Math.min(compact ? 188 : 256 + room * 14, width * 0.72);
-  const detailSpacing = { minHeight: 59 + room * 19, paddingVertical: 11 + room * 6 };
+
+  // For new users, automatically save their first 2 unique completed trips as Daybook quick chips.
+  useEffect(() => {
+    if (autoSavedRef.current || !api || !data) return;
+    if (trip.is_checkin || trip.saved_trip) return;
+    const quickTrips = data.trips.filter(t => t.quick_access !== false);
+    if (quickTrips.length >= 2) return;
+    autoSavedRef.current = true;
+    void api
+      .saveRecentJourney(trip.id)
+      .then(() => refresh())
+      .catch(() => {
+        autoSavedRef.current = false;
+      });
+  }, [api, data, refresh, trip.id, trip.is_checkin, trip.saved_trip]);
+  const compact = height < 740;
+  const room = Math.min(1.1, Math.max(0, (height - 740) / 140));
+  const size = Math.min(compact ? 142 : 186 + room * 16, width * 0.52);
+  const detailSpacing = { minHeight: 54 + room * 10, paddingVertical: 10 + room * 3 };
   const closedAt = trip.closed_at ?? trip.updated_at;
   const arrivedAt = clockTime(closedAt);
   const difference = Math.round((Date.parse(closedAt) - Date.parse(trip.expected_arrival_at)) / 60_000);
@@ -27,20 +50,50 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
   const routeShared = trip.sharing_mode === 'demo_route';
   const extraUpdates = trip.events.some(event => event.kind !== 'departed' && event.kind !== 'arrived');
   const origin = trip.saved_trip?.origin_label.trim();
+  const dest = trip.saved_trip?.destination_label.trim();
+  const isQuick = Boolean(trip.is_checkin);
+  const isHome = !isQuick && (!dest || dest.toLowerCase() === 'home');
+  const heroTitle = isQuick ? 'Checked in safe.' : isHome ? 'Home safe.' : 'Arrived safe.';
   const leftLabel = origin?.toLowerCase() === 'work' ? 'Left work' : 'Departed';
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[
-        styles.content, compact ? styles.contentCompact : { paddingTop: 42 + room * 4, gap: 22 + room * 7 },
+        styles.content, compact ? styles.contentCompact : { paddingTop: 22 + room * 6, gap: 16 + room * 4 },
       ]}>
-        <View style={[styles.hero, { gap: 3 + room * 4 }]}>
+        <View style={[styles.hero, { gap: 4 }]}>
           <Celebration size={size} />
-          <Text accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>Home safe.</Text>
-          <Text style={styles.subtitle}>You arrived at {arrivedAt}, {arrivalRemark}.</Text>
+          <Text accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>{heroTitle}</Text>
+          <Text style={styles.subtitle}>
+            {dest && !isHome && !isQuick
+              ? `You reached ${dest} at ${arrivedAt}, ${arrivalRemark}.`
+              : `You arrived at ${arrivedAt}, ${arrivalRemark}.`}
+          </Text>
         </View>
 
-        <View style={{ gap: 10 + room * 9 }}>
+        <View style={styles.actionBar}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setPostcardOpen(true)}
+            style={({ pressed }) => [styles.actionPill, postcardSent && styles.actionPillSent, pressed && { opacity: 0.74 }]}
+          >
+            <Icon name={postcardSent ? 'checkmark' : 'image-outline'} size={16} tint={postcardSent ? '#177365' : violet} />
+            <Text style={[styles.actionPillText, postcardSent && { color: '#177365' }]}>
+              {postcardSent ? 'Postcard sent' : 'Send postcard'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
+            style={({ pressed }) => [styles.actionPill, pressed && { opacity: 0.74 }]}
+          >
+            <Icon name="checkmark-circle-outline" size={16} tint={violet} />
+            <Text style={styles.actionPillText}>Pocket check</Text>
+          </Pressable>
+        </View>
+
+        <View style={{ gap: 9 + room * 3 }}>
           {sharedWith ? (
             <View style={[styles.card, styles.detail, detailSpacing, width < 350 && styles.detailNarrow]}>
               <View style={styles.avatars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -65,7 +118,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
             </View>
           </View>
 
-          <View style={[styles.card, styles.stats, { minHeight: 68 + room * 20, paddingVertical: 11 + room * 6 }]}>
+          <View style={[styles.card, styles.stats, { minHeight: 62 + room * 8, paddingVertical: 10 + room * 2 }]}>
             <Stat value={duration ? `${duration} min` : '<1 min'} label="Trip time" />
             <Stat value={clockTime(trip.started_at)} label={leftLabel} divided />
             <Stat value={arrivedAt} label="Arrived" divided />
@@ -73,6 +126,11 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
         </View>
       </ScrollView>
       <Dock><Button label="Done" icon="checkmark" style={styles.done} onPress={onDone} /></Dock>
+      <TravelPostcardSheet
+        visible={postcardOpen}
+        onClose={() => setPostcardOpen(false)}
+        onSent={() => setPostcardSent(true)}
+      />
     </SafeAreaView>
   );
 }
@@ -111,11 +169,27 @@ function Celebration({ size }: { size: number }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#FCF9F7' },
   content: { paddingHorizontal: 22, paddingBottom: 24 },
-  contentCompact: { paddingTop: 22, paddingBottom: 17, gap: 17 },
+  contentCompact: { paddingTop: 16, paddingBottom: 14, gap: 14 },
   hero: { alignItems: 'center' },
-  title: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 48, lineHeight: 56, letterSpacing: -1.6, textAlign: 'center' },
-  titleNarrow: { fontSize: 43, lineHeight: 51 },
-  subtitle: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  title: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 42, lineHeight: 48, letterSpacing: -1.4, textAlign: 'center' },
+  titleNarrow: { fontSize: 38, lineHeight: 44 },
+  subtitle: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: 14.5, lineHeight: 20, textAlign: 'center' },
+  actionBar: { flexDirection: 'row', gap: 10 },
+  actionPill: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#DFD2F2',
+    backgroundColor: '#F3ECFB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  actionPillSent: { borderColor: '#C5E1D3', backgroundColor: '#E8F4EE' },
+  actionPillText: { color: violet, fontFamily: 'DMSans_700Bold', fontSize: 13.5 },
   card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE5F2', borderRadius: 18 },
   detail: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
   detailNarrow: { paddingHorizontal: 10, gap: 8 },

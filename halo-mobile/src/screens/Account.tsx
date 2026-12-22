@@ -276,13 +276,7 @@ function AccountContent() {
                   title="Pocket check"
                   detail="Keys, ID, charger & meds checklist"
                   leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
-                  onPress={() => router.push('/travel-pocket-check')}
-                />
-                <Row
-                  title="Local help & numbers"
-                  detail="Emergency lines, hospital & embassy"
-                  leading={<Icon name="call-outline" tint={color.violet} />}
-                  onPress={() => router.push('/travel-local-help')}
+                  onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
                 />
                 <Row
                   title="All journeys"
