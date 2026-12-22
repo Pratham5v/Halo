@@ -91,6 +91,19 @@ if not DEBUG and not all((COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_DOMAIN)):
     raise ImproperlyConfigured("Configure the Cognito issuer, client ID and domain.")
 
 PUSH_ACCESS_TOKEN = os.getenv("HALO_PUSH_ACCESS_TOKEN", "")
+
+SENTRY_DSN = os.getenv("HALO_SENTRY_DSN", os.getenv("SENTRY_DSN", "")).strip()
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        integrations=[DjangoIntegration()],
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "1.0")),
+        send_default_pii=False,
+        environment=os.getenv("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
+    )
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "accounts.authentication.CognitoAuthentication",

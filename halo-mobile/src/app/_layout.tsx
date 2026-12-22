@@ -3,10 +3,12 @@ import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
 import { PlayfairDisplay_800ExtraBold } from '@expo-google-fonts/playfair-display/800ExtraBold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { setAnalyticsUser, trackScreen } from '../analytics';
 import { color } from '../components/ui';
 import { betaAuthEnabled, demoAccounts } from '../api';
 import { PushNotifications } from '../push-notifications';
@@ -38,7 +40,18 @@ export default function Layout() {
 }
 
 function Navigator() {
-  const { ready, account, employee, needsOnboarding } = useSession();
+  const { ready, account, employee, needsOnboarding, data } = useSession();
+  const pathname = usePathname();
+  const userId = data?.me.id;
+
+  useEffect(() => {
+    setAnalyticsUser(userId ?? null);
+  }, [userId]);
+
+  useEffect(() => {
+    if (ready && pathname) trackScreen(pathname);
+  }, [pathname, ready]);
+
   if (!ready) return null;
 
   return (
