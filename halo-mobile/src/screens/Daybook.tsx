@@ -21,6 +21,7 @@ export default function Daybook() {
 function DaybookContent() {
   const { api, data, refresh, refreshing, employee, account } = useSession();
   const [menu, setMenu] = useState<SavedTrip>();
+  const [chipsSheetOpen, setChipsSheetOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const manage = useAction();
@@ -107,7 +108,7 @@ function DaybookContent() {
         controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);
           depart.action.clear();
-        }} onAdd={() => depart.plan()} />}>
+        }} onAdd={() => setChipsSheetOpen(true)} />}>
         {trip && eta ? <>
           <Strong style={styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
           <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
@@ -158,6 +159,96 @@ function DaybookContent() {
         <SessionNotice />
       </View>
     </>}
+    {chipsSheetOpen && <Modal transparent animationType="fade" onRequestClose={() => !manage.busy && setChipsSheetOpen(false)}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A55' }}>
+        <Pressable style={{ flex: 1 }} accessibilityLabel="Close" disabled={manage.busy} onPress={() => setChipsSheetOpen(false)} />
+        <View style={styles.modeSheet}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Strong style={{ fontSize: 18 }}>Quick shortcuts</Strong>
+            <Pressable onPress={() => setChipsSheetOpen(false)} accessibilityRole="button" hitSlop={8}>
+              <Strong style={{ fontSize: 14, color: color.violet }}>Done</Strong>
+            </Pressable>
+          </View>
+          <Quiet style={{ fontSize: 12.5 }}>Choose which saved routes show as chips on your Daybook.</Quiet>
+          <Notice text={manage.error} />
+          <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
+            {(data?.trips ?? []).length === 0 ? (
+              <View style={{ paddingVertical: 14 }}>
+                <Quiet style={{ fontSize: 13 }}>
+                  No saved routes yet. Your first 2 unique trips save automatically—or add one below.
+                </Quiet>
+              </View>
+            ) : (
+              (data?.trips ?? []).map(item => {
+                const shown = item.quick_access !== false;
+                return (
+                  <View key={item.id} style={styles.chipManageRow}>
+                    <Pressable
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: shown }}
+                      disabled={manage.busy}
+                      onPress={() => {
+                        void manage.run(async () => {
+                          if (!api) return;
+                          await api.updateTrip(item.id, {
+                            quick_access: !shown,
+                            ...(shown ? { is_pinned: false } : {}),
+                          });
+                          await refresh();
+                        });
+                      }}
+                      style={({ pressed }) => [styles.chipManageMain, pressed && styles.pressed]}
+                    >
+                      <View style={[styles.chipToggleDot, shown && styles.chipToggleDotOn]}>
+                        {shown ? <Icon name="checkmark" size={12} tint={color.white} /> : null}
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                        <Strong style={{ fontSize: 14.5 }}>{journeyChipLabel(item)}</Strong>
+                        <Quiet style={{ fontSize: 11.5 }}>{shown ? 'Shown on Daybook' : 'Hidden from chips'}</Quiet>
+                      </View>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${journeyChipLabel(item)}`}
+                      disabled={manage.busy}
+                      onPress={() => {
+                        setChipsSheetOpen(false);
+                        router.push({ pathname: '/save-journey', params: { tripId: item.id } });
+                      }}
+                      style={styles.chipIconBtn}
+                    >
+                      <Icon name="pencil-outline" size={16} tint={color.violet} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${journeyChipLabel(item)}`}
+                      disabled={manage.busy}
+                      onPress={() => {
+                        setChipsSheetOpen(false);
+                        setMenu(item);
+                        setDeleting(true);
+                      }}
+                      style={styles.chipIconBtn}
+                    >
+                      <Icon name="close-circle-outline" size={16} tint={color.red} />
+                    </Pressable>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+          <Button
+            label="Add shortcut"
+            icon="add"
+            disabled={manage.busy}
+            onPress={() => {
+              setChipsSheetOpen(false);
+              router.push('/save-journey');
+            }}
+          />
+        </View>
+      </View>
+    </Modal>}
     {modeMenuOpen && <Modal transparent animationType="fade" onRequestClose={() => setModeMenuOpen(false)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A55' }}>
         <Pressable style={{ flex: 1 }} accessibilityLabel="Close" onPress={() => setModeMenuOpen(false)} />
@@ -239,9 +330,9 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
         </Pressable>;
       })}
     </ScrollView> : null}
-    <Pressable accessibilityRole="button" accessibilityLabel="Plan a new journey" onPress={onAdd} style={styles.addChip}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Manage quick shortcuts" onPress={onAdd} style={styles.addChip}>
       <Icon name="add" tint={color.violet} size={18} />
-      {!trips.length ? <Strong style={styles.addLabel}>New journey</Strong> : null}
+      {!trips.length ? <Strong style={styles.addLabel}>Shortcuts</Strong> : null}
     </Pressable>
   </View>;
 }
@@ -281,6 +372,11 @@ const styles = StyleSheet.create({
   modeOption: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper },
   modeOptionActive: { borderColor: '#CBB8EE', backgroundColor: '#F8F4FC' },
   modeOptionIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  chipManageRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  chipManageMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
+  chipToggleDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#CBB8DE', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  chipToggleDotOn: { backgroundColor: color.violet, borderColor: color.violet },
+  chipIconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   travelIconBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCCEEA', borderRadius: 12, backgroundColor: '#F6F1FC' },
   pressed: { opacity: 0.65 },
   chips: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 4 },
