@@ -19,6 +19,7 @@ const paths = {
   'calendar': 'M4 20V5h16v15H4 M8 3v4m8-4v4M4 10h16',
   'arrow-forward': 'M4 12h15m-6-6 6 6-6 6',
   'route-outline': 'M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM21 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  metro: 'M6 5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5Zm0 6h12M9.5 14h.01M14.5 14h.01M8 21l2-4m6 4-2-4',
   'chevron-back': 'm15 5-7 7 7 7',
   'chevron-forward': 'm9 5 7 7-7 7',
   'chevron-down': 'm5 9 7 7 7-7',
@@ -150,12 +151,13 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 }
 
 export function Page({
-  children, onSos, onBack, onRefresh, refreshing = false, profile, footer, contentStyle,
+  children, onSos, onBack, onRefresh, refreshing = false, profile, footer, contentStyle, brandAccessory,
   onViewportHeight, scrollOnlyWhenNeeded = false,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
   onRefresh?: () => void; refreshing?: boolean; profile?: string; footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  brandAccessory?: ReactNode;
   onViewportHeight?: (height: number) => void;
   scrollOnlyWhenNeeded?: boolean;
 }) {
@@ -172,6 +174,7 @@ export function Page({
             </Pressable>
           ) : null}
           <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+          {brandAccessory}
         </View>
         {onSos ? (
           <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS"

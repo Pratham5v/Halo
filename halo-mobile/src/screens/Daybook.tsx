@@ -5,7 +5,6 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { SavedTrip } from '../api';
 import { DaybookRealMap } from '../components/DaybookRealMap';
 import { SessionNotice } from '../components/SessionNotice';
-import { TravelGlyph } from '../components/TravelChrome';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
@@ -22,6 +21,7 @@ export default function Daybook() {
 function DaybookContent() {
   const { api, data, refresh, refreshing, employee, account } = useSession();
   const [menu, setMenu] = useState<SavedTrip>();
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const manage = useAction();
   const close = () => { setMenu(undefined); setDeleting(false); manage.clear(); };
@@ -33,7 +33,7 @@ function DaybookContent() {
     close();
   });
   const depart = useSavedDeparture();
-  const { travelActive, prepared, activeTrip, setTravelActive, palette } = useTravelMode();
+  const { travelActive, prepared, activeTrip, setTravelActive } = useTravelMode();
   const [selectedId, setSelectedId] = useState<string>();
   const [now, setNow] = useState(Date.now);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -81,7 +81,21 @@ function DaybookContent() {
       onPress={() => active ? openActive() : trip && depart.start(trip, eta)} />
   </Dock> : null;
 
-  return <Page onSos={() => router.push('/sos')} onRefresh={() => void refresh()} refreshing={refreshing}
+  const modePill = !employee && data ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Switch Halo mode"
+      onPress={() => setModeMenuOpen(true)}
+      hitSlop={10}
+      style={({ pressed }) => [styles.modeSwitch, pressed && styles.pressed]}
+    >
+      <View style={styles.modeDivider} />
+      <Quiet style={styles.modeSwitchText}>Daily</Quiet>
+      <Icon name="chevron-down" size={13} tint={color.muted} />
+    </Pressable>
+  ) : undefined;
+
+  return <Page onSos={() => router.push('/sos')} brandAccessory={modePill} onRefresh={() => void refresh()} refreshing={refreshing}
     footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
     {!data ? <><Title>{employee?'Commute':'Daybook'}</Title><SessionNotice /></> : active ?
       <ActiveDaybook key={active.id} journey={active} viewportHeight={viewportHeight} variant={activeVariant}
@@ -133,23 +147,62 @@ function DaybookContent() {
           {!employee ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open Travel mode"
-              onPress={() => {
-                if (prepared && activeTrip) {
-                  void setTravelActive(true);
-                } else {
-                  router.push('/travel-prepare');
-                }
-              }}
+              accessibilityLabel="Open Metro companion"
+              onPress={() => router.push('/delhi-metro')}
               style={({ pressed }) => [styles.travelIconBtn, pressed && styles.pressed]}
             >
-              <TravelGlyph name="map" size={18} tint={palette.accent} />
+              <Icon name="metro" size={19} tint={color.violet} />
             </Pressable>
           ) : null}
         </View>
         <SessionNotice />
       </View>
     </>}
+    {modeMenuOpen && <Modal transparent animationType="fade" onRequestClose={() => setModeMenuOpen(false)}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A55' }}>
+        <Pressable style={{ flex: 1 }} accessibilityLabel="Close" onPress={() => setModeMenuOpen(false)} />
+        <View style={styles.modeSheet}>
+          <Strong style={{ fontSize: 17, marginBottom: 4 }}>Switch mode</Strong>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setModeMenuOpen(false)}
+            style={({ pressed }) => [styles.modeOption, styles.modeOptionActive, pressed && styles.pressed]}
+          >
+            <View style={[styles.modeOptionIcon, { backgroundColor: color.lilac }]}>
+              <Icon name="home-outline" size={18} tint={color.violet} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Strong style={{ fontSize: 15 }}>Daily</Strong>
+              <Quiet style={{ fontSize: 12.5 }}>Commutes, circles &amp; quick check-ins</Quiet>
+            </View>
+            <Icon name="checkmark" size={18} tint={color.violet} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setModeMenuOpen(false);
+              if (prepared && activeTrip) {
+                void setTravelActive(true);
+              } else {
+                router.push('/travel-prepare');
+              }
+            }}
+            style={({ pressed }) => [styles.modeOption, pressed && styles.pressed]}
+          >
+            <View style={[styles.modeOptionIcon, { backgroundColor: '#F3EDF7' }]}>
+              <Icon name="locate-outline" size={18} tint={color.ink} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Strong style={{ fontSize: 15 }}>Travel</Strong>
+              <Quiet style={{ fontSize: 12.5 }}>
+                {prepared && activeTrip ? `Resume ${activeTrip.destination_label} trip` : 'Road trips, stays & abroad essentials'}
+              </Quiet>
+            </View>
+            <Icon name="chevron-forward" size={16} tint={color.muted} />
+          </Pressable>
+        </View>
+      </View>
+    </Modal>}
     {menu && <Modal transparent animationType="fade" onRequestClose={() => !manage.busy && close()}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' }}>
         <Pressable style={{ flex: 1 }} accessibilityLabel="Close" disabled={manage.busy} onPress={close} />
@@ -221,6 +274,13 @@ const styles = StyleSheet.create({
   shortcuts: { flexDirection: 'row', gap: 7 },
   shortcut: { flex: 1, minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 3, borderWidth: 1, borderColor: color.line, borderRadius: 12, backgroundColor: '#FFFCFA' },
   shortcutText: { fontSize: 13, lineHeight: 17, textAlign: 'center' },
+  modeSwitch: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6, marginTop: 6, paddingVertical: 4, paddingRight: 4 },
+  modeDivider: { width: 1, height: 18, backgroundColor: '#DCD0E2', marginRight: 5 },
+  modeSwitchText: { fontFamily: 'DMSans_700Bold', fontSize: 14, lineHeight: 18, color: color.muted },
+  modeSheet: { padding: 20, paddingBottom: 34, gap: 10, backgroundColor: '#FFFCFA', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  modeOption: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper },
+  modeOptionActive: { borderColor: '#CBB8EE', backgroundColor: '#F8F4FC' },
+  modeOptionIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   travelIconBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCCEEA', borderRadius: 12, backgroundColor: '#F6F1FC' },
   pressed: { opacity: 0.65 },
   chips: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 4 },
