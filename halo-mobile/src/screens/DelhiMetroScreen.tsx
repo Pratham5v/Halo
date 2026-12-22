@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -21,9 +21,16 @@ import {
   DELHI_METRO_PRESETS,
   DELHI_METRO_STATION_LIST,
   planDelhiMetroRoute,
-  type MetroStation,
 } from '../metro-packs/delhi';
+import {
+  DUBAI_METRO_HELPLINES,
+  DUBAI_METRO_LINES,
+  DUBAI_METRO_PRESETS,
+  DUBAI_METRO_STATION_LIST,
+  planDubaiMetroRoute,
+} from '../metro-packs/dubai';
 import { useSession } from '../session';
+import { readUserCountry } from '../user-country';
 
 function formatClockNow(offsetMinutes = 0): string {
   const date = new Date(Date.now() + offsetMinutes * 60_000);
@@ -39,6 +46,7 @@ export function DelhiMetroScreen() {
   const { data } = useSession();
   const circleName = data?.circles[0]?.name || 'Flatmates';
 
+  const [city, setCity] = useState<'delhi' | 'dubai'>('delhi');
   const [fromId, setFromId] = useState('rajiv-chowk');
   const [toId, setToId] = useState('millennium-city-centre');
   const [active, setActive] = useState(false);
@@ -48,13 +56,53 @@ export function DelhiMetroScreen() {
   const [mapOpen, setMapOpen] = useState(false);
   const [search, setSearch] = useState('');
 
-  const route = useMemo(() => planDelhiMetroRoute(fromId, toId), [fromId, toId]);
+  const userId = data?.me.id;
+  useEffect(() => {
+    let mounted = true;
+    if (userId === undefined) return;
+    void readUserCountry(userId).then(code => {
+      if (!mounted) return;
+      if (code === 'AE') {
+        setCity('dubai');
+        setFromId('airport-t3');
+        setToId('burj-khalifa');
+      }
+    });
+    return () => { mounted = false; };
+  }, [userId]);
+
+  const isDubai = city === 'dubai';
+  const switchCity = (next: 'delhi' | 'dubai') => {
+    if (next === city) return;
+    setCity(next);
+    setActive(false);
+    setStationIndex(0);
+    setSearch('');
+    if (next === 'dubai') {
+      setFromId('airport-t3');
+      setToId('burj-khalifa');
+    } else {
+      setFromId('rajiv-chowk');
+      setToId('millennium-city-centre');
+    }
+  };
+
+  const linesMap = isDubai ? DUBAI_METRO_LINES : DELHI_METRO_LINES;
+  const stationList = isDubai ? DUBAI_METRO_STATION_LIST : DELHI_METRO_STATION_LIST;
+  const presets = isDubai ? DUBAI_METRO_PRESETS : DELHI_METRO_PRESETS;
+  const helplines = isDubai ? DUBAI_METRO_HELPLINES : DELHI_METRO_HELPLINES;
+  const coachLabel = isDubai ? 'Women & kids' : '1st coach';
+
+  const route = useMemo(
+    () => (isDubai ? planDubaiMetroRoute(fromId, toId) : planDelhiMetroRoute(fromId, toId)) as ReturnType<typeof planDelhiMetroRoute>,
+    [fromId, isDubai, toId],
+  );
 
   const filteredStations = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return DELHI_METRO_STATION_LIST;
-    return DELHI_METRO_STATION_LIST.filter(s => s.name.toLowerCase().includes(q));
-  }, [search]);
+    if (!q) return stationList;
+    return stationList.filter(s => s.name.toLowerCase().includes(q));
+  }, [search, stationList]);
 
   const currentStation = route?.stations[stationIndex] ?? route?.origin;
   const remainingStops = route ? Math.max(0, route.stations.length - 1 - stationIndex) : 0;
@@ -77,7 +125,7 @@ export function DelhiMetroScreen() {
     setToId(fromId);
   };
 
-  const selectStation = (station: MetroStation) => {
+  const selectStation = (station: { id: string }) => {
     if (pickerTarget === 'from') {
       if (station.id === toId) setToId(fromId);
       setFromId(station.id);
@@ -107,7 +155,7 @@ export function DelhiMetroScreen() {
         >
           <Icon name="chevron-back" size={20} tint={color.ink} />
         </Pressable>
-        <Text style={styles.headerTag}>DELHI METRO</Text>
+        <Text style={styles.headerTag}>{isDubai ? 'DUBAI METRO' : 'DELHI METRO'}</Text>
         <Pressable
           onPress={() => router.push('/sos')}
           accessibilityRole="button"
@@ -125,6 +173,37 @@ export function DelhiMetroScreen() {
       >
         {!active ? (
           <>
+            <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#F2EBF6', padding: 4, borderRadius: 12 }}>
+              {([
+                { id: 'delhi' as const, label: 'Delhi Metro' },
+                { id: 'dubai' as const, label: 'Dubai Metro' },
+              ]).map(opt => {
+                const selected = city === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => switchCity(opt.id)}
+                    style={{
+                      flex: 1,
+                      minHeight: 36,
+                      borderRadius: 9,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: selected ? '#FFFFFF' : 'transparent',
+                      borderWidth: selected ? 1 : 0,
+                      borderColor: '#E1D5EF',
+                    }}
+                  >
+                    <Strong style={selected ? { fontSize: 13, color: color.violet } : { fontSize: 13, color: color.muted }}>
+                      {opt.label}
+                    </Strong>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <View style={styles.titleBlock}>
               <Text style={styles.headline}>Plan your{'\n'}Metro ride.</Text>
               <Quiet style={styles.lede}>
@@ -182,7 +261,7 @@ export function DelhiMetroScreen() {
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionTitle}>Quick routes</Text>
               <View style={styles.presetWrap}>
-                {DELHI_METRO_PRESETS.map(preset => {
+                {presets.map(preset => {
                   const selected = fromId === preset.fromId && toId === preset.toId;
                   return (
                     <Pressable
@@ -225,15 +304,17 @@ export function DelhiMetroScreen() {
                         </View>
                       ))}
                     </View>
-                    <Pressable
-                      onPress={() => setMapOpen(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="View full Delhi Metro map"
-                      style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
-                    >
-                      <Icon name="locate-outline" size={13} tint={color.violet} />
-                      <Text style={styles.mapLinkText}>View map</Text>
-                    </Pressable>
+                    {!isDubai ? (
+                      <Pressable
+                        onPress={() => setMapOpen(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="View full Delhi Metro map"
+                        style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
+                      >
+                        <Icon name="locate-outline" size={13} tint={color.violet} />
+                        <Text style={styles.mapLinkText}>View map</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
 
                   <Text style={styles.routeSummaryTitle}>
@@ -254,7 +335,7 @@ export function DelhiMetroScreen() {
                     <View style={styles.metricDivider} />
                     <View style={styles.metricCell}>
                       <Text style={styles.microLabel}>WOMEN’S COACH</Text>
-                      <Strong style={{ fontSize: 14 }}>1st coach</Strong>
+                      <Strong style={{ fontSize: 14 }}>{coachLabel}</Strong>
                     </View>
                   </View>
 
@@ -445,7 +526,7 @@ export function DelhiMetroScreen() {
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionTitle}>Helplines &amp; safety</Text>
           <View style={styles.panelCardTight}>
-            {DELHI_METRO_HELPLINES.map((item, idx) => (
+            {helplines.map((item, idx) => (
               <Pressable
                 key={item.id}
                 onPress={() => void Linking.openURL(`tel:${item.number}`).catch(() => undefined)}
@@ -519,7 +600,7 @@ export function DelhiMetroScreen() {
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search Delhi Metro station…"
+              placeholder={isDubai ? 'Search Dubai Metro station…' : 'Search Delhi Metro station…'}
               placeholderTextColor={color.muted}
               style={styles.searchInput}
               autoFocus
@@ -536,7 +617,7 @@ export function DelhiMetroScreen() {
                     {station.lines.map(lid => (
                       <View
                         key={lid}
-                        style={[styles.lineDot, { backgroundColor: DELHI_METRO_LINES[lid].color }]}
+                        style={[styles.lineDot, { backgroundColor: (linesMap as Record<string, { color: string }>)[lid]?.color ?? color.violet }]}
                       />
                     ))}
                   </View>

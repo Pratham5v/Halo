@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Me } from '../api';
 import { portraits } from '../avatars';
 import { useAction, useSession } from '../session';
+import { USER_COUNTRY_OPTIONS, readUserCountry, saveUserCountry, type UserCountryCode } from '../user-country';
 import { saveAvatarChoice, saveMedicalId, type MedicalId } from '../user-preferences';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from './ui';
 
@@ -36,6 +37,13 @@ export function ProfileSettings({
   const [lastName, setLastName] = useState(me.last_name ?? '');
   const [phone, setPhone] = useState(me.phone_number ?? '');
   const [email, setEmail] = useState(me.email ?? '');
+  const [country, setCountry] = useState<UserCountryCode>('IN');
+
+  useEffect(() => {
+    let active = true;
+    void readUserCountry(me.id).then(code => { if (active) setCountry(code); });
+    return () => { active = false; };
+  }, [me.id]);
 
   const [bloodType, setBloodType] = useState(medicalId.bloodType);
   const [allergies, setAllergies] = useState(medicalId.allergies);
@@ -235,6 +243,39 @@ export function ProfileSettings({
           leading={<Icon name="mail-outline" tint={color.violet} />}
           onPress={() => setSection('details')}
         />
+      </Section>
+
+      <Section title="Home country" panel>
+        <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 10 }}>
+          {USER_COUNTRY_OPTIONS.map(opt => {
+            const active = country === opt.code;
+            return (
+              <Pressable
+                key={opt.code}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                onPress={() => {
+                  setCountry(opt.code);
+                  void saveUserCountry(me.id, opt.code).catch(() => undefined);
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 8,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: active ? color.violet : color.line,
+                  backgroundColor: active ? '#EEE6FA' : color.paper,
+                  alignItems: 'center',
+                  gap: 2,
+                }}
+              >
+                <Strong style={{ fontSize: 13, color: active ? color.violet : color.ink }}>{opt.name}</Strong>
+                <Quiet style={{ fontSize: 11 }}>{opt.city}</Quiet>
+              </Pressable>
+            );
+          })}
+        </View>
       </Section>
 
       <Section title="Medical ID" panel>

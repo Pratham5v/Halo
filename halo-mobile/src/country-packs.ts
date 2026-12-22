@@ -214,8 +214,75 @@ export const INDIA_COUNTRY_PACK: CountryPack = {
   ],
 };
 
+export const UAE_COUNTRY_PACK: CountryPack = {
+  code: 'AE',
+  name: 'United Arab Emirates',
+  capitalCity: 'Dubai',
+  languageName: 'Arabic',
+  timezone: 'Asia/Dubai',
+  emergencyNumber: '999',
+  emergencySummary: 'Police 999 · Ambulance 998 · Fire 997',
+  ambulanceNumber: '998',
+  policeNumber: '999',
+  embassy: {
+    name: 'Consulate General of India, Dubai',
+    shortName: 'Indian Consulate',
+    address: 'Al Hamriya, Diplomatic Enclave, Dubai, UAE',
+    hours: 'Mon–Fri · 8:30 AM to 4:30 PM',
+    phone: '+971 4 397 1222',
+    emergencyPhone: '+971 50 734 7676',
+    latitude: 25.2528,
+    longitude: 55.3081,
+  },
+  phrases: [
+    {
+      id: 'ae-med-doctor',
+      category: 'medical',
+      local: 'أحتاج إلى طبيب من فضلك.',
+      english: 'I need a doctor, please.',
+      phonetic: 'Ah-taaj ila tabeeb min fad-lak',
+    },
+    {
+      id: 'ae-med-ambulance',
+      category: 'medical',
+      local: 'اتصل بالإسعاف (998).',
+      english: 'Please call an ambulance (998).',
+      phonetic: 'It-ta-sil bil-is-aaf',
+    },
+    {
+      id: 'ae-lost-passport',
+      category: 'lost',
+      local: 'لقد فقدت جواز سفري.',
+      english: 'I lost my passport.',
+      phonetic: 'La-qad fa-qad-tu ja-waz sa-fa-ree',
+    },
+    {
+      id: 'ae-police-help',
+      category: 'police',
+      local: 'من فضلك ساعدني، اتصل بالشرطة (999).',
+      english: 'Please help me, call the police (999).',
+      phonetic: 'Min fad-lak saa-id-nee, it-ta-sil bish-shur-ta',
+    },
+    {
+      id: 'ae-dir-metro',
+      category: 'directions',
+      local: 'أين أقرب محطة مترو؟',
+      english: 'Where is the nearest metro station?',
+      phonetic: 'Ay-na aq-rab ma-hat-tat met-ro?',
+    },
+    {
+      id: 'ae-stay-take',
+      category: 'stay',
+      local: 'من فضلك خذني إلى هذا العنوان.',
+      english: 'Please take me to this address.',
+      phonetic: 'Min fad-lak khudh-nee ila ha-dha al-un-waan',
+    },
+  ],
+};
+
 export const COUNTRY_PACKS: Record<string, CountryPack> = {
   PT: PORTUGAL_COUNTRY_PACK,
+  AE: UAE_COUNTRY_PACK,
   IN: INDIA_COUNTRY_PACK,
 };
 

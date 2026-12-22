@@ -6,6 +6,7 @@ import type { Circle, InvitePreview } from '../api';
 import { expiryLabel, extractInviteCode } from '../components/InviteSheets';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { useAction, useSession } from '../session';
+import { USER_COUNTRY_OPTIONS, saveUserCountry, type UserCountryCode } from '../user-country';
 
 const templates = [
   [{ name: 'Family', detail: 'Keep family in the loop', icon: 'people-outline' }, { name: 'Flatmates', detail: 'For housemates & roommates', icon: 'home-outline' }],
@@ -23,6 +24,7 @@ export default function Onboarding() {
   const [circleName, setCircleName] = useState('');
   const [circle, setCircle] = useState<Circle | null>(null);
   const [firstName, setFirstName] = useState(() => data?.me.first_name ?? '');
+  const [country, setCountry] = useState<UserCountryCode>('IN');
   const [nameFocused, setNameFocused] = useState(false);
   const [sharePhone, setSharePhone] = useState(false);
 
@@ -66,6 +68,9 @@ export default function Onboarding() {
       }
       if (circle && sharePhone && data?.me.phone_number) {
         await api.sharePhone(circle.id, true);
+      }
+      if (data?.me.id !== undefined) {
+        await saveUserCountry(data.me.id, country).catch(() => undefined);
       }
       await refresh();
       await completeOnboarding();
@@ -254,6 +259,42 @@ export default function Onboarding() {
                     <Strong style={styles.etaClock}>7:40 pm</Strong>
                   </View>
                 </View>
+              </View>
+
+              <View style={{ gap: 8 }}>
+                <Quiet style={styles.livePreviewLabel}>Your home region</Quiet>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {USER_COUNTRY_OPTIONS.map(opt => {
+                    const active = country === opt.code;
+                    return (
+                      <Pressable
+                        key={opt.code}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: active }}
+                        onPress={() => setCountry(opt.code)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 10,
+                          paddingHorizontal: 8,
+                          borderRadius: 13,
+                          borderWidth: 1,
+                          borderColor: active ? color.violet : color.line,
+                          backgroundColor: active ? '#EEE6FA' : '#FFFCFA',
+                          alignItems: 'center',
+                          gap: 2,
+                        }}
+                      >
+                        <Strong style={{ fontSize: 13.5, color: active ? color.violet : color.ink }}>
+                          {opt.name}
+                        </Strong>
+                        <Quiet style={{ fontSize: 11 }}>{opt.emergency}</Quiet>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Quiet style={{ fontSize: 11.5 }}>
+                  Sets your local emergency numbers and metro companion automatically.
+                </Quiet>
               </View>
 
               {circle && data?.me.phone_number ? (
