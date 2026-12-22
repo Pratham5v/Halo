@@ -13,8 +13,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DelhiMetroMapModal } from '../components/DelhiMetroMap';
+import { DubaiMetroMapModal } from '../components/DubaiMetroMap';
 import { TravelGlyph } from '../components/TravelChrome';
 import { Icon, Quiet, Strong, color } from '../components/ui';
+import { findCurrentCoordinate } from '../foreground-place';
 import {
   DELHI_METRO_HELPLINES,
   DELHI_METRO_LINES,
@@ -28,6 +30,7 @@ import {
   DUBAI_METRO_PRESETS,
   DUBAI_METRO_STATION_LIST,
   planDubaiMetroRoute,
+  type DubaiRoutePlan,
 } from '../metro-packs/dubai';
 import { useSession } from '../session';
 import { readUserCountry } from '../user-country';
@@ -59,33 +62,44 @@ export function DelhiMetroScreen() {
   const userId = data?.me.id;
   useEffect(() => {
     let mounted = true;
-    if (userId === undefined) return;
-    void readUserCountry(userId).then(code => {
+    const applyCity = (next: 'delhi' | 'dubai') => {
       if (!mounted) return;
-      if (code === 'AE') {
-        setCity('dubai');
+      setCity(next);
+      if (next === 'dubai') {
         setFromId('airport-t3');
         setToId('burj-khalifa');
+      } else {
+        setFromId('rajiv-chowk');
+        setToId('millennium-city-centre');
       }
-    });
+    };
+
+    void (async () => {
+      // 1. Prefer live GPS region if already available
+      try {
+        const coords = await findCurrentCoordinate();
+        if (coords.latitude >= 22 && coords.latitude <= 26.5 && coords.longitude >= 51 && coords.longitude <= 56.5) {
+          applyCity('dubai');
+          return;
+        }
+        if (coords.latitude >= 6 && coords.latitude <= 36 && coords.longitude >= 68 && coords.longitude <= 98) {
+          applyCity('delhi');
+          return;
+        }
+      } catch {
+        // Fallback to saved home country below
+      }
+      // 2. Fall back to user's saved country preference
+      if (userId !== undefined) {
+        const code = await readUserCountry(userId).catch(() => 'IN');
+        applyCity(code === 'AE' ? 'dubai' : 'delhi');
+      }
+    })();
+
     return () => { mounted = false; };
   }, [userId]);
 
   const isDubai = city === 'dubai';
-  const switchCity = (next: 'delhi' | 'dubai') => {
-    if (next === city) return;
-    setCity(next);
-    setActive(false);
-    setStationIndex(0);
-    setSearch('');
-    if (next === 'dubai') {
-      setFromId('airport-t3');
-      setToId('burj-khalifa');
-    } else {
-      setFromId('rajiv-chowk');
-      setToId('millennium-city-centre');
-    }
-  };
 
   const linesMap = isDubai ? DUBAI_METRO_LINES : DELHI_METRO_LINES;
   const stationList = isDubai ? DUBAI_METRO_STATION_LIST : DELHI_METRO_STATION_LIST;
@@ -173,37 +187,6 @@ export function DelhiMetroScreen() {
       >
         {!active ? (
           <>
-            <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#F2EBF6', padding: 4, borderRadius: 12 }}>
-              {([
-                { id: 'delhi' as const, label: 'Delhi Metro' },
-                { id: 'dubai' as const, label: 'Dubai Metro' },
-              ]).map(opt => {
-                const selected = city === opt.id;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    onPress={() => switchCity(opt.id)}
-                    style={{
-                      flex: 1,
-                      minHeight: 36,
-                      borderRadius: 9,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: selected ? '#FFFFFF' : 'transparent',
-                      borderWidth: selected ? 1 : 0,
-                      borderColor: '#E1D5EF',
-                    }}
-                  >
-                    <Strong style={selected ? { fontSize: 13, color: color.violet } : { fontSize: 13, color: color.muted }}>
-                      {opt.label}
-                    </Strong>
-                  </Pressable>
-                );
-              })}
-            </View>
-
             <View style={styles.titleBlock}>
               <Text style={styles.headline}>Plan your{'\n'}Metro ride.</Text>
               <Quiet style={styles.lede}>
@@ -304,17 +287,15 @@ export function DelhiMetroScreen() {
                         </View>
                       ))}
                     </View>
-                    {!isDubai ? (
-                      <Pressable
-                        onPress={() => setMapOpen(true)}
-                        accessibilityRole="button"
-                        accessibilityLabel="View full Delhi Metro map"
-                        style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
-                      >
-                        <Icon name="locate-outline" size={13} tint={color.violet} />
-                        <Text style={styles.mapLinkText}>View map</Text>
-                      </Pressable>
-                    ) : null}
+                    <Pressable
+                      onPress={() => setMapOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel={isDubai ? 'View full Dubai Metro map' : 'View full Delhi Metro map'}
+                      style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
+                    >
+                      <Icon name="locate-outline" size={13} tint={color.violet} />
+                      <Text style={styles.mapLinkText}>View map</Text>
+                    </Pressable>
                   </View>
 
                   <Text style={styles.routeSummaryTitle}>
@@ -573,12 +554,21 @@ export function DelhiMetroScreen() {
         )}
       </View>
 
-      <DelhiMetroMapModal
-        visible={mapOpen}
-        onClose={() => setMapOpen(false)}
-        route={route}
-        currentStationId={active ? currentStation?.id : undefined}
-      />
+      {isDubai ? (
+        <DubaiMetroMapModal
+          visible={mapOpen}
+          onClose={() => setMapOpen(false)}
+          route={route as unknown as DubaiRoutePlan | null}
+          currentStationId={active ? currentStation?.id : undefined}
+        />
+      ) : (
+        <DelhiMetroMapModal
+          visible={mapOpen}
+          onClose={() => setMapOpen(false)}
+          route={route}
+          currentStationId={active ? currentStation?.id : undefined}
+        />
+      )}
 
       {/* Station Picker Modal */}
       <Modal
