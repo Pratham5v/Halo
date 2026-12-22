@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Pressable,
@@ -577,45 +578,47 @@ export function DelhiMetroScreen() {
         transparent
         onRequestClose={() => setPickerTarget(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <SafeAreaView edges={['bottom']} style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Strong style={{ fontSize: 17 }}>
-                {pickerTarget === 'from' ? 'Starting station' : 'Destination station'}
-              </Strong>
-              <Pressable onPress={() => setPickerTarget(null)} accessibilityRole="button">
-                <Strong style={{ fontSize: 14, color: color.violet }}>Close</Strong>
-              </Pressable>
-            </View>
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={isDubai ? 'Search Dubai Metro station…' : 'Search Delhi Metro station…'}
-              placeholderTextColor={color.muted}
-              style={styles.searchInput}
-              autoFocus
-            />
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
-              {filteredStations.map(station => (
-                <Pressable
-                  key={station.id}
-                  onPress={() => selectStation(station)}
-                  style={({ pressed }) => [styles.modalStationRow, pressed && { opacity: 0.7 }]}
-                >
-                  <Strong style={{ fontSize: 15, flex: 1 }}>{station.name}</Strong>
-                  <View style={styles.modalDots}>
-                    {station.lines.map(lid => (
-                      <View
-                        key={lid}
-                        style={[styles.lineDot, { backgroundColor: (linesMap as Record<string, { color: string }>)[lid]?.color ?? color.violet }]}
-                      />
-                    ))}
-                  </View>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <View style={styles.modalBackdrop}>
+            <SafeAreaView edges={['bottom']} style={styles.modalSheet}>
+              <View style={styles.modalHeader}>
+                <Strong style={{ fontSize: 17 }}>
+                  {pickerTarget === 'from' ? 'Starting station' : 'Destination station'}
+                </Strong>
+                <Pressable onPress={() => setPickerTarget(null)} accessibilityRole="button">
+                  <Strong style={{ fontSize: 14, color: color.violet }}>Close</Strong>
                 </Pressable>
-              ))}
-            </ScrollView>
-          </SafeAreaView>
-        </View>
+              </View>
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder={isDubai ? 'Search Dubai Metro station…' : 'Search Delhi Metro station…'}
+                placeholderTextColor={color.muted}
+                style={styles.searchInput}
+                autoFocus
+              />
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 340 }}>
+                {filteredStations.map(station => (
+                  <Pressable
+                    key={station.id}
+                    onPress={() => selectStation(station)}
+                    style={({ pressed }) => [styles.modalStationRow, pressed && { opacity: 0.7 }]}
+                  >
+                    <Strong style={{ fontSize: 15, flex: 1 }}>{station.name}</Strong>
+                    <View style={styles.modalDots}>
+                      {station.lines.map(lid => (
+                        <View
+                          key={lid}
+                          style={[styles.lineDot, { backgroundColor: (linesMap as Record<string, { color: string }>)[lid]?.color ?? color.violet }]}
+                        />
+                      ))}
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </SafeAreaView>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

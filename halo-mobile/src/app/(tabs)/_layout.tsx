@@ -68,7 +68,7 @@ export default function TabLayout() {
     return tab;
   });
   return (
-    <Tabs screenOptions={{
+    <Tabs backBehavior="firstRoute" screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: accent,
       tabBarInactiveTintColor: color.muted,

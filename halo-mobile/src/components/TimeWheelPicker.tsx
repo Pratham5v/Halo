@@ -87,21 +87,29 @@ function WheelColumn({
   const scrollRef = useRef<ScrollView>(null);
   const [scrollY] = useState(() => new Animated.Value(selectedIndex * ITEM_HEIGHT));
   const mounted = useRef(false);
+  const lastCommittedIndex = useRef(selectedIndex);
 
   useEffect(() => {
     const offset = selectedIndex * ITEM_HEIGHT;
     if (!mounted.current) {
       mounted.current = true;
+      lastCommittedIndex.current = selectedIndex;
       requestAnimationFrame(() => {
         scrollRef.current?.scrollTo({ y: offset, animated: false });
         scrollY.setValue(offset);
       });
+      return;
+    }
+    if (lastCommittedIndex.current !== selectedIndex) {
+      lastCommittedIndex.current = selectedIndex;
+      scrollRef.current?.scrollTo({ y: offset, animated: true });
     }
   }, [scrollY, selectedIndex]);
 
   const commitOffset = (y: number) => {
     const clamped = Math.max(0, Math.min(values.length - 1, Math.round(y / ITEM_HEIGHT)));
     if (clamped !== selectedIndex) {
+      lastCommittedIndex.current = clamped;
       onSelectIndex(clamped);
     }
   };
