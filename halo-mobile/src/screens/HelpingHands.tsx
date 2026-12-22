@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSampleData } from '../api';
 import { HelpingHandsMap } from '../components/HelpingHandsMap';
 import type { TravelMapMarker } from '../components/TravelRealMap';
 import { Icon, Notice, Quiet, Strong, color, type IconName } from '../components/ui';
@@ -310,7 +311,9 @@ export function HelpingHands({ onBack }: { onBack: () => void }) {
   const isAbroad = travelActive && tripScope === 'abroad';
   const helpers = isAbroad ? LISBON_HELPERS : SEEDED_HELPERS;
   const fallbackCenter = isAbroad ? LISBON_SAMPLE_CENTER : SAMPLE_CENTER;
-  const fallbackAreaLabel = isAbroad ? 'Lisbon sample area' : 'Gurugram sample area';
+  const fallbackAreaLabel = useSampleData
+    ? (isAbroad ? 'Lisbon sample area' : 'Gurugram sample area')
+    : 'Your area';
 
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.max(230, Math.min(width, 520) - 36);

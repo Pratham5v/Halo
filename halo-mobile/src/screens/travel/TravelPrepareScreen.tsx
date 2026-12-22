@@ -387,7 +387,7 @@ function TravelPrepareForm() {
         <View style={styles.scopeRow}>
           {([
             { id: 'city' as const, label: 'City', sub: 'Domestic · Road' },
-            { id: 'abroad' as const, label: 'Abroad', sub: 'Portugal sample' },
+            { id: 'abroad' as const, label: 'Abroad', sub: 'International' },
           ]).map(option => {
             const active = scope === option.id;
             return (

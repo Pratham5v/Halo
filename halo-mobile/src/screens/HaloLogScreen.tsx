@@ -2,8 +2,9 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSampleData } from '../api';
 import { TravelGlyph } from '../components/TravelChrome';
-import { AvatarStack, Icon, Quiet, Strong, color } from '../components/ui';
+import { AvatarStack, Button, Icon, Quiet, Strong, color } from '../components/ui';
 import { HALO_LOG_CHAPTERS } from '../halo-log-data';
 import { useSession } from '../session';
 
@@ -12,7 +13,113 @@ export function HaloLogScreen() {
   const { data } = useSession();
   const { width } = useWindowDimensions();
   const chapterWidth = Math.max(250, Math.min(width, 520) - 68);
-  const firstName = data?.me.first_name || 'Maya';
+  const firstName = data?.me.first_name || 'Your';
+
+  if (!useSampleData) {
+    const allJourneys = data?.journeys ?? [];
+    const arrivedCount = allJourneys.filter(j => j.status === 'arrived').length;
+    const checkinCount = allJourneys.filter(j => j.is_checkin).length;
+    const savedCount = data?.trips.length ?? 0;
+    const circleNames = data?.circles[0]?.members
+      .filter(m => m.user_id !== data?.me.id)
+      .map(m => m.name || 'Member') ?? [];
+    const hasHistory = allJourneys.length > 0;
+
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={styles.backBtn}
+          >
+            <Icon name="chevron-back" size={20} tint={color.ink} />
+          </Pressable>
+          <Text style={styles.headerTag}>YOUR HALO LOG</Text>
+          <View style={styles.backSpacer} />
+        </View>
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.heroCard}>
+            <View style={styles.heroGlow} />
+            <Text style={styles.heroEyebrow}>
+              {data?.me.first_name ? `${data.me.first_name.toUpperCase()}’S HALO LOG` : 'YOUR HALO LOG'}
+            </Text>
+            <Text style={styles.heroTitle}>
+              {hasHistory
+                ? `${arrivedCount} ${arrivedCount === 1 ? 'journey' : 'journeys'}.\nSafely home.`
+                : 'Your story\nstarts here.'}
+            </Text>
+            <Text style={styles.heroSub}>
+              {hasHistory
+                ? 'Every ordinary commute, check-in, and trip away — quietly remembered.'
+                : 'Once you complete your first trip or check-in, Halo turns your quiet, safe days into a personal log.'}
+            </Text>
+            <View style={styles.heroBadge}>
+              <TravelGlyph name="check" tint="#9AE3C8" size={13} />
+              <Text style={styles.heroBadgeText}>
+                {hasHistory ? 'Memories kept · Live trail cleared' : 'Private to you · Zero tracking'}
+              </Text>
+            </View>
+          </View>
+
+          {hasHistory ? (
+            <>
+              <View style={styles.statsGrid}>
+                <View style={[styles.statTile, { backgroundColor: '#F2ECFB' }]}>
+                  <Text style={[styles.statNumber, { color: color.violet }]}>{arrivedCount}</Text>
+                  <Text style={styles.statLabel}>safe arrivals</Text>
+                </View>
+                <View style={[styles.statTile, { backgroundColor: '#E8F3EE' }]}>
+                  <Text style={[styles.statNumber, { color: '#166D56' }]}>{checkinCount}</Text>
+                  <Text style={styles.statLabel}>quick check-ins</Text>
+                </View>
+                <View style={[styles.statTile, { backgroundColor: '#FBF0E4' }]}>
+                  <Text style={[styles.statNumber, { color: '#8C4E19' }]}>{savedCount}</Text>
+                  <Text style={styles.statLabel}>saved routes</Text>
+                </View>
+                <View style={[styles.statTile, { backgroundColor: '#EAEFF8' }]}>
+                  <Text style={[styles.statNumber, { color: '#273E6B' }]}>{data?.circles.length ?? 0}</Text>
+                  <Text style={styles.statLabel}>circles of care</Text>
+                </View>
+              </View>
+
+              {circleNames.length > 0 ? (
+                <View style={styles.rhythmCard}>
+                  <View style={styles.rhythmRow}>
+                    <View style={styles.rhythmCopy}>
+                      <Text style={styles.rhythmLabel}>Who looked out for you</Text>
+                      <Strong style={styles.rhythmValue}>
+                        {data?.circles[0]?.name} · {circleNames.slice(0, 3).join(', ')}
+                      </Strong>
+                    </View>
+                    <AvatarStack names={circleNames.slice(0, 3)} size={30} />
+                  </View>
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <View style={styles.closingCard}>
+              <Text style={styles.closingTitle}>Take your first calm trip</Text>
+              <Quiet style={{ fontSize: 13.5, lineHeight: 20, textAlign: 'center' }}>
+                Save a regular route or send a quick check-in to start building your Halo log.
+              </Quiet>
+              <Button
+                label="Plan a journey"
+                icon="arrow-forward"
+                onPress={() => router.push('/plan-journey')}
+              />
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>

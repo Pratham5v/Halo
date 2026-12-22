@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { demoAccounts, type EmergencyContact } from '../api';
+import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -182,15 +182,26 @@ function AccountContent() {
             <>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Your Halo log, 2026 recap, 31 journeys safely home"
+                accessibilityLabel="Your Halo log"
                 onPress={() => router.push('/halo-log')}
                 style={({ pressed }) => [styles.logSpotlight, pressed && { opacity: 0.9 }]}
               >
                 <View style={styles.logGlow} />
                 <View style={styles.logCopy}>
-                  <Strong style={styles.logEyebrow}>2026 RECAP · PERSONAL</Strong>
+                  <Strong style={styles.logEyebrow}>
+                    {useSampleData ? '2026 RECAP · PERSONAL' : 'PERSONAL LOG'}
+                  </Strong>
                   <Strong style={styles.logTitle}>Your Halo log</Strong>
-                  <Quiet style={styles.logSub}>31 journeys safely home · Zero emergencies</Quiet>
+                  <Quiet style={styles.logSub}>
+                    {useSampleData
+                      ? '31 journeys safely home · Zero emergencies'
+                      : (() => {
+                          const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
+                          return arrived > 0
+                            ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
+                            : 'Your safe arrivals appear here';
+                        })()}
+                  </Quiet>
                 </View>
                 <View style={styles.logPill}>
                   <Strong style={styles.logPillText}>View</Strong>
@@ -260,6 +271,18 @@ function AccountContent() {
                   detail="Daily nudge before you leave"
                   leading={<Icon name="time-outline" tint={color.violet} />}
                   onPress={() => router.push('/commute-reminders')}
+                />
+                <Row
+                  title="Pocket check"
+                  detail="Keys, ID, charger & meds checklist"
+                  leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
+                  onPress={() => router.push('/travel-pocket-check')}
+                />
+                <Row
+                  title="Local help & numbers"
+                  detail="Emergency lines, hospital & embassy"
+                  leading={<Icon name="call-outline" tint={color.violet} />}
+                  onPress={() => router.push('/travel-local-help')}
                 />
                 <Row
                   title="All journeys"

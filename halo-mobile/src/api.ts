@@ -178,6 +178,7 @@ const localAccounts = [
 ];
 
 export const betaAuthEnabled = process.env.EXPO_PUBLIC_HALO_BETA_AUTH === '1';
+export const useSampleData = __DEV__ && !betaAuthEnabled;
 
 export const demoAccounts = __DEV__
   ? localAccounts.filter((account): account is { name: string; token: string } => Boolean(account.token))
