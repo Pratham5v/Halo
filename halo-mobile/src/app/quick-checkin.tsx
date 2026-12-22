@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
+import { scheduleCheckinReminder } from '../checkin-notifications';
 import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySharingPicker';
 import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong, Title } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
@@ -48,6 +49,11 @@ export default function QuickCheckin() {
         note: note.trim(),
         ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
         ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
+      });
+      void scheduleCheckinReminder({
+        journeyId: result.id,
+        expectedArrivalAt: retry.current.eta,
+        isCheckin: true,
       });
       trackEvent('checkin_started', { minutes: duration });
       retry.current = null;

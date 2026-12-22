@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { scheduleCheckinReminder } from '../../checkin-notifications';
 import type { Place } from '../../api';
 import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../../components/JourneySharingPicker';
 import {
@@ -234,6 +235,12 @@ export function TravelStayScreen() {
         travel_mode: rideMode,
         vehicle_plate: '',
         sharing_mode: 'updates_only',
+      });
+      void scheduleCheckinReminder({
+        journeyId: result.id,
+        expectedArrivalAt: expected,
+        label: targetPlace.name,
+        isCheckin: false,
       });
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });

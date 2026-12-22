@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
+import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
@@ -132,6 +133,12 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         travel_mode: mode,
         vehicle_plate: showPlate ? normalizedPlate : '',
         sharing_mode: canDemoRoute && shareRoute ? 'demo_route' : 'updates_only',
+      });
+      void scheduleCheckinReminder({
+        journeyId: result.id,
+        expectedArrivalAt: new Date(eta).toISOString(),
+        label: trip?.destination_label ?? to?.label,
+        isCheckin: false,
       });
       trackEvent('journey_started', {
         mode,

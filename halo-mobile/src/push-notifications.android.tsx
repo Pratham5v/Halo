@@ -4,6 +4,12 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import {
+  ACTION_EXTEND_TEN,
+  ACTION_MARK_SAFE,
+  cancelCheckinReminder,
+  scheduleCheckinReminder,
+} from './checkin-notifications';
+import {
   ACTION_SKIP_COMMUTE,
   ACTION_SNOOZE_COMMUTE,
   ACTION_START_COMMUTE,
@@ -31,7 +37,7 @@ export function PushNotifications() {
 }
 
 function AndroidNotifications() {
-  const { account, api, employee } = useSession();
+  const { account, api, employee, refresh } = useSession();
   const { mode } = useWorkMode();
   const router = useRouter();
   const pathname = usePathname();
@@ -61,6 +67,34 @@ function AndroidNotifications() {
     if (!api || !navigationKey || !response) return;
     const data = response.notification.request.content.data;
     Notifications.clearLastNotificationResponse();
+    if (data?.kind === 'journey_checkin_due') {
+      const journeyId = data.journey_id;
+      if (typeof journeyId !== 'string' || !uuid.test(journeyId)) return;
+      if (response.actionIdentifier === ACTION_MARK_SAFE) {
+        void (async () => {
+          await cancelCheckinReminder(journeyId);
+          await api.arrive(journeyId).catch(() => undefined);
+          await refresh();
+          router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+        })();
+        return;
+      }
+      if (response.actionIdentifier === ACTION_EXTEND_TEN) {
+        const nextIso = new Date(Date.now() + 10 * 60_000).toISOString();
+        const label = typeof data.label === 'string' && data.label.trim() ? data.label.trim() : undefined;
+        const isCheckin = Boolean(data.is_checkin);
+        void (async () => {
+          await api.eta(journeyId, nextIso).catch(() => undefined);
+          await scheduleCheckinReminder({ journeyId, expectedArrivalAt: nextIso, label, isCheckin });
+          await refresh();
+        })();
+        return;
+      }
+      if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && pathname !== `/journey/${journeyId}`) {
+        router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+      }
+      return;
+    }
     if (data?.kind === 'commute_reminder') {
       const routeLabel = typeof data.routeLabel === 'string' && data.routeLabel.trim()
         ? data.routeLabel.trim()
@@ -102,7 +136,7 @@ function AndroidNotifications() {
     if (typeof journeyId === 'string' && uuid.test(journeyId) && pathname !== `/journey/${journeyId}`) {
       router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
     }
-  }, [account, api, navigationKey, pathname, response, router, mode, employee]);
+  }, [account, api, navigationKey, pathname, refresh, response, router, mode, employee]);
 
   return null;
 }
