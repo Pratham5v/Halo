@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { ProfileSettings } from '../components/ProfileSettings';
@@ -47,6 +48,8 @@ function AccountContent() {
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [pin, setPin] = useState<string | null>(null);
   const [duressPin, setDuressPin] = useState<string | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
@@ -362,6 +365,40 @@ function AccountContent() {
             } else router.replace('/');
           })} />
       </Section>}
+
+      <Section title="App" panel>
+        <Row
+          title="Check for updates"
+          detail={updateStatus ?? 'Pull the latest Halo Beta update and reload'}
+          leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
+          trailing={updateChecking ? <ActivityIndicator size="small" color={color.violet} /> : undefined}
+          onPress={updateChecking ? undefined : () => {
+            if (!Updates.isEnabled) {
+              setUpdateStatus('Running a local build — updates apply on Halo Beta.');
+              return;
+            }
+            setUpdateChecking(true);
+            setUpdateStatus('Checking for updates…');
+            void (async () => {
+              try {
+                const check = await Updates.checkForUpdateAsync();
+                if (!check.isAvailable) {
+                  setUpdateStatus('You’re on the latest version.');
+                  return;
+                }
+                setUpdateStatus('Downloading update…');
+                await Updates.fetchUpdateAsync();
+                setUpdateStatus('Restarting Halo…');
+                await Updates.reloadAsync();
+              } catch {
+                setUpdateStatus('Couldn’t check right now. Try again shortly.');
+              } finally {
+                setUpdateChecking(false);
+              }
+            })();
+          }}
+        />
+      </Section>
 
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
         <Notice text={switchAction.error} />
