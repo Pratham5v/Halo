@@ -22,6 +22,7 @@ import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, 
 import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
+import { trackEvent } from '../analytics';
 import { emergencyNumberForCountry, readUserCountry } from '../user-country';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
 import { HelpingHands } from './HelpingHands';
@@ -129,6 +130,7 @@ export default function SOS() {
         active = (await api.sosIncidents()).find(item => item.status === 'active');
         if (!active) throw error;
       }
+      trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
       setIncident(active);
       setMode('active');
       const reading = locationAttempt.current;
@@ -226,7 +228,8 @@ export default function SOS() {
         }
         throw error;
       }).then(async active => {
-        setIncident(active);
+        trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
+      setIncident(active);
         const loc = (pendingReading ? await pendingReading.catch(() => null) : null)
           ?? (await readSOSLocation().catch(() => null));
         if (loc && !active.location) {

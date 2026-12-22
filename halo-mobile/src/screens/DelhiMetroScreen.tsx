@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '../analytics';
 import { DelhiMetroMapModal } from '../components/DelhiMetroMap';
 import { DubaiMetroMapModal } from '../components/DubaiMetroMap';
 import { TravelGlyph } from '../components/TravelChrome';
@@ -148,6 +149,7 @@ export function DelhiMetroScreen() {
       if (station.id === fromId) setFromId(toId);
       setToId(station.id);
     }
+    trackEvent('metro_route_selected', { city: isDubai ? 'dubai' : 'delhi' });
     setPickerTarget(null);
     setSearch('');
   };

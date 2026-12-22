@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { trackEvent } from '../analytics';
 import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySharingPicker';
 import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong, Title } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
@@ -48,6 +49,7 @@ export default function QuickCheckin() {
         ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
         ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
       });
+      trackEvent('checkin_started', { minutes: duration });
       retry.current = null;
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });

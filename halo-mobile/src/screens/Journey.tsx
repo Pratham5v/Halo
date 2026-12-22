@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { trackEvent } from '../analytics';
 import { ApiError, type Journey as TripJourney } from '../api';
 import { JourneyMap, Milestones } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
@@ -165,7 +166,11 @@ function JourneyContent({ id }: { id?: string }) {
       <Page {...pageProps} onBack={stayOnTrip} footer={<Dock>
         {error}
         <Button label={goingHome ? 'Yes, I’m home' : 'Yes, I’ve arrived'} icon="checkmark"
-          onPress={() => handler(() => api.arrive(trip.id))} busy={action.busy} />
+          onPress={() => handler(async () => {
+            const next = await api.arrive(trip.id);
+            trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
+            return next;
+          })} busy={action.busy} />
         <Button label="Still on my way" variant="link" onPress={stayOnTrip} disabled={action.busy} />
       </Dock>}>
         <Title>{goingHome ? 'Are you home?' : 'Have you arrived?'}</Title>
@@ -246,7 +251,11 @@ function JourneyContent({ id }: { id?: string }) {
     return (
       <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} advanced={advanced} simulated={plannedActive}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
-        onLate={() => changeMode('eta')} onArrive={() => handler(() => api.arrive(trip.id))} onRefresh={() => void load()} error={error}>
+        onLate={() => changeMode('eta')} onArrive={() => handler(async () => {
+          const next = await api.arrive(trip.id);
+          trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
+          return next;
+        })} onRefresh={() => void load()} error={error}>
         {syncNotice}
         <SharingControl trip={trip} reload={load} />
         {tripDetails}
@@ -256,7 +265,11 @@ function JourneyContent({ id }: { id?: string }) {
 
   const senderAction = owner && open ? (
     <>
-      <Button label="I’m safe" icon="checkmark" onPress={() => handler(() => api.arrive(trip.id))} busy={action.busy} />
+      <Button label="I’m safe" icon="checkmark" onPress={() => handler(async () => {
+        const next = await api.arrive(trip.id);
+        trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
+        return next;
+      })} busy={action.busy} />
       {active ? <Button label={quick ? 'Add time' : 'Running late?'} variant="link" onPress={() => changeMode('eta')} /> : null}
     </>
   ) : null;

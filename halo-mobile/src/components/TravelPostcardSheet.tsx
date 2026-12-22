@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { trackEvent } from '../analytics';
 import type { TravelPostcardPayload } from '../api';
 import {
   compressImageWeb,
@@ -220,6 +221,7 @@ export function TravelPostcardSheet({
       setError('Couldn’t send right now. Check your connection or recipients.');
       return;
     }
+    trackEvent('postcard_sent', { mode, has_photo: Boolean(photoDataUrl) });
     setNote('');
     setPhotoDataUrl(null);
     onSent?.();
