@@ -22,6 +22,7 @@ import { Avatar, AvatarStack, Button, color, Copy, Icon, Notice, Quiet, Strong, 
 import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
+import { emergencyNumberForCountry, readUserCountry } from '../user-country';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
 import { HelpingHands } from './HelpingHands';
 import { NearbyHelp } from './NearbyHelp';
@@ -49,6 +50,7 @@ export default function SOS() {
   const [duressPin, setDuressPin] = useState<string | null>(null);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
+  const [emergencyNumber, setEmergencyNumber] = useState('112');
   const duressHiddenRef = useRef(false);
   const [digits, setDigits] = useState('');
   const [pinError, setPinError] = useState('');
@@ -99,12 +101,14 @@ export default function SOS() {
         readDuressPin(userId).catch(() => null),
         readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
         readAvatarChoice(userId).catch(() => null),
-      ]).then(([value, duressValue, med, choice]) => {
+        readUserCountry(userId).catch(() => 'IN' as const),
+      ]).then(([value, duressValue, med, choice, country]) => {
         if (!current) return;
         setPin(value);
         setDuressPin(duressValue);
         setMedicalId(med);
         setAvatarChoice(choice);
+        setEmergencyNumber(emergencyNumberForCountry(country));
       });
     }
     return () => { current = false; };
@@ -369,7 +373,7 @@ export default function SOS() {
         {closing ? !pin && <Button label="Confirm I’m safe" variant="danger" style={styles.danger} busy={action.busy} onPress={resolve} /> :
           <Button label={failed ? 'Retry SOS' : 'Send now'} variant="danger" style={styles.danger} busy={action.busy}
             onPress={() => { if (failed) sent.current = false; void send(); }} />}
-        {failed ? <Button label="Call 112" variant="secondary" style={styles.lightButton} onPress={() => openPhone('tel:112')} /> : null}
+        {failed ? <Button label={`Call ${emergencyNumber}`} variant="secondary" style={styles.lightButton} onPress={() => openPhone(`tel:${emergencyNumber}`)} /> : null}
       </View>
     </SOSPage>;
   }
@@ -385,7 +389,7 @@ export default function SOS() {
       <View style={styles.intro}>
         <Title compact>{count ? 'Emergency contacts alerted' : 'Your SOS is active'}</Title>
         <Copy>{count ? `Halo posted an alert for ${count} ${count === 1 ? 'contact' : 'contacts'}.` :
-          'No emergency contacts received an in-app alert. You can still call 112.'}</Copy>
+          `No emergency contacts received an in-app alert. You can still call ${emergencyNumber}.`}</Copy>
       </View>
       {incident.location ? <>
         <PreviewMap points={[[incident.location.longitude, incident.location.latitude]]} accent="sos" />
@@ -411,7 +415,7 @@ export default function SOS() {
       </View>
       <Notice text={notice} />
       <View style={styles.actions}>
-        <Button label="Call 112" icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone('tel:112')} />
+        <Button label={`Call ${emergencyNumber}`} icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone(`tel:${emergencyNumber}`)} />
         <Pressable accessibilityRole="button" style={styles.safeButton} onPress={() => {
           action.clear(); setPinError(''); setDigits(''); setPanel('safe');
         }}><Strong style={styles.safeText}>{pin ? 'I’m safe, cancel with PIN' : 'I’m safe'}</Strong></Pressable>
@@ -444,7 +448,7 @@ export default function SOS() {
           <Button label="Edit" variant="link" onPress={() => setPanel('contacts')} />
         </View>
         <View style={styles.tools}>
-          <Tool label="Call 112" icon="call-outline" red onPress={() => openPhone('tel:112')} />
+          <Tool label={`Call ${emergencyNumber}`} icon="call-outline" red onPress={() => openPhone(`tel:${emergencyNumber}`)} />
           <Tool label="Silent alert" icon="warning-outline" onPress={() => start(true)} disabled={!api} />
           <Tool label="Fake call" icon="call-outline" onPress={() => setPanel('fake')} />
         </View>

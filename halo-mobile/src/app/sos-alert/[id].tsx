@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { ApiError, type SOSIncident } from '../../api';
@@ -8,6 +8,7 @@ import { PreviewMap } from '../../components/RealJourneyMap';
 import { SOSLocationDetails } from '../../components/SOSLocationDetails';
 import { Avatar, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title } from '../../components/ui';
 import { errorMessage, formatTime, useAction, useSession } from '../../session';
+import { emergencyNumberForCountry, readUserCountry } from '../../user-country';
 
 export default function SOSAlert() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,8 +22,19 @@ function IncidentDetails({ id }: { id: string }) {
   const [incident, setIncident] = useState<SOSIncident | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emergencyNumber, setEmergencyNumber] = useState('112');
   const refresh = useRef<() => void>(() => {});
   const dial = useAction();
+
+  useEffect(() => {
+    const userId = data?.me.id;
+    if (userId === undefined) return;
+    let active = true;
+    void readUserCountry(userId).then(code => {
+      if (active) setEmergencyNumber(emergencyNumberForCountry(code));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [data?.me.id]);
 
   useFocusEffect(useCallback(() => {
     if (!api || !id) return;
@@ -71,8 +83,8 @@ function IncidentDetails({ id }: { id: string }) {
       {active ? <View style={styles.dockActions}>
         {phone ? <Button label={`Call ${name}`} icon="call-outline" onPress={() => void dial.run(() => Linking.openURL(`tel:${phone}`))} /> : null}
         {canMessage ? <Button label={`Message ${name}`} icon="message-outline" variant="secondary" onPress={() => setChatOpen(true)} /> : null}
-        <Button label="Call 112" icon="call-outline" variant="danger" style={styles.emergencyButton}
-          onPress={() => void dial.run(() => Linking.openURL('tel:112'))} />
+        <Button label={`Call ${emergencyNumber}`} icon="call-outline" variant="danger" style={styles.emergencyButton}
+          onPress={() => void dial.run(() => Linking.openURL(`tel:${emergencyNumber}`))} />
       </View> : <Button label="Back to Inbox" onPress={() => router.replace('/inbox')} />}
     </Dock> : undefined}>
     <Notice text={error || dial.error} />

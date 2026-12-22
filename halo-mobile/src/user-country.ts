@@ -32,6 +32,10 @@ export async function readUserCountry(userId: number): Promise<UserCountryCode> 
   return 'IN';
 }
 
+export function emergencyNumberForCountry(code: UserCountryCode): string {
+  return USER_COUNTRY_OPTIONS.find(option => option.code === code)?.emergency ?? '112';
+}
+
 export async function saveUserCountry(userId: number, code: UserCountryCode): Promise<void> {
   const key = storageKey(userId);
   if (Platform.OS === 'web') {
