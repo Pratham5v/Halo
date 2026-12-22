@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import * as Updates from 'expo-updates';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
+import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -50,7 +51,23 @@ function AccountContent() {
   const [duressPin, setDuressPin] = useState<string | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
+  const bioUserId = data?.me.id;
+
+  useEffect(() => {
+    let active = true;
+    void biometricsAvailable().then(ok => {
+      if (active) setBiometricSupported(ok);
+    });
+    if (bioUserId !== undefined) {
+      void readBiometricLockEnabled(bioUserId).then(enabled => {
+        if (active) setBiometricEnabled(enabled);
+      });
+    }
+    return () => { active = false; };
+  }, [bioUserId]);
   const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
@@ -367,6 +384,28 @@ function AccountContent() {
       </Section>}
 
       <Section title="App" panel>
+        <Row
+          title="Biometric lock"
+          detail={
+            !biometricSupported
+              ? 'Available after rebuilding with fingerprint/Face ID enabled'
+              : biometricEnabled
+                ? 'On · Require fingerprint or passcode for sensitive controls'
+                : 'Off · Tap to protect sensitive safety settings'
+          }
+          leading={<Icon name="lock-closed-outline" tint={color.violet} />}
+          onPress={biometricSupported && bioUserId !== undefined ? () => {
+            void (async () => {
+              const next = !biometricEnabled;
+              const ok = await promptBiometricAuth(
+                next ? 'Confirm to turn on Biometric lock' : 'Confirm to turn off Biometric lock',
+              );
+              if (!ok) return;
+              await saveBiometricLockEnabled(bioUserId, next);
+              setBiometricEnabled(next);
+            })();
+          } : undefined}
+        />
         <Row
           title="Check for updates"
           detail={updateStatus ?? 'Pull the latest Halo Beta update and reload'}

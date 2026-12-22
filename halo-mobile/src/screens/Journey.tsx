@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
+import { cancelCheckinReminder } from '../checkin-notifications';
+import { hapticSuccess } from '../haptics';
 import { ApiError, type Journey as TripJourney } from '../api';
 import { JourneyMap, Milestones } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
@@ -168,6 +170,8 @@ function JourneyContent({ id }: { id?: string }) {
         <Button label={goingHome ? 'Yes, I’m home' : 'Yes, I’ve arrived'} icon="checkmark"
           onPress={() => handler(async () => {
             const next = await api.arrive(trip.id);
+            void cancelCheckinReminder(trip.id);
+            hapticSuccess();
             trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
             return next;
           })} busy={action.busy} />
@@ -253,6 +257,8 @@ function JourneyContent({ id }: { id?: string }) {
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')} onArrive={() => handler(async () => {
           const next = await api.arrive(trip.id);
+          void cancelCheckinReminder(trip.id);
+          hapticSuccess();
           trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
           return next;
         })} onRefresh={() => void load()} error={error}>
@@ -267,6 +273,8 @@ function JourneyContent({ id }: { id?: string }) {
     <>
       <Button label="I’m safe" icon="checkmark" onPress={() => handler(async () => {
         const next = await api.arrive(trip.id);
+        void cancelCheckinReminder(trip.id);
+        hapticSuccess();
         trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
         return next;
       })} busy={action.busy} />

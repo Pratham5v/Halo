@@ -8,13 +8,18 @@ module.exports = {
   scheme: "halo",
   orientation: "portrait",
   icon: "./assets/icon.png",
+  splash: {
+    image: "./assets/splash-icon.png",
+    resizeMode: "contain",
+    backgroundColor: "#1E1534",
+  },
   userInterfaceStyle: "light",
   ios: { supportsTablet: true, bundleIdentifier: "app.halo.daybook" },
   android: {
     package: isBeta ? "app.halo.daybook.beta" : "app.halo.daybook",
     permissions: ["android.permission.VIBRATE"],
     adaptiveIcon: {
-      backgroundColor: "#FFF9F7",
+      backgroundColor: "#1E1534",
       foregroundImage: "./assets/halo-foreground.png",
     },
     // The existing Firebase file belongs to the development application ID.
@@ -52,6 +57,7 @@ module.exports = {
       ],
     }],
     "expo-secure-store",
+    ["expo-local-authentication", { faceIDPermission: "Allow Halo to use biometrics to unlock sensitive safety controls." }],
     ["expo-audio", { microphonePermission: "Allow Halo to record voice messages.", enableBackgroundPlayback: false, enableBackgroundRecording: false }],
     ["expo-image-picker", {
       photosPermission: "Allow Halo to access your photos for profile pictures and chat attachments.",

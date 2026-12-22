@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 
+import { hapticTick } from '../haptics';
 import { color } from './ui';
 
 const ITEM_HEIGHT = 38;
@@ -110,6 +111,7 @@ function WheelColumn({
     const clamped = Math.max(0, Math.min(values.length - 1, Math.round(y / ITEM_HEIGHT)));
     if (clamped !== selectedIndex) {
       lastCommittedIndex.current = clamped;
+      hapticTick();
       onSelectIndex(clamped);
     }
   };

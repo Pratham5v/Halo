@@ -23,6 +23,7 @@ import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { trackEvent } from '../analytics';
+import { hapticWarning } from '../haptics';
 import { emergencyNumberForCountry, readUserCountry } from '../user-country';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
 import { HelpingHands } from './HelpingHands';
@@ -131,6 +132,7 @@ export default function SOS() {
         if (!active) throw error;
       }
       trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
+      hapticWarning();
       setIncident(active);
       setMode('active');
       const reading = locationAttempt.current;
@@ -229,6 +231,7 @@ export default function SOS() {
         throw error;
       }).then(async active => {
         trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
+      hapticWarning();
       setIncident(active);
         const loc = (pendingReading ? await pendingReading.catch(() => null) : null)
           ?? (await readSOSLocation().catch(() => null));
