@@ -87,7 +87,7 @@ def validate_eta(eta, now):
 def start_journey(
     sender, circle_id, saved_trip_id, eta, is_checkin=False, note="", *,
     grace_minutes=DEFAULT_GRACE_MINUTES, travel_mode="", vehicle_plate="", sharing_mode=Journey.SharingMode.UPDATES_ONLY,
-    origin_label=None, route=None,
+    origin_label=None, route=None, recipient_ids=None,
 ):
     now = timezone.now()
     validate_eta(eta, now)
@@ -116,6 +116,12 @@ def start_journey(
     )
     if not members:
         raise ValidationError({"circle_id": "Invite someone to this circle before starting a journey."})
+    if recipient_ids:
+        allowed = set(members)
+        selected = [uid for uid in dict.fromkeys(recipient_ids) if uid in allowed]
+        if not selected:
+            raise ValidationError({"recipient_ids": "Choose at least one active member of this circle."})
+        members = selected
     journey = Journey(
         sender=sender, circle=circle, saved_trip=trip, expected_arrival_at=eta,
         alert_at=eta + timedelta(minutes=grace_minutes), started_at=now, is_checkin=is_checkin, note=note,

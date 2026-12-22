@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
+import { JourneySharingPicker } from '../components/JourneySharingPicker';
+import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong, Title } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
 const QUICK_NOTES = ['Walking home', 'In a cab', 'Meeting someone', 'At the gym'] as const;
@@ -12,6 +13,7 @@ export default function QuickCheckin() {
   const action = useAction();
   const [minutes, setMinutes] = useState('30');
   const [circleId, setCircleId] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -27,9 +29,15 @@ export default function QuickCheckin() {
   const start = () => {
     if (!api || !circle || !valid) return;
     void action.run(async () => {
-      const options = JSON.stringify([circle.id, duration, note.trim()]);
+      const options = JSON.stringify([circle.id, selectedMemberIds, duration, note.trim()]);
       if (retry.current?.options !== options) retry.current = { options, eta: new Date(Date.now() + duration * 60000).toISOString() };
-      const result = await api.startCheckin({ circle_id: circle.id, expected_arrival_at: retry.current.eta, is_checkin: true, note: note.trim() });
+      const result = await api.startCheckin({
+        circle_id: circle.id,
+        expected_arrival_at: retry.current.eta,
+        is_checkin: true,
+        note: note.trim(),
+        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
+      });
       retry.current = null;
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });
@@ -58,8 +66,23 @@ export default function QuickCheckin() {
         <Field label="Custom time in minutes" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
         <Quiet>{valid ? `Check in by ${formatTime(new Date(now + duration * 60000).toISOString())}. ${employee?'Your manager':'Your circle'} receives an overdue update 10 minutes later.` : 'Enter a whole number from 1 to 1439 minutes.'}</Quiet>
       </Section>
-      <Section title="Share with" panel>
-        {circles.length ? circles.map(item => <Row key={item.id} title={item.name} detail={item.members.filter(member => member.user_id !== data?.me.id).map(member => member.name).join(', ')} selected={circle?.id === item.id} onPress={() => setCircleId(item.id)} />) : <Quiet>Add someone to a circle before starting a check-in.</Quiet>}
+      <Section title="Share with">
+        {circles.length && data ? (
+          <JourneySharingPicker
+            circles={circles}
+            selectedCircle={circle}
+            ownerId={data.me.id}
+            selectedMemberIds={selectedMemberIds}
+            onSelectCircle={id => {
+              setCircleId(id);
+              setSelectedMemberIds([]);
+            }}
+            onToggleMember={userId => {
+              setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            }}
+            onSelectWholeCircle={() => setSelectedMemberIds([])}
+          />
+        ) : <Quiet>Add someone to a circle before starting a check-in.</Quiet>}
       </Section>
       <View style={styles.noteWrap}>
         <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Walking home from the metro" />

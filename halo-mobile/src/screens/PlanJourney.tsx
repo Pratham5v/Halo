@@ -106,6 +106,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
       const result = await api.start({
         work_shift_id: data?.shift?.id,
         circle_id: circle.id,
+        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
         ...(trip ? { saved_trip_id: trip.id, ...(trip.origin_current && from ? { origin_label: from.label } : {}) }
           : from && to ? { route: {
             origin_label: from.label, origin_place: from.place,

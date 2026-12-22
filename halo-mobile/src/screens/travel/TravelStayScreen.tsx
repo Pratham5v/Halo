@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import type { Place } from '../../api';
+import { JourneySharingPicker, formatSharingSummary } from '../../components/JourneySharingPicker';
 import {
   TravelGlyph,
   TravelHeader,
@@ -81,6 +82,9 @@ export function TravelStayScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [driverCardOpen, setDriverCardOpen] = useState(false);
+  const [sharingOpen, setSharingOpen] = useState(false);
+  const [selectedCircleId, setSelectedCircleId] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
   const [addressCopied, setAddressCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -169,12 +173,14 @@ export function TravelStayScreen() {
     ? eligibleCircles(data.circles, data.me.id)
     : [];
   const primaryCircle =
+    personalCircles.find(c => c.id === selectedCircleId) ??
     personalCircles.find(c => audience.selectedCircleIds.includes(c.id)) ??
     personalCircles[0] ??
-    null;
+    undefined;
   const circleMemberNames = primaryCircle
     ? primaryCircle.members
         .filter(m => m.user_id !== data?.me.id)
+        .filter(m => selectedMemberIds.length === 0 || selectedMemberIds.includes(m.user_id))
         .map(m => m.name)
     : [];
 
@@ -201,6 +207,7 @@ export function TravelStayScreen() {
       const expected = new Date(Date.now() + Math.max(5, etaMinutes) * 60_000).toISOString();
       const result = await api.start({
         circle_id: primaryCircle.id,
+        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
         route: {
           origin_label: localOrigin.name || 'Current location',
           origin_place: localOrigin,
@@ -329,7 +336,12 @@ export function TravelStayScreen() {
           })}
         </View>
 
-        <View style={styles.audienceCard}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!personalCircles.length}
+          onPress={() => setSharingOpen(open => !open)}
+          style={({ pressed }) => [styles.audienceCard, pressed && personalCircles.length > 0 && { opacity: 0.8 }]}
+        >
           {circleMemberNames.length > 0 ? (
             <AvatarStack names={circleMemberNames} size={32} />
           ) : (
@@ -342,12 +354,31 @@ export function TravelStayScreen() {
               {primaryCircle ? primaryCircle.name : 'Choose a circle'}
             </Strong>
             <Quiet style={{ fontSize: 12.5 }}>
-              {primaryCircle
-                ? `Notifies this circle: departure, ETA (${arrivalTime}) & arrival`
+              {primaryCircle && data
+                ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
                 : 'Uses your Halo live Journey tracker once a circle is added'}
             </Quiet>
           </View>
-        </View>
+          {personalCircles.length > 0 ? (
+            <Strong style={{ fontSize: 13, color: color.violet }}>{sharingOpen ? 'Done' : 'Change'}</Strong>
+          ) : null}
+        </Pressable>
+        {sharingOpen && data && personalCircles.length > 0 ? (
+          <JourneySharingPicker
+            circles={personalCircles}
+            selectedCircle={primaryCircle}
+            ownerId={data.me.id}
+            selectedMemberIds={selectedMemberIds}
+            onSelectCircle={id => {
+              setSelectedCircleId(id);
+              setSelectedMemberIds([]);
+            }}
+            onToggleMember={userId => {
+              setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            }}
+            onSelectWholeCircle={() => setSelectedMemberIds([])}
+          />
+        ) : null}
 
         <View style={styles.quickRow}>
           <Pressable
