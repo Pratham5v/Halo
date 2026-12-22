@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSampleData } from '../api';
 import { TravelGlyph } from '../components/TravelChrome';
 import { Icon, Quiet, Strong, color } from '../components/ui';
 import {
@@ -20,6 +21,7 @@ import {
   formatTime12h,
   readCommuteReminder,
   saveCommuteReminder,
+  sendTestCommuteReminder,
   type CommuteReminderPrefs,
 } from '../commute-reminders';
 import { useSession } from '../session';
@@ -40,6 +42,7 @@ export function CommuteReminderScreen() {
 
   const [prefs, setPrefs] = useState<CommuteReminderPrefs>(DEFAULT_COMMUTE_REMINDER);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [simNotice, setSimNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -285,6 +288,55 @@ export function CommuteReminderScreen() {
             <View style={styles.savedBanner}>
               <TravelGlyph name="check" tint="#16745D" size={14} />
               <Text style={styles.savedText}>{savedNotice}</Text>
+            </View>
+          ) : null}
+
+          {useSampleData ? (
+            <View style={styles.groupCard}>
+              <View style={styles.groupSection}>
+                <Text style={styles.sectionLabel}>LOCK-SCREEN PREVIEW · DEV ONLY</Text>
+                <View style={styles.notifPreview}>
+                  <View style={styles.notifHeader}>
+                    <Text style={styles.notifApp}>halo. · now</Text>
+                  </View>
+                  <Strong style={{ fontSize: 14 }}>Time to start {routeName}</Strong>
+                  <Quiet style={{ fontSize: 12.5 }}>
+                    You usually leave at {formatTime12h(prefs.hour, prefs.minute)}.
+                  </Quiet>
+                  <View style={styles.notifActions}>
+                    <View style={styles.notifActionPill}>
+                      <Text style={styles.notifActionPrimary}>
+                        Start {routeName.length > 14 ? 'trip' : routeName}
+                      </Text>
+                    </View>
+                    <View style={styles.notifActionPill}>
+                      <Text style={styles.notifActionText}>Snooze 15m</Text>
+                    </View>
+                    <View style={styles.notifActionPill}>
+                      <Text style={styles.notifActionText}>Skip today</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setSimNotice('Sending test notification in 3 seconds… Lock your screen to try it.');
+                    void sendTestCommuteReminder(prefs).then(ok => {
+                      if (!ok) {
+                        setSimNotice('Allow notification permissions (or test on an Android dev build).');
+                      }
+                    });
+                  }}
+                  style={({ pressed }) => [styles.simBtn, pressed && { opacity: 0.78 }]}
+                >
+                  <Icon name="time-outline" size={15} tint={color.violet} />
+                  <Strong style={{ fontSize: 13.5, color: color.violet }}>
+                    Simulate notification (3s)
+                  </Strong>
+                </Pressable>
+                {simNotice ? <Quiet style={{ fontSize: 12, textAlign: 'center' }}>{simNotice}</Quiet> : null}
+              </View>
             </View>
           ) : null}
         </ScrollView>
@@ -557,6 +609,38 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   savedText: { fontFamily: 'DMSans_700Bold', fontSize: 13, color: '#16745D' },
+  notifPreview: {
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    borderRadius: 16,
+    padding: 13,
+    gap: 4,
+  },
+  notifHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 1 },
+  notifApp: { fontFamily: 'DMSans_700Bold', fontSize: 11, color: color.muted },
+  notifActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  notifActionPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2D7EB',
+  },
+  notifActionPrimary: { fontFamily: 'DMSans_700Bold', fontSize: 11.5, color: color.violet },
+  notifActionText: { fontFamily: 'DMSans_700Bold', fontSize: 11.5, color: color.muted },
+  simBtn: {
+    minHeight: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#CFC0EE',
+    backgroundColor: '#F3ECFB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
 
   footer: {
     paddingHorizontal: 20,

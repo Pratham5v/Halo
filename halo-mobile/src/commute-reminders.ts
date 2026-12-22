@@ -10,6 +10,11 @@ export type CommuteReminderPrefs = {
   leadMinutes: 5 | 10 | 15;
 };
 
+export const COMMUTE_CATEGORY_ID = 'commute_reminder_actions';
+export const ACTION_START_COMMUTE = 'start_commute';
+export const ACTION_SNOOZE_COMMUTE = 'snooze_commute';
+export const ACTION_SKIP_COMMUTE = 'skip_commute';
+
 export const DEFAULT_COMMUTE_REMINDER: CommuteReminderPrefs = {
   enabled: false,
   routeLabel: 'Office to Home',
@@ -106,6 +111,90 @@ export async function cancelCommuteReminderNotification(userId: number): Promise
   }
 }
 
+async function ensureNotificationCategory(
+  Notifications: typeof import('expo-notifications'),
+  routeLabel: string,
+) {
+  const shortLabel = routeLabel.length > 18 ? 'trip' : routeLabel;
+  await Notifications.setNotificationCategoryAsync(COMMUTE_CATEGORY_ID, [
+    {
+      identifier: ACTION_START_COMMUTE,
+      buttonTitle: `Start ${shortLabel}`,
+      options: { opensAppToForeground: true },
+    },
+    {
+      identifier: ACTION_SNOOZE_COMMUTE,
+      buttonTitle: 'Snooze 15 min',
+      options: { opensAppToForeground: false },
+    },
+    {
+      identifier: ACTION_SKIP_COMMUTE,
+      buttonTitle: 'Skip today',
+      options: { opensAppToForeground: false, isDestructive: false },
+    },
+  ]);
+}
+
+export async function snoozeCommuteReminder(routeLabel: string): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    if (!requireOptionalNativeModule('ExpoNotificationScheduler')) return false;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications: typeof import('expo-notifications') = require('expo-notifications');
+    await ensureNotificationCategory(Notifications, routeLabel);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Time to start ${routeLabel}`,
+        body: 'Snoozed reminder · Ready when you head out.',
+        sound: true,
+        categoryIdentifier: COMMUTE_CATEGORY_ID,
+        data: { kind: 'commute_reminder', routeLabel },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 15 * 60,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendTestCommuteReminder(prefs: CommuteReminderPrefs): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    if (!requireOptionalNativeModule('ExpoNotificationScheduler')) return false;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications: typeof import('expo-notifications') = require('expo-notifications');
+    const current = await Notifications.getPermissionsAsync();
+    let granted = current.granted;
+    if (!granted) {
+      const requested = await Notifications.requestPermissionsAsync();
+      granted = requested.granted;
+    }
+    if (!granted) return false;
+    const label = prefs.routeLabel.trim() || 'Office to Home';
+    await ensureNotificationCategory(Notifications, label);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Time to start ${label}`,
+        body: `You usually leave at ${formatTime12h(prefs.hour, prefs.minute)}.`,
+        sound: true,
+        categoryIdentifier: COMMUTE_CATEGORY_ID,
+        data: { kind: 'commute_reminder', routeLabel: label, test: true },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 3,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function saveCommuteReminder(
   userId: number,
   prefs: CommuteReminderPrefs,
@@ -127,12 +216,14 @@ export async function saveCommuteReminder(
     }
     if (!granted) return { scheduled: false };
 
+    await ensureNotificationCategory(Notifications, prefs.routeLabel);
     const identifier = await Notifications.scheduleNotificationAsync({
       content: {
         title: `Time to start ${prefs.routeLabel}`,
-        body: `You usually leave at ${formatTime12h(prefs.hour, prefs.minute)}. Tap to share your journey.`,
-        sound: false,
-        data: { kind: 'commute_reminder' },
+        body: `You usually leave at ${formatTime12h(prefs.hour, prefs.minute)}.`,
+        sound: true,
+        categoryIdentifier: COMMUTE_CATEGORY_ID,
+        data: { kind: 'commute_reminder', routeLabel: prefs.routeLabel },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,

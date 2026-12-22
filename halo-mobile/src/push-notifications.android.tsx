@@ -3,6 +3,12 @@ import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import {
+  ACTION_SKIP_COMMUTE,
+  ACTION_SNOOZE_COMMUTE,
+  ACTION_START_COMMUTE,
+  snoozeCommuteReminder,
+} from './commute-reminders';
 import { syncPushDevice, usesAndroidPush } from './push-device.android';
 import { useWorkMode } from './work-mode';
 import { useSession } from './session';
@@ -55,6 +61,25 @@ function AndroidNotifications() {
     if (!api || !navigationKey || !response) return;
     const data = response.notification.request.content.data;
     Notifications.clearLastNotificationResponse();
+    if (data?.kind === 'commute_reminder') {
+      const routeLabel = typeof data.routeLabel === 'string' && data.routeLabel.trim()
+        ? data.routeLabel.trim()
+        : 'Office to Home';
+      if (response.actionIdentifier === ACTION_SKIP_COMMUTE) {
+        return;
+      }
+      if (response.actionIdentifier === ACTION_SNOOZE_COMMUTE) {
+        void snoozeCommuteReminder(routeLabel);
+        return;
+      }
+      if (
+        response.actionIdentifier === ACTION_START_COMMUTE ||
+        response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER
+      ) {
+        router.navigate('/plan-journey');
+      }
+      return;
+    }
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const shift = data?.shift_id;
     if (typeof shift === 'string' && data?.kind === 'shift_complete') {
