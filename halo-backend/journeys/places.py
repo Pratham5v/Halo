@@ -129,13 +129,13 @@ def _default_name(cat):
 def _query_overpass(lat, lon, radius, category):
     clauses = _overpass_filter(category)
     around = f"(around:{radius},{lat:.5f},{lon:.5f})"
-    body = "[out:json][timeout:4];(" + "".join(f"{c}{around};" for c in clauses) + ");out center 24;"
+    body = "[out:json][timeout:6];(" + "".join(f"{c}{around};" for c in clauses) + ");out center 24;"
     req = Request(
         OVERPASS_URL,
         data=urlencode({"data": body}).encode(),
         headers={"Accept": "application/json", "User-Agent": "Halo/1.0"},
     )
-    with urlopen(req, timeout=4.5) as response:
+    with urlopen(req, timeout=7.0) as response:
         payload = json.load(response)
     elements = payload.get("elements") or []
     results = []
@@ -190,24 +190,30 @@ def _query_overpass(lat, lon, radius, category):
     return results[:12]
 
 
-def _fallback_photon_nearby(lat, lon, category):
+def _fallback_photon_nearby(lat, lon, category, radius_meters=8000):
     endpoint = settings.PLACE_SEARCH_URL
     if not endpoint:
         return []
-    queries = {
-        "fuel": ["fuel", "petrol"],
-        "food": ["cafe", "restaurant"],
-        "rest": ["hotel"],
-        "medical": ["hospital", "pharmacy"],
-        "all": ["fuel", "cafe", "hospital"],
-    }.get(category, ["fuel", "cafe", "hospital"])
+    queries_by_category = {
+        "fuel": [("fuel", "fuel"), ("petrol pump", "fuel")],
+        "food": [("cafe", "food"), ("restaurant", "food")],
+        "rest": [("hotel", "rest")],
+        "medical": [("hospital", "medical"), ("pharmacy", "medical")],
+        "police": [("police station", "police"), ("police", "police")],
+        "hospital": [("hospital", "hospital"), ("clinic", "hospital")],
+        "public_place": [("metro station", "public_place"), ("fire station", "public_place"), ("mall", "public_place")],
+        "help": [("police station", "police"), ("hospital", "hospital"), ("metro station", "public_place")],
+        "all": [("fuel", "fuel"), ("cafe", "food"), ("hospital", "medical")],
+    }
+    queries = queries_by_category.get(category, queries_by_category["help"])
+    max_km = max(1.0, radius_meters / 1000.0)
     results = []
     seen = set()
-    for term in queries:
-        params = urlencode({"q": term, "lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "limit": 4})
+    for term, cat in queries:
+        params = urlencode({"q": term, "lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "limit": 6})
         upstream = Request(f"{endpoint}?{params}", headers={"Accept": "application/json", "User-Agent": "Halo/1.0"})
         try:
-            with urlopen(upstream, timeout=2.5) as response:
+            with urlopen(upstream, timeout=3.0) as response:
                 features = json.load(response).get("features") or []
         except (URLError, TimeoutError, ValueError, KeyError, TypeError):
             continue
@@ -215,9 +221,8 @@ def _fallback_photon_nearby(lat, lon, category):
             place = normalize_place(feature)
             if not place:
                 continue
-            cat = category if category != "all" else ("fuel" if term == "fuel" else "medical" if term == "hospital" else "food")
             km = round(_haversine_km(lat, lon, place["latitude"], place["longitude"]), 1)
-            if km > 35:
+            if km > max_km:
                 continue
             key = (place["name"].lower(), round(place["latitude"], 3), round(place["longitude"], 3))
             if key in seen:
@@ -225,7 +230,7 @@ def _fallback_photon_nearby(lat, lon, category):
             seen.add(key)
             detour_min = max(2, round(km * 2.1))
             distance_label = f"{km:.1f} km away" if km >= 0.2 else "Nearby"
-            detour_label = f"+{detour_min} min" if cat == "fuel" else cat.title()
+            detour_label = f"+{detour_min} min" if cat == "fuel" else cat.replace("_", " ").title()
             results.append({
                 "id": f"photon:{len(results)}:{key[1]}:{key[2]}",
                 "name": place["name"],
@@ -239,9 +244,9 @@ def _fallback_photon_nearby(lat, lon, category):
                 "detour_label": detour_label,
                 "subtitle": f"{distance_label} · {detour_label}",
             })
-        if category != "all" and len(results) >= 4:
+        if category not in ("all", "help") and len(results) >= 6:
             break
-        if len(results) >= 8:
+        if len(results) >= 12:
             break
     results.sort(key=lambda item: item["distance_km"])
     return results[:12]
@@ -324,6 +329,6 @@ class NearbyPlacesView(APIView):
             places = []
 
         if not places:
-            places = _fallback_photon_nearby(lat, lon, category)
+            places = _fallback_photon_nearby(lat, lon, category, radius)
 
         return Response(NearbyPlaceSerializer(places, many=True).data)
