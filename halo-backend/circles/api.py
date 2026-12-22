@@ -306,6 +306,28 @@ class MembershipView(APIView):
         member.save(update_fields=["share_phone"])
         return Response(MemberSerializer(member).data)
 
+    @extend_schema(request=None, responses={204: None})
+    @transaction.atomic
+    def delete(self, request, circle_id):
+        circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id)
+        if circle.owner_id == request.user.id:
+            raise ValidationError("As the owner, delete the circle instead of leaving.")
+        member = get_object_or_404(Membership, circle=circle, user=request.user, active=True)
+        member.active = False
+        member.share_phone = False
+        member.save(update_fields=["active", "share_phone"])
+        JourneyRecipient.objects.filter(journey__circle=circle, user=request.user).update(revoked=True)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CircleDetailView(APIView):
+    @extend_schema(request=None, responses={204: None})
+    @transaction.atomic
+    def delete(self, request, circle_id):
+        circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id, owner=request.user)
+        circle.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class MemberRemovalView(APIView):
     @extend_schema(request=None, responses={204: None})

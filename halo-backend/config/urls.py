@@ -6,7 +6,7 @@ from accounts.api import (
     BetaEmailLoginView, BetaEmailRegisterView, DemoPhoneResetView, DemoPhoneSignInView, DeviceView, MeView,
 )
 from circles.api import (
-    CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
+    CircleDetailView, CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
     InvitePreviewView, InviteView, MemberRemovalView, MembershipView, MessageOverviewView,
     MessageReactView, MessageThreadView, PendingInviteListView,
 )
@@ -45,6 +45,7 @@ api = [
     path("auth/login/", BetaEmailLoginView.as_view()),
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
     path("circles/", CircleView.as_view()),
+    path("circles/<uuid:circle_id>/", CircleDetailView.as_view()),
     path("circles/<uuid:circle_id>/invites/", InviteView.as_view()),
     path("circles/<uuid:circle_id>/invites/<int:invite_id>/", InviteDetailView.as_view()),
     path("circles/<uuid:circle_id>/membership/", MembershipView.as_view()),

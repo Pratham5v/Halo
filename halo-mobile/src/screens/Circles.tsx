@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from '../api';
 import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
@@ -25,6 +25,12 @@ function CircleContent() {
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const [inviteShare, setInviteShare] = useState<ActiveInviteShare | null | undefined>(undefined);
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'delete'; circle: Circle }
+    | { kind: 'leave'; circle: Circle }
+    | { kind: 'remove'; circle: Circle; userId: number; name: string }
+    | null
+  >(null);
   const [circleInvites, setCircleInvites] = useState<{ circleId: string; items: PendingCircleInvite[] }>({ circleId: '', items: [] });
   const [field, setField] = useState('');
   const [now, setNow] = useState(Date.now);
@@ -162,6 +168,25 @@ function CircleContent() {
                           <View style={styles.ownerBadge}>
                             <Strong style={styles.ownerBadgeText}>Owner</Strong>
                           </View>
+                        ) : isOwner ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Remove ${person.name || 'member'}`}
+                            disabled={action.busy}
+                            onPress={() => {
+                              action.clear();
+                              setConfirmAction({
+                                kind: 'remove',
+                                circle,
+                                userId: person.user_id,
+                                name: person.name || 'Circle member',
+                              });
+                            }}
+                            hitSlop={8}
+                            style={({ pressed }) => [styles.removePill, pressed && styles.pressed]}
+                          >
+                            <Strong style={styles.removePillText}>Remove</Strong>
+                          </Pressable>
                         ) : null}
                       </View>
                     ))}
@@ -258,6 +283,19 @@ function CircleContent() {
                     </Pressable>
                   ) : null}
                   <Notice text={action.error} />
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={action.busy}
+                    onPress={() => {
+                      action.clear();
+                      setConfirmAction(isOwner ? { kind: 'delete', circle } : { kind: 'leave', circle });
+                    }}
+                    style={({ pressed }) => [styles.dangerLinkRow, pressed && styles.pressed]}
+                  >
+                    <Strong style={{ fontSize: 13.5, color: color.red }}>
+                      {isOwner ? 'Delete circle' : 'Leave circle'}
+                    </Strong>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -324,6 +362,58 @@ function CircleContent() {
           }}
           onClose={() => setJoining(false)}
         />
+      ) : null}
+
+      {confirmAction && api ? (
+        <Modal transparent animationType="fade" onRequestClose={() => !action.busy && setConfirmAction(null)}>
+          <View style={styles.modalBackdrop}>
+            <Pressable style={{ flex: 1 }} disabled={action.busy} onPress={() => setConfirmAction(null)} />
+            <View style={styles.confirmSheet}>
+              <Title compact>
+                {confirmAction.kind === 'delete'
+                  ? `Delete ${confirmAction.circle.name}?`
+                  : confirmAction.kind === 'leave'
+                    ? `Leave ${confirmAction.circle.name}?`
+                    : `Remove ${confirmAction.name}?`}
+              </Title>
+              <Quiet>
+                {confirmAction.kind === 'delete'
+                  ? 'This permanently removes the circle, invitations, and shared access for all members.'
+                  : confirmAction.kind === 'leave'
+                    ? 'You will stop receiving updates from this circle and your phone number will stop being shared.'
+                    : `${confirmAction.name} will lose access to ${confirmAction.circle.name} updates.`}
+              </Quiet>
+              <Notice text={action.error} />
+              <Button
+                variant="danger"
+                busy={action.busy}
+                label={
+                  confirmAction.kind === 'delete'
+                    ? 'Delete circle'
+                    : confirmAction.kind === 'leave'
+                      ? 'Leave circle'
+                      : 'Remove member'
+                }
+                onPress={() => {
+                  void action.run(async () => {
+                    if (confirmAction.kind === 'delete') {
+                      await api.deleteCircle(confirmAction.circle.id);
+                      setSelected('');
+                    } else if (confirmAction.kind === 'leave') {
+                      await api.leaveCircle(confirmAction.circle.id);
+                      setSelected('');
+                    } else {
+                      await api.removeMember(confirmAction.circle.id, confirmAction.userId);
+                    }
+                    setConfirmAction(null);
+                    await refresh();
+                  });
+                }}
+              />
+              <Button variant="link" label="Cancel" disabled={action.busy} onPress={() => setConfirmAction(null)} />
+            </View>
+          </View>
+        </Modal>
       ) : null}
     </Page>
   );
@@ -434,6 +524,11 @@ const styles = StyleSheet.create({
   memberCopy: { flex: 1, gap: 1 },
   ownerBadge: { backgroundColor: '#EEE8FE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   ownerBadgeText: { fontSize: 10.5, color: color.violet },
+  removePill: { backgroundColor: color.rose, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  removePillText: { fontSize: 11.5, color: color.red },
+  dangerLinkRow: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
+  confirmSheet: { padding: 24, paddingBottom: 38, gap: 12, backgroundColor: '#FFFCFA', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   inviteBlock: { gap: 8 },
   inviteCta: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F3ECFB', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: '#E2D4F4' },
   inviteCtaIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },

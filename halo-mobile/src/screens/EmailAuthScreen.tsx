@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, color, Icon, Notice, Quiet, Strong, Title } from '../components/ui';
@@ -17,7 +17,14 @@ export function EmailAuthScreen() {
 
   const trimmedEmail = email.trim().toLowerCase();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
-  const passwordValid = creating ? password.length >= 6 : password.length >= 1;
+  const rules = [
+    { label: 'At least 8 characters', ok: password.length >= 8 },
+    { label: 'One uppercase letter', ok: /[A-Z]/.test(password) },
+    { label: 'One lowercase letter', ok: /[a-z]/.test(password) },
+    { label: 'One number', ok: /\d/.test(password) },
+  ];
+  const passwordStrong = rules.every(r => r.ok);
+  const passwordValid = creating ? passwordStrong : password.length >= 1;
   const canSubmit = emailValid && passwordValid && !action.busy;
 
   const submit = () => {
@@ -33,7 +40,7 @@ export function EmailAuthScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={styles.header}>
           <Pressable
             onPress={() => router.back()}
@@ -128,7 +135,7 @@ export function EmailAuthScreen() {
               </View>
               <TextInput
                 accessibilityLabel="Password"
-                placeholder={creating ? 'At least 6 characters' : 'Enter your password'}
+                placeholder={creating ? 'Strong password (8+ chars)' : 'Enter your password'}
                 placeholderTextColor={color.muted}
                 value={password}
                 onChangeText={val => { setPassword(val); action.clear(); }}
@@ -139,6 +146,22 @@ export function EmailAuthScreen() {
                 style={styles.input}
                 onSubmitEditing={submit}
               />
+              {creating ? (
+                <View style={styles.rulesWrap}>
+                  {rules.map(rule => (
+                    <View key={rule.label} style={styles.ruleRow}>
+                      <Icon
+                        name={rule.ok ? 'checkmark-circle' : 'radio-button-off'}
+                        size={14}
+                        tint={rule.ok ? '#16745D' : color.muted}
+                      />
+                      <Quiet style={rule.ok ? { fontSize: 12, color: '#16745D' } : { fontSize: 12 }}>
+                        {rule.label}
+                      </Quiet>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
 
             <Notice text={action.error} />
@@ -226,4 +249,6 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     color: color.ink,
   },
+  rulesWrap: { gap: 5, paddingTop: 4, paddingLeft: 2 },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

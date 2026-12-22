@@ -126,8 +126,20 @@ class DemoPhoneResetView(APIView):
 
 class BetaEmailRegisterInput(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    password = serializers.CharField(min_length=6, max_length=128, write_only=True)
+    password = serializers.CharField(min_length=8, max_length=128, write_only=True)
     first_name = serializers.CharField(max_length=60, allow_blank=True, required=False, default="")
+
+    def validate_password(self, value):
+        missing = []
+        if not any(ch.isupper() for ch in value):
+            missing.append("an uppercase letter")
+        if not any(ch.islower() for ch in value):
+            missing.append("a lowercase letter")
+        if not any(ch.isdigit() for ch in value):
+            missing.append("a number")
+        if missing:
+            raise ValidationError(f"Password needs {', '.join(missing)}.")
+        return value
 
 
 class BetaEmailLoginInput(serializers.Serializer):
