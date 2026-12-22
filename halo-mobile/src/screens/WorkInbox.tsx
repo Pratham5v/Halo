@@ -249,7 +249,7 @@ function Conversation({feed,thread,close,reload,problem}:{problem:string;feed:Wo
     });
   }
   return <SafeAreaView edges={['top']} style={s.page}>
-    <KeyboardAvoidingView style={s.flex} behavior={Platform.OS==='ios'?'padding':undefined}>
+    <KeyboardAvoidingView style={s.flex} behavior="padding">
       <View style={s.line}>
         <Pressable style={s.back} accessibilityRole="button" accessibilityLabel="Back to messages" onPress={close}><Icon name="chevron-back"/></Pressable>
         <View style={s.flex}><Strong>{name}</Strong><Quiet style={{fontSize:12}}>{feed.label}</Quiet></View>

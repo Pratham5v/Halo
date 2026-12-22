@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
+import { AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ChatMedia, CircleMessage, PostcardReaction } from '../api';
@@ -70,7 +70,11 @@ export function PersonalConversation({
   const action = useAction();
 
   useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 40);
+    });
     return () => {
+      sub.remove();
       if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
     };
   }, []);
@@ -216,7 +220,7 @@ export function PersonalConversation({
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={s.page}>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.flex} behavior="padding">
         <View style={s.header}>
           <Pressable style={s.back} accessibilityRole="button" accessibilityLabel="Back" onPress={onBack}>
             <Icon name="chevron-back" size={21} tint={color.violet} />
