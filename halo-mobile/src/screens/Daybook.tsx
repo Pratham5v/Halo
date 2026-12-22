@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { SavedTrip } from '../api';
 import { DaybookRealMap } from '../components/DaybookRealMap';
@@ -98,7 +98,21 @@ function DaybookContent() {
 
   return <Page onSos={() => router.push('/sos')} brandAccessory={modePill} onRefresh={() => void refresh()} refreshing={refreshing}
     footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
-    {!data ? <><Title>{employee?'Commute':'Daybook'}</Title><SessionNotice /></> : active ?
+    {!data ? (
+      <View style={styles.coldStart}>
+        <Title>{employee ? 'Commute' : 'Daybook'}</Title>
+        <View style={styles.loadingCard}>
+          <ActivityIndicator size="small" color={color.violet} />
+          <View style={styles.loadingCopy}>
+            <Strong style={styles.loadingTitle}>Checking your journeys…</Strong>
+            <Quiet style={styles.welcomeCopy}>
+              Looking for any active trip or saved routes.
+            </Quiet>
+          </View>
+        </View>
+        <SessionNotice />
+      </View>
+    ) : active ?
       <ActiveDaybook key={active.id} journey={active} viewportHeight={viewportHeight} variant={activeVariant}
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
@@ -358,6 +372,19 @@ const styles = StyleSheet.create({
   },
   welcomeTitle: { fontSize: 15.5 },
   welcomeCopy: { fontSize: 13, lineHeight: 18 },
+  coldStart: { gap: 14 },
+  loadingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    padding: 16,
+  },
+  loadingCopy: { flex: 1, gap: 2 },
+  loadingTitle: { fontSize: 15, color: color.ink },
   sharing: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: 9, minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 8 },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
   sharingDetail: { fontSize: 11, lineHeight: 16 },
