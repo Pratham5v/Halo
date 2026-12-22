@@ -20,7 +20,7 @@ import {
   saveDailyPocketChecklist,
 } from '../../daily-pocket-check';
 import { useSession } from '../../session';
-import { useTravelMode } from '../../travel-mode';
+import { TRAVEL_PALETTES, useTravelMode } from '../../travel-mode';
 
 type GroupId = 'departure' | 'stepping_out';
 
@@ -31,13 +31,14 @@ export function TravelPocketCheckScreen() {
   const { data } = useSession();
   const userId = data?.me.id;
   const {
-    palette,
+    palette: travelPalette,
     pocketChecklist: travelChecklist,
     togglePocketCheckItem: toggleTravelItem,
     addPocketCheckItem: addTravelItem,
     removePocketCheckItem: removeTravelItem,
     resetPocketCheckGroup: resetTravelGroup,
   } = useTravelMode();
+  const palette = isDaily ? TRAVEL_PALETTES.violet : travelPalette;
 
   const [dailyList, setDailyList] = useState<TravelPocketCheckItemRecord[]>(DEFAULT_DAILY_POCKET_CHECKLIST);
   useEffect(() => {

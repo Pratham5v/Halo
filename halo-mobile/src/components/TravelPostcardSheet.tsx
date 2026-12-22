@@ -26,7 +26,7 @@ import { TravelGlyph, TravelPrimaryButton } from './TravelChrome';
 import { AvatarStack, Icon, Notice, Quiet, Strong, color } from './ui';
 import { getCallWindowStatus } from '../country-packs';
 import { useSession } from '../session';
-import { useTravelAudience, useTravelMode } from '../travel-mode';
+import { TRAVEL_PALETTES, useTravelAudience, useTravelMode } from '../travel-mode';
 
 function getMomentsForHour(hour24: number): string[] {
   if (hour24 >= 5 && hour24 < 12) {
@@ -68,15 +68,17 @@ export function TravelPostcardSheet({
   visible,
   onClose,
   onSent,
+  mode = 'travel',
 }: {
   visible: boolean;
   onClose: () => void;
   onSent?: () => void;
+  mode?: 'daily' | 'travel';
 }) {
   const { data } = useSession();
   const userId = data?.me.id;
   const {
-    palette,
+    palette: travelPalette,
     tripScope,
     destinationPlace,
     stayPlace,
@@ -85,6 +87,7 @@ export function TravelPostcardSheet({
     postTripUpdate,
     syncBusy,
   } = useTravelMode();
+  const palette = mode === 'daily' ? TRAVEL_PALETTES.violet : travelPalette;
   const { audience } = useTravelAudience();
 
   const localNow = useMemo(() => {

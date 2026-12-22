@@ -128,6 +128,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
       <Dock><Button label="Done" icon="checkmark" style={styles.done} onPress={onDone} /></Dock>
       <TravelPostcardSheet
         visible={postcardOpen}
+        mode="daily"
         onClose={() => setPostcardOpen(false)}
         onSent={() => setPostcardSent(true)}
       />
