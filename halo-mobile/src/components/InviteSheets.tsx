@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { Circle, InvitePreview } from '../api';
 import { useAction, useSession } from '../session';
@@ -128,7 +128,7 @@ export function InviteSheet({
 
   return (
     <Modal transparent animationType="fade" onRequestClose={() => !action.busy && onClose()}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.backdrop}>
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'ios' || !share} style={styles.backdrop}>
         <Pressable style={styles.scrim} accessibilityLabel="Close" disabled={action.busy} onPress={onClose} />
         <View style={styles.sheet}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
@@ -241,6 +241,7 @@ export function JoinSheet({
   const [preview, setPreview] = useState<InvitePreview | null>(null);
 
   const checkCode = () => {
+    Keyboard.dismiss();
     const code = extractInviteCode(input);
     if (!api || !code) return;
     void action.run(async () => {
@@ -250,6 +251,7 @@ export function JoinSheet({
   };
 
   const accept = () => {
+    Keyboard.dismiss();
     const code = extractInviteCode(input);
     if (!api || !code) return;
     void action.run(async () => {
@@ -260,7 +262,7 @@ export function JoinSheet({
 
   return (
     <Modal transparent animationType="fade" onRequestClose={() => !action.busy && onClose()}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.backdrop}>
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'ios' || !preview} style={styles.backdrop}>
         <Pressable style={styles.scrim} accessibilityLabel="Close" disabled={action.busy} onPress={onClose} />
         <View style={styles.sheet}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
