@@ -68,7 +68,7 @@ function AccountContent() {
         readAvatarChoice(userId).catch(() => null),
       ]).then(([storedPin, storedDuressPin, msgs, prefs, med, choice]) => {
         if (!active) return;
-        setPin(storedPin ?? (isDemo ? '1234' : null));
+        setPin(storedPin);
         setDuressPin(storedDuressPin);
         setQuickMessages(msgs);
         setJourneyPrefs(prefs);
@@ -83,7 +83,7 @@ function AccountContent() {
       active = false;
       clearTimeout(timer);
     };
-  }, [account, api, isDemo, userId]));
+  }, [account, api, userId]));
 
   if (subscreen === 'profile' && me) {
     return (
@@ -212,7 +212,7 @@ function AccountContent() {
               <Section title="Safety & SOS" panel>
                 <Row
                   title="SOS PIN"
-                  detail={pin ? (isDemo && pin === '1234' ? '4-digit PIN set (demo 1234)' : '4-digit PIN set') : 'Protect SOS cancellation'}
+                  detail={pin ? 'On · 4-digit PIN required to cancel' : 'Off · Optional PIN to cancel SOS'}
                   leading={<Icon name="lock-closed-outline" tint={color.violet} />}
                   onPress={() => setSubscreen('pin')}
                 />

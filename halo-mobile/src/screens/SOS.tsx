@@ -101,7 +101,7 @@ export default function SOS() {
         readAvatarChoice(userId).catch(() => null),
       ]).then(([value, duressValue, med, choice]) => {
         if (!current) return;
-        setPin(value ?? (isDemo ? '1234' : null));
+        setPin(value);
         setDuressPin(duressValue);
         setMedicalId(med);
         setAvatarChoice(choice);

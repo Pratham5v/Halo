@@ -27,39 +27,86 @@ export function PinSettings({
   userId: number;
   pin: string | null;
   duressPin?: string | null;
-  onSaved: (nextPin: string) => void;
+  onSaved: (nextPin: string | null) => void;
   onBack: () => void;
 }) {
   const action = useAction();
+  const [requirePin, setRequirePin] = useState(Boolean(pin));
   const [currentPin, setCurrentPin] = useState('');
   const [nextPin, setNextPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
 
+  const handleToggle = () => {
+    if (action.busy) return;
+    action.clear();
+    setRequirePin(prev => !prev);
+  };
+
   return (
     <Page onBack={action.busy ? undefined : onBack}>
-      <Title compact>{pin ? 'Change SOS PIN' : 'Set SOS PIN'}</Title>
-      <Copy>Use four digits to cancel an SOS or confirm you’re safe on this device.</Copy>
+      <Title compact>SOS cancellation PIN</Title>
+      <Copy>By default, you can cancel an SOS with a simple confirmation. Turn this on if you want a 4-digit PIN required.</Copy>
       <Notice text={action.error} />
-      {pin ? (
-        <Field label="Current PIN" value={currentPin} onChangeText={setCurrentPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
-      ) : null}
-      <Field label="New PIN" value={nextPin} onChangeText={setNextPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
-      <Field label="Confirm new PIN" value={confirmPin} onChangeText={setConfirmPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
-      <Button
-        label="Save PIN"
-        icon="checkmark"
-        busy={action.busy}
-        disabled={!/^\d{4}$/.test(nextPin) || nextPin !== confirmPin}
-        onPress={() => void action.run(async () => {
-          if (pin && currentPin !== pin) throw new Error('The current PIN is incorrect.');
-          if (duressPin && nextPin === duressPin) {
-            throw new Error('Your SOS PIN must be different from your Duress PIN.');
-          }
-          await saveSOSPin(userId, nextPin);
-          onSaved(nextPin);
-          onBack();
-        })}
-      />
+
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: requirePin }}
+        onPress={handleToggle}
+        style={styles.switchRow}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Strong>Require PIN to cancel SOS</Strong>
+          <Quiet style={{ fontSize: 12.5 }}>
+            {requirePin ? 'On · 4-digit PIN needed to cancel' : 'Off · Cancel with one confirmation'}
+          </Quiet>
+        </View>
+        <View style={[styles.switchTrack, requirePin && styles.switchTrackOn]}>
+          <View style={styles.switchThumb} />
+        </View>
+      </Pressable>
+
+      {requirePin ? (
+        <>
+          {pin ? (
+            <Field label="Current PIN" value={currentPin} onChangeText={setCurrentPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+          ) : null}
+          <Field label={pin ? 'New PIN' : 'Choose a 4-digit PIN'} value={nextPin} onChangeText={setNextPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+          <Field label="Confirm PIN" value={confirmPin} onChangeText={setConfirmPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+          <Button
+            label="Save PIN"
+            icon="checkmark"
+            busy={action.busy}
+            disabled={!/^\d{4}$/.test(nextPin) || nextPin !== confirmPin}
+            onPress={() => void action.run(async () => {
+              if (pin && currentPin !== pin) throw new Error('The current PIN is incorrect.');
+              if (duressPin && nextPin === duressPin) {
+                throw new Error('Your SOS PIN must be different from your Duress PIN.');
+              }
+              await saveSOSPin(userId, nextPin);
+              onSaved(nextPin);
+              onBack();
+            })}
+          />
+        </>
+      ) : pin ? (
+        <>
+          <Field label="Enter current PIN to turn off" value={currentPin} onChangeText={setCurrentPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
+          <Button
+            label="Turn off PIN requirement"
+            variant="secondary"
+            busy={action.busy}
+            disabled={!/^\d{4}$/.test(currentPin)}
+            onPress={() => void action.run(async () => {
+              if (currentPin !== pin) throw new Error('The current PIN is incorrect.');
+              await saveSOSPin(userId, null);
+              onSaved(null);
+              onBack();
+            })}
+          />
+        </>
+      ) : (
+        <Quiet>No PIN is required right now. Anyone using your phone can cancel an SOS with a confirmation.</Quiet>
+      )}
     </Page>
   );
 }
