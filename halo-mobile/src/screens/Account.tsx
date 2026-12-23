@@ -1,5 +1,5 @@
+import { requireOptionalNativeModule } from 'expo';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -430,6 +430,12 @@ function AccountContent() {
           leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
           trailing={updateChecking ? <ActivityIndicator size="small" color={color.violet} /> : undefined}
           onPress={updateChecking ? undefined : () => {
+            if (Platform.OS === 'web' || !requireOptionalNativeModule('ExpoUpdates')) {
+              setUpdateStatus('Running a local build — updates apply on Halo Beta.');
+              return;
+            }
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            const Updates: typeof import('expo-updates') = require('expo-updates');
             if (!Updates.isEnabled) {
               setUpdateStatus('Running a local build — updates apply on Halo Beta.');
               return;
