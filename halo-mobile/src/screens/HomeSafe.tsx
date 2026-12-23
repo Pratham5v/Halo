@@ -129,6 +129,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
       <TravelPostcardSheet
         visible={postcardOpen}
         mode="daily"
+        defaultArea={trip.saved_trip?.destination_label ?? ''}
         onClose={() => setPostcardOpen(false)}
         onSent={() => setPostcardSent(true)}
       />

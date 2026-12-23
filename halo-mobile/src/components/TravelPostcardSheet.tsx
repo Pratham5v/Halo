@@ -26,6 +26,7 @@ import { TravelAudienceSheet } from './TravelAudienceSheet';
 import { TravelGlyph, TravelPrimaryButton } from './TravelChrome';
 import { AvatarStack, Icon, Notice, Quiet, Strong, color } from './ui';
 import { getCallWindowStatus } from '../country-packs';
+import { eligibleCircles } from '../saved-journeys';
 import { useSession } from '../session';
 import { TRAVEL_PALETTES, useTravelAudience, useTravelMode } from '../travel-mode';
 
@@ -70,13 +71,15 @@ export function TravelPostcardSheet({
   onClose,
   onSent,
   mode = 'travel',
+  defaultArea,
 }: {
   visible: boolean;
   onClose: () => void;
   onSent?: () => void;
   mode?: 'daily' | 'travel';
+  defaultArea?: string;
 }) {
-  const { data } = useSession();
+  const { api, data } = useSession();
   const userId = data?.me.id;
   const {
     palette: travelPalette,
@@ -137,9 +140,13 @@ export function TravelPostcardSheet({
     cleanMoment.length >= 2 &&
     !allPresets.some(item => item.toLowerCase() === cleanMoment.toLowerCase());
 
-  const areaLabel = cleanMoment.toLowerCase().includes('stay')
-    ? stayPlace.name
-    : destinationPlace.name;
+  const areaLabel = defaultArea !== undefined
+    ? defaultArea.trim()
+    : mode === 'daily'
+      ? ''
+      : cleanMoment.toLowerCase().includes('stay')
+        ? stayPlace.name
+        : destinationPlace.name;
   const senderName = data?.me.first_name || 'You';
   const timeChip = tripScope === 'abroad' ? `${localNow.timeLabel} local` : localNow.timeLabel;
 
@@ -157,7 +164,7 @@ export function TravelPostcardSheet({
     await writeCustomMoments(userId, next);
   };
 
-  const handlePickPhoto = async () => {
+  const handlePickPhoto = async (source: 'library' | 'camera' = 'library') => {
     setError(null);
     try {
       if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExponentImagePicker')) {
@@ -166,18 +173,27 @@ export function TravelPostcardSheet({
       }
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const ImagePicker: typeof import('expo-image-picker') = require('expo-image-picker');
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const perm = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setError('Allow photo access to attach a snapshot.');
+        setError(
+          source === 'camera'
+            ? 'Allow camera access to take a postcard photo.'
+            : 'Allow photo access to attach a snapshot.',
+        );
         return;
       }
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
+      const options = {
+        mediaTypes: ['images'] as ('images')[],
         allowsEditing: true,
-        aspect: [4, 3],
+        aspect: [4, 3] as [number, number],
         quality: Platform.OS === 'web' ? 0.8 : 0.25,
         base64: true,
-      });
+      };
+      const picked = source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
       if (picked.canceled || !picked.assets?.[0]) return;
       const asset = picked.assets[0];
       const mime = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
@@ -216,9 +232,31 @@ export function TravelPostcardSheet({
     const summaryLine = trimmedNote ? `${headline} — ${trimmedNote}` : headline;
     const readableBody = headerParts ? `${headerParts}: ${summaryLine}` : summaryLine;
 
-    const result = await postTripUpdate('postcard', undefined, readableBody, postcard);
-    if (result.deliveredCount === 0 && result.postedThreads.length === 0) {
-      setError('Couldn’t send right now. Check your connection or recipients.');
+    let sent = false;
+    if (mode !== 'daily') {
+      const result = await postTripUpdate('postcard', undefined, readableBody, postcard);
+      sent = result.deliveredCount > 0 || result.postedThreads.length > 0;
+    }
+    if (!sent && api && data) {
+      const eligible = eligibleCircles(data.circles, data.me.id);
+      const selectedCircleIds = audience.selectedCircleIds.filter(id => eligible.some(c => c.id === id));
+      const targetCircleIds = selectedCircleIds.length
+        ? selectedCircleIds
+        : eligible[0]
+          ? [eligible[0].id]
+          : [];
+      const media = photoDataUrl ? { kind: 'photo' as const, data_url: photoDataUrl } : undefined;
+      for (const circleId of targetCircleIds) {
+        try {
+          await api.sendMessage(`circle:${circleId}`, readableBody, false, media);
+          sent = true;
+        } catch {
+          // Try remaining threads before showing error.
+        }
+      }
+    }
+    if (!sent) {
+      setError('Couldn’t send right now. Check your connection or add someone to a circle first.');
       return;
     }
     trackEvent('postcard_sent', { mode, has_photo: Boolean(photoDataUrl) });
@@ -265,14 +303,24 @@ export function TravelPostcardSheet({
                     resizeMode="cover"
                   />
                   <View style={styles.photoOverlayRow}>
-                    <Pressable
-                      onPress={() => void handlePickPhoto()}
-                      accessibilityRole="button"
-                      style={styles.photoPill}
-                    >
-                      <TravelGlyph name="camera" tint={color.ink} size={13} />
-                      <Text style={styles.photoPillText}>Change</Text>
-                    </Pressable>
+                    <View style={styles.photoOverlayGroup}>
+                      <Pressable
+                        onPress={() => void handlePickPhoto('camera')}
+                        accessibilityRole="button"
+                        style={styles.photoPill}
+                      >
+                        <TravelGlyph name="camera" tint={color.ink} size={13} />
+                        <Text style={styles.photoPillText}>Camera</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handlePickPhoto('library')}
+                        accessibilityRole="button"
+                        style={styles.photoPill}
+                      >
+                        <Icon name="image-outline" tint={color.ink} size={13} />
+                        <Text style={styles.photoPillText}>Library</Text>
+                      </Pressable>
+                    </View>
                     <Pressable
                       onPress={() => setPhotoDataUrl(null)}
                       accessibilityLabel="Remove photo"
@@ -283,15 +331,7 @@ export function TravelPostcardSheet({
                   </View>
                 </View>
               ) : (
-                <Pressable
-                  onPress={() => void handlePickPhoto()}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.photoEmpty,
-                    { backgroundColor: palette.softBg },
-                    pressed && { opacity: 0.8 },
-                  ]}
-                >
+                <View style={[styles.photoEmpty, { backgroundColor: palette.softBg }]}>
                   <View style={[styles.photoIconCircle, { backgroundColor: palette.mist }]}>
                     <TravelGlyph name="camera" tint={palette.mistInk} size={18} />
                   </View>
@@ -299,7 +339,25 @@ export function TravelPostcardSheet({
                     Add a snapshot
                   </Text>
                   <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
-                </Pressable>
+                  <View style={styles.photoSourceRow}>
+                    <Pressable
+                      onPress={() => void handlePickPhoto('camera')}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
+                    >
+                      <TravelGlyph name="camera" tint={palette.mistInk} size={14} />
+                      <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Take photo</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void handlePickPhoto('library')}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
+                    >
+                      <Icon name="image-outline" tint={palette.mistInk} size={14} />
+                      <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Library</Text>
+                    </Pressable>
+                  </View>
+                </View>
               )}
 
               <View style={styles.postcardBody}>
@@ -307,6 +365,7 @@ export function TravelPostcardSheet({
                   <Text style={styles.stampText} numberOfLines={1}>
                     {senderName.toUpperCase()} · {timeChip.toUpperCase()}
                   </Text>
+                  {areaLabel ? (
                   <Pressable
                     onPress={() => setIncludeArea(prev => !prev)}
                     accessibilityRole="switch"
@@ -331,6 +390,7 @@ export function TravelPostcardSheet({
                       {includeArea ? areaLabel : 'Area hidden'}
                     </Text>
                   </Pressable>
+                  ) : null}
                 </View>
 
                 <View style={styles.momentInputRow}>
@@ -571,6 +631,31 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,
     color: color.muted,
+  },
+  photoOverlayGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  photoSourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  photoSourceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  photoSourceText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 12.5,
   },
   postcardBody: {
     paddingHorizontal: 18,
