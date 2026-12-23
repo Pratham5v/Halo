@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
 import { prefetchThread } from '../chat-cache';
@@ -57,6 +57,7 @@ function InboxContent() {
   const { api, data, isDemo, refresh, refreshing } = useSession();
   const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
   const [filter, setFilter] = useState<InboxFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[]; previews: CircleMessage[] } | null>(null);
   const [alertError, setAlertError] = useState(false);
   const [demoRead, setDemoRead] = useState(false);
@@ -244,6 +245,53 @@ function InboxContent() {
     return conversations;
   }, [conversations, filter]);
 
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = trimmedQuery.length > 0;
+
+  const matchingConversations = useMemo(() => {
+    if (!isSearching) return visibleConversations;
+    return conversations.filter(item =>
+      item.title.toLowerCase().includes(trimmedQuery) ||
+      item.subtitle.toLowerCase().includes(trimmedQuery) ||
+      item.detail.toLowerCase().includes(trimmedQuery),
+    );
+  }, [conversations, isSearching, trimmedQuery, visibleConversations]);
+
+  const matchingContacts = useMemo(() => {
+    if (!isSearching) return [];
+    const activeThreads = new Set(matchingConversations.map(item => item.thread));
+    const circleHits = (data?.circles ?? [])
+      .filter(circle =>
+        circle.name.toLowerCase().includes(trimmedQuery) &&
+        !activeThreads.has(`circle:${circle.id}`),
+      )
+      .map(circle => ({
+        key: `circle:${circle.id}`,
+        thread: `circle:${circle.id}`,
+        kind: 'circle' as const,
+        title: circle.name,
+        subtitle: `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`,
+        avatarName: undefined as string | undefined,
+      }));
+    const memberHits = members
+      .filter(member =>
+        (member.name || '').toLowerCase().includes(trimmedQuery) &&
+        !activeThreads.has(`dm:${member.user_id}`),
+      )
+      .map(member => {
+        const name = member.name || 'Circle member';
+        return {
+          key: `dm:${member.user_id}`,
+          thread: `dm:${member.user_id}`,
+          kind: 'direct' as const,
+          title: name,
+          subtitle: 'Start direct message',
+          avatarName: name,
+        };
+      });
+    return [...circleHits, ...memberHits];
+  }, [data?.circles, isSearching, matchingConversations, members, trimmedQuery]);
+
   const canStartChat = Boolean((data?.circles.length ?? 0) > 0 || members.length > 0);
 
   return (
@@ -302,7 +350,109 @@ function InboxContent() {
             </View>
           ) : null}
 
-          {conversations.length > 0 ? (
+          {(conversations.length > 0 || canStartChat) ? (
+            <View style={styles.searchBar}>
+              <Icon name="search-outline" size={16} tint={color.muted} />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search contacts or messages"
+                placeholderTextColor={color.muted}
+                accessibilityLabel="Search contacts or messages"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={styles.searchInput}
+              />
+              {isSearching ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  hitSlop={8}
+                  onPress={() => setSearchQuery('')}
+                  style={({ pressed }) => [styles.searchClear, pressed && styles.pressed]}
+                >
+                  <Icon name="close-circle-outline" size={18} tint={color.muted} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {isSearching ? (
+            <View style={styles.searchResultsWrap}>
+              {matchingConversations.length > 0 ? (
+                <View style={styles.searchGroup}>
+                  <Quiet style={styles.searchLabel}>CONVERSATIONS</Quiet>
+                  <View style={styles.threadCard}>
+                    {matchingConversations.map((item, idx) => (
+                      <ConversationRow
+                        key={item.id}
+                        item={item}
+                        divided={idx > 0}
+                        onPressIn={() => { void prefetchThread(api, userId, item.thread); }}
+                        onPress={() => {
+                          if (isDemo && item.kind === 'circle' && item.title === 'Flatmates') {
+                            setDemoRead(true);
+                          }
+                          openChat({
+                            thread: item.thread,
+                            title: item.title,
+                            subtitle: item.subtitle,
+                            avatarName: item.avatarName,
+                          });
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
+              {matchingContacts.length > 0 ? (
+                <View style={styles.searchGroup}>
+                  <Quiet style={styles.searchLabel}>CONTACTS &amp; CIRCLES</Quiet>
+                  <View style={styles.threadCard}>
+                    {matchingContacts.map((hit, idx) => (
+                      <Pressable
+                        key={hit.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Message ${hit.title}`}
+                        onPressIn={() => { void prefetchThread(api, userId, hit.thread); }}
+                        onPress={() => openChat({
+                          thread: hit.thread,
+                          title: hit.title,
+                          subtitle: hit.kind === 'circle' ? 'Circle conversation' : 'Direct message',
+                          avatarName: hit.avatarName,
+                        })}
+                        style={({ pressed }) => [styles.thread, idx > 0 && styles.divider, pressed && styles.pressed]}
+                      >
+                        <View style={styles.avatarBox}>
+                          {hit.kind === 'circle' ? (
+                            <View style={styles.circleAvatar}>
+                              <Icon name="people-outline" tint={color.violet} size={18} />
+                            </View>
+                          ) : (
+                            <Avatar name={hit.title} size={42} />
+                          )}
+                        </View>
+                        <View style={styles.threadCopy}>
+                          <Strong style={styles.threadTitle}>{hit.title}</Strong>
+                          <Text numberOfLines={1} style={styles.threadDetail}>{hit.subtitle}</Text>
+                        </View>
+                        <Icon name="chevron-forward" size={16} tint={color.muted} />
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
+              {matchingConversations.length === 0 && matchingContacts.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Quiet style={styles.emptyCopy}>No contacts or messages matching “{searchQuery.trim()}”.</Quiet>
+                  <Button label="Clear search" variant="link" onPress={() => setSearchQuery('')} />
+                </View>
+              ) : null}
+            </View>
+          ) : conversations.length > 0 ? (
             <>
               {/* Filter strip + clean compose action */}
               <View style={styles.toolbar}>
@@ -662,6 +812,35 @@ const styles = StyleSheet.create({
   alertTitle: { fontSize: 14.5, color: color.red },
   alertSub: { fontSize: 12, color: '#8F2D27' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14.5,
+    color: color.ink,
+    paddingVertical: 8,
+  },
+  searchClear: { padding: 2 },
+  searchResultsWrap: { gap: 14 },
+  searchGroup: { gap: 6 },
+  searchLabel: {
+    fontSize: 11,
+    letterSpacing: 0.9,
+    fontFamily: 'DMSans_700Bold',
+    color: color.muted,
+    paddingLeft: 2,
+  },
   filters: { gap: 7, paddingVertical: 2, paddingRight: 4 },
   filterChip: {
     minHeight: 36,

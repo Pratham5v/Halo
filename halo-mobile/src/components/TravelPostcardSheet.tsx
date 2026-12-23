@@ -72,12 +72,14 @@ export function TravelPostcardSheet({
   onSent,
   mode = 'travel',
   defaultArea,
+  defaultCircleId,
 }: {
   visible: boolean;
   onClose: () => void;
   onSent?: () => void;
   mode?: 'daily' | 'travel';
   defaultArea?: string;
+  defaultCircleId?: string;
 }) {
   const { api, data } = useSession();
   const userId = data?.me.id;
@@ -118,7 +120,34 @@ export function TravelPostcardSheet({
   const [includeArea, setIncludeArea] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [audienceOpen, setAudienceOpen] = useState(false);
+  const [audienceEdited, setAudienceEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (visible) setAudienceEdited(false);
+  }, [visible, defaultCircleId]);
+
+  const preferredCircle = useMemo(() => {
+    if (audienceEdited || !defaultCircleId || !data) return null;
+    const eligible = eligibleCircles(data.circles, data.me.id);
+    return eligible.find(c => c.id === defaultCircleId) ?? null;
+  }, [audienceEdited, data, defaultCircleId]);
+
+  const displayedAudience = useMemo(() => {
+    if (!preferredCircle || !data) return audience;
+    const memberNames = preferredCircle.members
+      .filter(m => m.user_id !== data.me.id)
+      .map(m => m.name.trim() || 'Circle member');
+    const peopleCount = memberNames.length;
+    return {
+      ...audience,
+      title: preferredCircle.name,
+      names: memberNames,
+      peopleCount,
+      countLabel: `${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
+      selectedCircleIds: [preferredCircle.id],
+    };
+  }, [audience, data, preferredCircle]);
 
   useEffect(() => {
     let active = true;
@@ -239,7 +268,7 @@ export function TravelPostcardSheet({
     }
     if (!sent && api && data) {
       const eligible = eligibleCircles(data.circles, data.me.id);
-      const selectedCircleIds = audience.selectedCircleIds.filter(id => eligible.some(c => c.id === id));
+      const selectedCircleIds = displayedAudience.selectedCircleIds.filter(id => eligible.some(c => c.id === id));
       const targetCircleIds = selectedCircleIds.length
         ? selectedCircleIds
         : eligible[0]
@@ -332,20 +361,24 @@ export function TravelPostcardSheet({
                 </View>
               ) : (
                 <View style={[styles.photoEmpty, { backgroundColor: palette.softBg }]}>
-                  <View style={[styles.photoIconCircle, { backgroundColor: palette.mist }]}>
-                    <TravelGlyph name="camera" tint={palette.mistInk} size={18} />
+                  <View style={styles.photoEmptyHeader}>
+                    <View style={[styles.photoIconCircle, { backgroundColor: palette.mist }]}>
+                      <TravelGlyph name="camera" tint={palette.mistInk} size={20} />
+                    </View>
+                    <View style={styles.photoEmptyCopy}>
+                      <Text style={[styles.photoEmptyTitle, { color: color.ink }]}>
+                        Add a snapshot
+                      </Text>
+                      <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
+                    </View>
                   </View>
-                  <Text style={[styles.photoEmptyTitle, { color: palette.mistInk }]}>
-                    Add a snapshot
-                  </Text>
-                  <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
                   <View style={styles.photoSourceRow}>
                     <Pressable
                       onPress={() => void handlePickPhoto('camera')}
                       accessibilityRole="button"
                       style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
                     >
-                      <TravelGlyph name="camera" tint={palette.mistInk} size={14} />
+                      <TravelGlyph name="camera" tint={palette.mistInk} size={15} />
                       <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Take photo</Text>
                     </Pressable>
                     <Pressable
@@ -353,7 +386,7 @@ export function TravelPostcardSheet({
                       accessibilityRole="button"
                       style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
                     >
-                      <Icon name="image-outline" tint={palette.mistInk} size={14} />
+                      <Icon name="image-outline" tint={palette.mistInk} size={15} />
                       <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Library</Text>
                     </Pressable>
                   </View>
@@ -476,22 +509,25 @@ export function TravelPostcardSheet({
 
             {/* Audience selector — reuses TravelAudienceSheet */}
             <Pressable
-              onPress={() => setAudienceOpen(true)}
+              onPress={() => {
+                setAudienceEdited(true);
+                setAudienceOpen(true);
+              }}
               accessibilityRole="button"
               style={({ pressed }) => [styles.audienceCard, pressed && { opacity: 0.78 }]}
             >
-              {audience.names.length > 0 ? (
-                <AvatarStack names={audience.names} size={32} />
+              {displayedAudience.names.length > 0 ? (
+                <AvatarStack names={displayedAudience.names} size={32} />
               ) : (
                 <View style={[styles.audienceIcon, { backgroundColor: palette.mist }]}>
                   <Icon name="people-outline" tint={palette.mistInk} size={17} />
                 </View>
               )}
               <View style={styles.audienceCopy}>
-                <Strong style={{ fontSize: 14.5 }}>{audience.title}</Strong>
+                <Strong style={{ fontSize: 14.5 }}>{displayedAudience.title}</Strong>
                 <Quiet style={{ fontSize: 12.5 }}>
-                  {audience.peopleCount > 0
-                    ? `Sharing in Inbox · ${audience.countLabel}`
+                  {displayedAudience.peopleCount > 0
+                    ? `Sharing in Inbox · ${displayedAudience.countLabel}`
                     : 'Choose who receives this postcard'}
                 </Quiet>
               </View>
@@ -608,28 +644,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoEmpty: {
-    height: 132,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
+    paddingHorizontal: 18,
+    paddingTop: 24,
+    paddingBottom: 18,
+    gap: 16,
     borderBottomWidth: 1,
     borderColor: 'rgba(231, 220, 232, 0.75)',
   },
+  photoEmptyHeader: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  photoEmptyCopy: {
+    alignItems: 'center',
+    gap: 2,
+  },
   photoIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
   photoEmptyTitle: {
     fontFamily: 'DMSans_700Bold',
-    fontSize: 13.5,
+    fontSize: 14.5,
+    lineHeight: 19,
   },
   photoEmptySub: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: color.muted,
   },
   photoOverlayGroup: {
@@ -640,22 +685,23 @@ const styles = StyleSheet.create({
   photoSourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
+    gap: 10,
   },
   photoSourceBtn: {
+    flex: 1,
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 999,
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    borderRadius: 13,
     borderWidth: 1,
     backgroundColor: '#FFFFFF',
   },
   photoSourceText: {
     fontFamily: 'DMSans_700Bold',
-    fontSize: 12.5,
+    fontSize: 13,
   },
   postcardBody: {
     paddingHorizontal: 18,

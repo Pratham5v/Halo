@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -85,11 +85,15 @@ export function PersonalConversation({
   const [replyTo, setReplyTo] = useState<CircleMessage | null>(null);
   const [reactionTarget, setReactionTarget] = useState<{ message: CircleMessage; pageY: number } | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const lastPingId = useRef<number | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageOffsets = useRef<Map<number, number>>(new Map());
   const inputRef = useRef<TextInput>(null);
+  const searchInputRef = useRef<TextInput>(null);
   const messagesRef = useRef<CircleMessage[] | null>(messages);
   const action = useAction();
 
@@ -195,6 +199,11 @@ export function PersonalConversation({
         setReactionTarget(null);
         return true;
       }
+      if (searchOpen) {
+        setSearchOpen(false);
+        setSearchQuery('');
+        return true;
+      }
       if (infoOpen) {
         setInfoOpen(false);
         return true;
@@ -203,7 +212,7 @@ export function PersonalConversation({
       return true;
     });
     return () => listener.remove();
-  }, [infoOpen, onBack, reactionTarget]);
+  }, [infoOpen, onBack, reactionTarget, searchOpen]);
 
   const startReply = useCallback((message: CircleMessage) => {
     if (message.id < 0) return;
@@ -220,6 +229,40 @@ export function PersonalConversation({
       highlightTimerRef.current = setTimeout(() => setHighlightedId(null), 1100);
     }
   }, []);
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const searchMatchIds = useMemo(() => {
+    if (!searchOpen || !normalizedSearch || !messages) return [];
+    const hits: number[] = [];
+    for (const m of messages) {
+      const haystacks = [
+        m.body,
+        m.sender_name,
+        m.postcard?.moment,
+        m.postcard?.note,
+        m.postcard?.area,
+      ];
+      if (haystacks.some(h => h && h.toLowerCase().includes(normalizedSearch))) {
+        hits.push(m.id);
+      }
+    }
+    return hits;
+  }, [messages, normalizedSearch, searchOpen]);
+
+  const safeMatchIdx = searchMatchIds.length
+    ? Math.min(activeMatchIdx, searchMatchIds.length - 1)
+    : 0;
+
+  useEffect(() => {
+    if (!searchOpen || !normalizedSearch || !searchMatchIds.length) return;
+    const targetId = searchMatchIds[safeMatchIdx];
+    if (targetId !== undefined) jumpToMessage(targetId);
+  }, [jumpToMessage, normalizedSearch, safeMatchIdx, searchMatchIds, searchOpen]);
+
+  const stepSearchMatch = (delta: -1 | 1) => {
+    if (!searchMatchIds.length) return;
+    setActiveMatchIdx((safeMatchIdx + delta + searchMatchIds.length) % searchMatchIds.length);
+  };
 
   function send(override?: string, isPing = false) {
     const text = (override ?? body).trim();
@@ -355,6 +398,23 @@ export function PersonalConversation({
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Search messages in chat"
+            onPress={() => {
+              if (searchOpen) {
+                setSearchOpen(false);
+                setSearchQuery('');
+              } else {
+                setSearchOpen(true);
+                setActiveMatchIdx(0);
+                setTimeout(() => searchInputRef.current?.focus(), 60);
+              }
+            }}
+            style={({ pressed }) => [s.searchHeaderBtn, pressed && { opacity: 0.65 }]}
+          >
+            <Icon name="search-outline" size={19} tint={searchOpen ? color.violet : color.muted} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Ping to get attention"
             disabled={action.busy || pingCooldown}
             onPress={() => send('', true)}
@@ -364,6 +424,65 @@ export function PersonalConversation({
             <Text style={s.pingBtnText}>{pingCooldown ? 'Sent' : 'Ping'}</Text>
           </Pressable>
         </View>
+        {searchOpen ? (
+          <View style={s.chatSearchBar}>
+            <Icon name="search-outline" size={15} tint={color.muted} />
+            <TextInput
+              ref={searchInputRef}
+              value={searchQuery}
+              onChangeText={text => {
+                setSearchQuery(text);
+                setActiveMatchIdx(0);
+              }}
+              placeholder="Search in chat…"
+              placeholderTextColor={color.muted}
+              accessibilityLabel="Search messages in chat"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={() => stepSearchMatch(-1)}
+              style={s.chatSearchInput}
+            />
+            {normalizedSearch ? (
+              <View style={s.chatSearchMeta}>
+                <Quiet style={s.chatSearchCount}>
+                  {searchMatchIds.length ? `${safeMatchIdx + 1}/${searchMatchIds.length}` : '0'}
+                </Quiet>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous match"
+                  disabled={!searchMatchIds.length}
+                  onPress={() => stepSearchMatch(-1)}
+                  hitSlop={6}
+                  style={({ pressed }) => [s.chatSearchArrow, { transform: [{ rotate: '180deg' }] }, pressed && { opacity: 0.6 }]}
+                >
+                  <Icon name="chevron-down" size={15} tint={searchMatchIds.length ? color.ink : '#C6BACE'} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Next match"
+                  disabled={!searchMatchIds.length}
+                  onPress={() => stepSearchMatch(1)}
+                  hitSlop={6}
+                  style={({ pressed }) => [s.chatSearchArrow, pressed && { opacity: 0.6 }]}
+                >
+                  <Icon name="chevron-down" size={15} tint={searchMatchIds.length ? color.ink : '#C6BACE'} />
+                </Pressable>
+              </View>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close chat search"
+              hitSlop={8}
+              onPress={() => {
+                setSearchOpen(false);
+                setSearchQuery('');
+              }}
+            >
+              <Icon name="close-circle-outline" size={19} tint={color.muted} />
+            </Pressable>
+          </View>
+        ) : null}
         <ScrollView
           ref={scroll}
           style={s.scroll}
@@ -419,7 +538,11 @@ export function PersonalConversation({
                         />
                       ) : null}
                       {m.media.kind === 'photo' ? <ChatPhoto media={m.media} /> : <ChatVoiceMessage media={m.media} id={m.id} />}
-                      {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? <Text style={s.text}>{m.body}</Text> : null}
+                      {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? (
+                        <Text style={s.text}>
+                          <HighlightedText text={m.body} query={searchOpen ? normalizedSearch : ''} />
+                        </Text>
+                      ) : null}
                       <View style={s.metaRow}>
                         <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
                         <MessageTicks receipt={m.receipt} mine={m.mine} />
@@ -483,7 +606,9 @@ export function PersonalConversation({
                           onPress={() => jumpToMessage(m.reply_to!.id)}
                         />
                       ) : null}
-                      <Text style={s.text}>{m.body}</Text>
+                      <Text style={s.text}>
+                        <HighlightedText text={m.body} query={searchOpen ? normalizedSearch : ''} />
+                      </Text>
                       <View style={s.metaRow}>
                         <Text style={[s.messageTime, m.mine && s.mineTime]}>
                           {m.receipt === 'failed' ? 'Not sent' : formatTime(m.sent_at)}
@@ -655,6 +780,32 @@ export function PersonalConversation({
         </Modal>
       ) : null}
     </SafeAreaView>
+  );
+}
+
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  if (!query) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: { text: string; hit: boolean }[] = [];
+  let start = 0;
+  let idx = lower.indexOf(query, start);
+  while (idx !== -1) {
+    if (idx > start) parts.push({ text: text.slice(start, idx), hit: false });
+    parts.push({ text: text.slice(idx, idx + query.length), hit: true });
+    start = idx + query.length;
+    idx = lower.indexOf(query, start);
+  }
+  if (start < text.length) parts.push({ text: text.slice(start), hit: false });
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.hit ? (
+          <Text key={i} style={s.searchHit}>{part.text}</Text>
+        ) : (
+          part.text
+        ),
+      )}
+    </>
   );
 }
 
@@ -905,6 +1056,29 @@ const s = StyleSheet.create({
   quickText: { fontSize: 13, color: color.red },
   pingBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', gap: 1 },
   pingBtnText: { fontFamily: 'DMSans_700Bold', fontSize: 10, color: color.violet },
+  searchHeaderBtn: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  chatSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: '#FFFCFA',
+    borderBottomWidth: 1,
+    borderColor: color.line,
+  },
+  chatSearchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14.5,
+    color: color.ink,
+    paddingVertical: 5,
+  },
+  chatSearchMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  chatSearchCount: { fontSize: 12, color: color.muted, marginRight: 2 },
+  chatSearchArrow: { padding: 4 },
+  searchHit: { backgroundColor: '#FFF0A8', color: color.ink },
   pingEvent: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 15, backgroundColor: color.rose },
   pingEventMine: { alignSelf: 'center' },
   pingEventText: { fontSize: 12, color: color.red },

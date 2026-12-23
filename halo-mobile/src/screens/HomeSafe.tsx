@@ -130,6 +130,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
         visible={postcardOpen}
         mode="daily"
         defaultArea={trip.saved_trip?.destination_label ?? ''}
+        defaultCircleId={trip.circle_id}
         onClose={() => setPostcardOpen(false)}
         onSent={() => setPostcardSent(true)}
       />

@@ -55,6 +55,7 @@ const paths = {
   'bookmark-outline': 'M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1Z',
   'trash-outline': 'M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 11v6M14 11v6',
   'reply-outline': 'M9 17 4 12l5-5M4 12h11a5 5 0 0 1 5 5v2',
+  'search-outline': 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35',
   add: 'M12 5v14M5 12h14',
 };
 export type IconName = keyof typeof paths;
