@@ -249,7 +249,7 @@ export function WorkJourney() {
       <View style={styles.hero}>
         {shared && <MapBackground detail />}
         <View style={styles.bar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Go back" style={styles.round} onPress={() => router.back()}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" style={styles.round} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
             <Icon name="chevron-back" />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Journey options"
@@ -289,7 +289,7 @@ export function WorkJourney() {
           <Text style={styles.title}>{name}</Text><Icon name="chevron-forward" tint={color.violet} />
         </Pressable>
         <Quiet style={{ fontSize: width < 360 ? 13 : 15 }}>Office → Home{!trip && '  ·  Cab  ·  HR 26 AB 4217'}</Quiet>
-        {trip || mayaSafe ? <Button label="Back to shift" style={styles.call} onPress={() => router.back()} /> : <>
+        {trip || mayaSafe ? <Button label="Back to shift" style={styles.call} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : <>
           <Button label="Call Maya" icon="call-outline" style={compact ? { ...styles.call, marginTop: 10 } : styles.call} onPress={callMaya} />
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.push({ pathname: '/inbox', params: { workContact: name } })}>

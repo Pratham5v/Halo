@@ -62,7 +62,7 @@ export function TravelHelpScreen() {
       <TravelHeader
         modeTag={`TRAVEL · ${destinationPlace.name.toUpperCase()}`}
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 

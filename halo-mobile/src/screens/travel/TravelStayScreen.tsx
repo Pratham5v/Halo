@@ -283,7 +283,7 @@ export function TravelStayScreen() {
       <TravelHeader
         modeTag={isPrimaryStay ? 'MY STAY' : 'MY PLACE'}
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 

@@ -15,7 +15,7 @@ export function TripMemoryScreen() {
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back to Your Halo log"
           style={styles.backBtn}

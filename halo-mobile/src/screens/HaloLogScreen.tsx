@@ -29,7 +29,7 @@ export function HaloLogScreen() {
       <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             accessibilityRole="button"
             accessibilityLabel="Back"
             style={styles.backBtn}
@@ -125,7 +125,7 @@ export function HaloLogScreen() {
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back"
           style={styles.backBtn}

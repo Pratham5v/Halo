@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Linking,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,6 +65,19 @@ export function TravelDaybookScreen() {
 
   const isArrived = tripPhase === 'arrived';
   const isAbroad = tripScope === 'abroad';
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (audienceOpen) { setAudienceOpen(false); return true; }
+      if (timesOpen) { setTimesOpen(false); return true; }
+      if (postcardOpen) { setPostcardOpen(false); return true; }
+      if (sheetDetent === 'expanded') { setSheetDetent('resting'); return true; }
+      void setTravelActive(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [audienceOpen, postcardOpen, setTravelActive, sheetDetent, timesOpen]);
 
   useEffect(() => {
     if (!isArrived) return;

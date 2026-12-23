@@ -69,7 +69,7 @@ export function TravelCityArrivalScreen() {
       <TravelHeader
         modeTag={tripScope === 'abroad' ? countryPack.name.toUpperCase() : 'ARRIVED'}
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 

@@ -163,7 +163,7 @@ export function DelhiMetroScreen() {
             if (active) {
               setActive(false);
             } else {
-              router.back();
+              (router.canGoBack() ? router.back() : router.replace('/'));
             }
           }}
           accessibilityRole="button"

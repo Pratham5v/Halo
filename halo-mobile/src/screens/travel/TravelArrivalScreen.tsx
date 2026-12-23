@@ -54,7 +54,7 @@ export function TravelArrivalScreen() {
       <TravelHeader
         modeTag="TRIP COMPLETE"
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
       <ScrollView
         style={styles.scroll}

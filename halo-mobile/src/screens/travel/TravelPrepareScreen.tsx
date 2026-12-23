@@ -349,7 +349,7 @@ function TravelPrepareForm() {
       <TravelHeader
         modeTag="PREPARE"
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
       <ScrollView

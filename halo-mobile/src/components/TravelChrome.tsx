@@ -179,43 +179,48 @@ export function TravelHeader({
   onSos?: () => void;
   onModePress?: () => void;
 }) {
+  const formatTag = (raw: string) =>
+    raw
+      .toLowerCase()
+      .replace(/\b\w/g, ch => ch.toUpperCase());
+
+  const label = onModePress ? (
+    <Pressable
+      onPress={onModePress}
+      accessibilityRole="button"
+      hitSlop={8}
+      style={({ pressed }) => [styles.modeLabelTap, pressed && { opacity: 0.65 }]}
+    >
+      <Text style={styles.modeText}>{formatTag(modeTag)}</Text>
+      <Icon name="chevron-down" size={13} tint={color.muted} />
+    </Pressable>
+  ) : (
+    <Text style={styles.modeText}>{formatTag(modeTag)}</Text>
+  );
+
   return (
     <View style={styles.header}>
       <View style={styles.brandGroup}>
         {onBack ? (
-          <Pressable
-            onPress={onBack}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.65 }]}
-          >
-            <Icon name="chevron-back" size={20} tint={color.ink} />
-          </Pressable>
-        ) : null}
-        {!onBack ? (
+          <>
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.65 }]}
+            >
+              <Icon name="chevron-back" size={20} tint={color.ink} />
+            </Pressable>
+            {label}
+          </>
+        ) : (
           <Text style={styles.brand}>
             halo<Text style={{ color: palette.accent }}>.</Text>
           </Text>
-        ) : null}
+        )}
       </View>
       <View style={styles.headRight}>
-        {onModePress ? (
-          <Pressable
-            onPress={onModePress}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.modePill,
-              { backgroundColor: palette.mist },
-              pressed && { opacity: 0.72 },
-            ]}
-          >
-            <Text style={[styles.modeText, { color: palette.mistInk }]}>{modeTag}</Text>
-          </Pressable>
-        ) : (
-          <View style={[styles.modePill, { backgroundColor: palette.mist }]}>
-            <Text style={[styles.modeText, { color: palette.mistInk }]}>{modeTag}</Text>
-          </View>
-        )}
+        {!onBack ? label : null}
         {onSos ? (
           <Pressable
             onPress={onSos}
@@ -796,15 +801,18 @@ const styles = StyleSheet.create({
     letterSpacing: -2,
   },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  modePill: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
+  modeLabelTap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
   },
   modeText: {
     fontFamily: 'DMSans_700Bold',
-    fontSize: 11,
-    letterSpacing: 0.7,
+    fontSize: 16,
+    lineHeight: 20,
+    color: '#5E536E',
+    letterSpacing: 0.1,
   },
   sosBtn: {
     minWidth: 84,

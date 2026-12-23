@@ -43,7 +43,7 @@ export function EmailAuthScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
             accessibilityRole="button"
             accessibilityLabel="Back"
             style={styles.backBtn}

@@ -102,7 +102,7 @@ export function TravelLocalHelpScreen() {
       <TravelHeader
         modeTag={`${countryPack.name.toUpperCase()} · ${countryPack.emergencyNumber}`}
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 

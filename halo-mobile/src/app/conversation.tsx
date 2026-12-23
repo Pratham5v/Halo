@@ -12,7 +12,7 @@ export default function ConversationScreen() {
       title={title || 'Conversation'}
       subtitle={subtitle || 'Halo conversation'}
       avatarName={avatarName}
-      onBack={() => router.back()}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/inbox'))}
     />
   );
 }

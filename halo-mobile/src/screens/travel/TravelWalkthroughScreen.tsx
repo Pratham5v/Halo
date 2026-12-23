@@ -170,7 +170,7 @@ export function TravelWalkthroughScreen() {
       <TravelHeader
         modeTag={kind === 'phone' ? 'LOST PHONE' : 'LOST PASSPORT'}
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 
@@ -352,7 +352,7 @@ export function TravelWalkthroughScreen() {
           palette={palette}
           onPress={() => {
             if (firstPending) void toggleStep(firstPending.id);
-            else router.back();
+            else (router.canGoBack() ? router.back() : router.replace('/'));
           }}
         />
       </View>

@@ -91,7 +91,7 @@ export function TravelPocketCheckScreen() {
       <TravelHeader
         modeTag="POCKET CHECK"
         palette={palette}
-        onBack={() => router.back()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onSos={() => router.push('/sos')}
       />
 

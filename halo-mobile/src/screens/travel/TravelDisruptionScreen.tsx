@@ -127,7 +127,7 @@ export function TravelDisruptionScreen() {
         <View style={styles.headerBlock}>
           <View style={styles.titleRow}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               accessibilityRole="button"
               accessibilityLabel="Back to Travel Daybook"
               style={({ pressed }) => [styles.roundBack, pressed && { opacity: 0.7 }]}
