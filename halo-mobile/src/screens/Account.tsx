@@ -281,8 +281,7 @@ function AccountContent() {
   const modeLabel = journeyPrefs.defaultMode[0].toUpperCase() + journeyPrefs.defaultMode.slice(1);
 
   return (
-    <Page>
-      <Title>You.</Title>
+    <Page headerTitle="You.">
       <SessionNotice />
       {me && api ? (
         <>

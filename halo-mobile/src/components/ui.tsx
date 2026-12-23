@@ -152,7 +152,7 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 
 export function Page({
   children, onSos, onBack, onRefresh, refreshing = false, profile, onProfilePress, footer, contentStyle, brandAccessory,
-  onViewportHeight, scrollOnlyWhenNeeded = false,
+  onViewportHeight, scrollOnlyWhenNeeded = false, showBrand = false, headerTitle,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
   onRefresh?: () => void; refreshing?: boolean; profile?: string; onProfilePress?: () => void; footer?: ReactNode;
@@ -160,21 +160,35 @@ export function Page({
   brandAccessory?: ReactNode;
   onViewportHeight?: (height: number) => void;
   scrollOnlyWhenNeeded?: boolean;
+  showBrand?: boolean;
+  headerTitle?: string;
 }) {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const scrollEnabled = !scrollOnlyWhenNeeded || viewportHeight === 0 || contentHeight > viewportHeight + 1;
+  const hasTrailingDot = Boolean(headerTitle && headerTitle.endsWith('.'));
+  const headerBase = headerTitle && hasTrailingDot ? headerTitle.slice(0, -1) : headerTitle;
+  const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={styleSheet.page}>
-      <View style={styleSheet.header}>
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact]}>
         <View style={styleSheet.brandGroup}>
           {onBack ? (
             <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
               <Icon name="chevron-back" size={22} />
             </Pressable>
           ) : null}
-          <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
-          {brandAccessory}
+          {showBrand ? (
+            <>
+              <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+              {brandAccessory}
+            </>
+          ) : headerTitle ? (
+            <Text style={styleSheet.headerTitle} numberOfLines={1}>
+              {headerBase}
+              {hasTrailingDot ? <Text style={{ color: color.violet }}>.</Text> : null}
+            </Text>
+          ) : null}
         </View>
         {onSos ? (
           <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS"
@@ -304,9 +318,11 @@ const styleSheet = StyleSheet.create({
   title: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: 47, lineHeight: 53, letterSpacing: -2.1 },
   meridiem: { fontFamily: 'DMSans_700Bold', fontSize: 18, letterSpacing: 0 },
   page: { flex: 1, backgroundColor: color.paper },
-  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  headerCompact: { minHeight: 54 },
+  brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
+  headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, lineHeight: 40, color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
   back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   sos: { minWidth: 84, minHeight: 44, paddingHorizontal: 18, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',

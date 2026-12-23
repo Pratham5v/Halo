@@ -62,7 +62,7 @@ function DaybookContent() {
   const shift = data?.shift;
   const blocked = employee && data && !active && (!shift || shift.duty!=='travel' ||
     ((shift.completed || shift.trip_status==='arrived') && account!=='WorkMaya') || !circle);
-  if (blocked) return <Page onSos={()=>router.push('/sos')} onRefresh={refresh} refreshing={refreshing}>
+  if (blocked) return <Page showBrand onSos={()=>router.push('/sos')} onRefresh={refresh} refreshing={refreshing}>
     <Title compact>{!shift?'No shift yet.':shift.completed || shift.trip_status==='arrived'?'Shift complete.':'My commute'}</Title>
     <SessionNotice/>
     <Copy>{!shift?'Your commute will appear here once your manager assigns a shift.':
@@ -96,7 +96,7 @@ function DaybookContent() {
     </Pressable>
   ) : undefined;
 
-  return <Page onSos={() => router.push('/sos')} brandAccessory={modePill} onRefresh={() => void refresh()} refreshing={refreshing}
+  return <Page showBrand onSos={() => router.push('/sos')} brandAccessory={modePill} onRefresh={() => void refresh()} refreshing={refreshing}
     footer={startDock} contentStyle={styles.content} scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
     {!data ? (
       <View style={styles.coldStart}>

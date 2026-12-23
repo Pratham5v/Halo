@@ -16,7 +16,7 @@ export default function MyShift() {
   const chat = (thread:string)=>router.push({pathname:'/inbox',params:{workShift:shift?.id,workThread:thread}});
   const announcement = shift?.messages.find(m=>m.thread==='team');
   const activity = [...(shift?.activity ?? [])].sort(newest).slice(0,4);
-  return <Page onSos={()=>router.push('/sos')} onRefresh={refresh} refreshing={refreshing}>
+  return <Page showBrand onSos={()=>router.push('/sos')} onRefresh={refresh} refreshing={refreshing}>
     <Title>My shift</Title>
     <SessionNotice/>
     {data && !shift && <Quiet>No shifts assigned yet. Ask your manager to add you to a shift.</Quiet>}

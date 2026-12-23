@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Avatar, Button, color, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { Avatar, Button, color, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
 import { ApiError } from '../api';
 import { useAction, useSession } from '../session';
 import { clock } from '../shift-report';
@@ -130,10 +130,9 @@ export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
   }
   const latest = (id:string) => previews.get(id);
   const external = feeds.filter(f => !isDemo(f) && f.id !== feed?.id && f.alerts.length);
-  return <Page refreshing={refreshing}
+  return <Page headerTitle="Inbox" refreshing={refreshing}
     onRefresh={() => {setRefreshing(true); void reload().finally(() => setRefreshing(false));}}>
     <View>
-      <Title>Inbox</Title>
       <Pressable accessibilityRole="button" accessibilityLabel="Choose shift" accessibilityState={{expanded:picker}}
         onPress={() => setPicker(!picker)} style={s.selector}>
         <Quiet style={{flexShrink:1}}>{feed ? feed.label + (sample ? ' · Demo' : ' · ' + feed.day) : 'Choose shift'}</Quiet>

@@ -192,9 +192,11 @@ export function TravelHeader({
             <Icon name="chevron-back" size={20} tint={color.ink} />
           </Pressable>
         ) : null}
-        <Text style={styles.brand}>
-          halo<Text style={{ color: palette.accent }}>.</Text>
-        </Text>
+        {!onBack ? (
+          <Text style={styles.brand}>
+            halo<Text style={{ color: palette.accent }}>.</Text>
+          </Text>
+        ) : null}
       </View>
       <View style={styles.headRight}>
         {onModePress ? (

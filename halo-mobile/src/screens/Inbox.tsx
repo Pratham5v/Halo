@@ -5,7 +5,7 @@ import { Linking, Platform, Pressable, StyleSheet, Vibration, View } from 'react
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
 import {
-  Avatar, AvatarStack, Button, color, Copy, Icon, Page, Quiet, Row, Status, Strong, Title, type IconName,
+  Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Row, Status, Strong, type IconName,
 } from '../components/ui';
 import {
   isThreadUnread,
@@ -133,12 +133,8 @@ function InboxContent() {
   }
 
   return (
-    <Page onSos={() => router.push('/sos')} onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
+    <Page headerTitle="Inbox" onSos={() => router.push('/sos')} onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
       refreshing={refreshing} contentStyle={styles.body} scrollOnlyWhenNeeded>
-      <View style={styles.heading}>
-        <Title>Inbox</Title>
-        <Copy style={styles.subtitle}>Your circles and conversations</Copy>
-      </View>
       <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Inbox view">
         {(['Messages', 'Activity'] as const).map(tab => (
           <Pressable key={tab} accessibilityRole="tab" aria-selected={view === tab}

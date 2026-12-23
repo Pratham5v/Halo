@@ -5,7 +5,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native
 import type { Circle, InvitePreview, JourneySummary } from '../api';
 import { expiryLabel, JoinSheet } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
-import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
+import { Avatar, AvatarStack, Button, color, Field, Icon, Notice, Page, Quiet, Strong, type IconName } from '../components/ui';
 import { clearPlanReturnTarget, getPlanReturnTarget } from '../plan-draft';
 import { useAction, useSession } from '../session';
 
@@ -98,7 +98,7 @@ function CircleContent() {
   };
 
   return (
-    <Page onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
+    <Page headerTitle="Circles" onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
       onProfilePress={() => router.navigate('/account')}
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
@@ -110,10 +110,6 @@ function CircleContent() {
           <Quiet style={styles.planReturnHint}>Draft saved</Quiet>
         </Pressable>
       ) : null}
-      <View style={styles.heading}>
-        <Title compact>Circles of care</Title>
-        <Copy>Choose who gets your trip updates.</Copy>
-      </View>
       <SessionNotice />
 
       {data && data.pendingInvites.length > 0 ? (
