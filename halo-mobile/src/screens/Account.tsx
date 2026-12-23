@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
@@ -34,6 +35,50 @@ import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
 type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | 'travel-color' | null;
+type SectionKey = 'safety' | 'privacy' | 'journeys' | 'travel' | 'app';
+
+function sectionsKey(userId: number) {
+  return `halo.account_sections.v1.${userId}`;
+}
+
+function CollapsibleSection({
+  title,
+  summary,
+  collapsed,
+  onToggle,
+  children,
+}: {
+  title: string;
+  summary: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.collapsibleBlock}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !collapsed }}
+        onPress={onToggle}
+        style={({ pressed }) => [
+          collapsed ? styles.collapsibleCardCollapsed : styles.collapsibleHeaderExpanded,
+          pressed && { opacity: 0.78 },
+        ]}
+      >
+        <View style={styles.collapsibleTitleWrap}>
+          <Strong style={styles.collapsibleTitle}>{title}</Strong>
+          {collapsed ? <Quiet style={styles.collapsibleSummary}>{summary}</Quiet> : null}
+        </View>
+        <View style={[styles.chevronPill, !collapsed && styles.chevronPillOpen]}>
+          <View style={collapsed ? styles.chevronCollapsed : styles.chevronExpanded}>
+            <Icon name="chevron-down" size={14} tint={collapsed ? color.muted : color.violet} />
+          </View>
+        </View>
+      </Pressable>
+      {!collapsed ? <View style={styles.collapsiblePanel}>{children}</View> : null}
+    </View>
+  );
+}
 
 export default function Account() {
   const { account } = useSession();
@@ -71,8 +116,41 @@ function AccountContent() {
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Partial<Record<SectionKey, boolean>>>({});
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const bioUserId = data?.me.id;
+
+  useEffect(() => {
+    if (bioUserId === undefined) return;
+    let active = true;
+    const key = sectionsKey(bioUserId);
+    const load = Platform.OS === 'web'
+      ? Promise.resolve(globalThis.localStorage?.getItem(key) ?? null)
+      : SecureStore.getItemAsync(key).catch(() => null);
+    void load.then(raw => {
+      if (!active || !raw) return;
+      try {
+        const parsed = JSON.parse(raw) as Partial<Record<SectionKey, boolean>>;
+        if (parsed && typeof parsed === 'object') setCollapsedSections(parsed);
+      } catch {
+        // Ignore corrupt preference
+      }
+    });
+    return () => { active = false; };
+  }, [bioUserId]);
+
+  const toggleSection = (section: SectionKey) => {
+    setCollapsedSections(prev => {
+      const next = { ...prev, [section]: !prev[section] };
+      if (bioUserId !== undefined) {
+        const key = sectionsKey(bioUserId);
+        const raw = JSON.stringify(next);
+        if (Platform.OS === 'web') globalThis.localStorage?.setItem(key, raw);
+        else void SecureStore.setItemAsync(key, raw).catch(() => undefined);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -207,14 +285,28 @@ function AccountContent() {
       <SessionNotice />
       {me && api ? (
         <>
-          <View style={styles.identity}>
-            <Avatar name={me.first_name} size={53} portrait={avatarChoice ?? undefined} />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Strong style={{ fontSize: 19 }}>{[me.first_name, me.last_name].filter(Boolean).join(' ') || 'Your account'}</Strong>
-              <Quiet>{me.phone_number || (me.email && !me.email.endsWith('@demo.halo.local') ? me.email : 'Profile & ID')}</Quiet>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile and Medical ID"
+            onPress={() => setSubscreen('profile')}
+            style={({ pressed }) => [styles.identityCard, pressed && { opacity: 0.85 }]}
+          >
+            <View style={styles.avatarRing}>
+              <Avatar name={me.first_name} size={52} portrait={avatarChoice ?? undefined} />
             </View>
-          </View>
-          <Button label="Profile & ID" variant="secondary" icon="person-circle-outline" onPress={() => setSubscreen('profile')} />
+            <View style={styles.identityCopy}>
+              <Strong style={styles.identityName}>
+                {[me.first_name, me.last_name].filter(Boolean).join(' ') || 'Your account'}
+              </Strong>
+              <Quiet style={styles.identitySub}>
+                {me.phone_number || (me.email && !me.email.endsWith('@demo.halo.local') ? me.email : 'Profile & Medical ID')}
+              </Quiet>
+              <Quiet style={styles.identityMeta}>Profile &amp; Medical ID</Quiet>
+            </View>
+            <View style={styles.identityArrowCircle}>
+              <Icon name="chevron-forward" size={17} tint={color.violet} />
+            </View>
+          </Pressable>
 
           {mode === 'personal' ? (
             <>
@@ -247,7 +339,12 @@ function AccountContent() {
                 </View>
               </Pressable>
 
-              <Section title="Safety & SOS" panel>
+              <CollapsibleSection
+                title="Safety & SOS"
+                summary={`${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} · PIN ${pin ? 'on' : 'off'} · ${quickMessages.length} quick messages`}
+                collapsed={Boolean(collapsedSections.safety)}
+                onToggle={() => toggleSection('safety')}
+              >
                 <Row
                   title="SOS PIN"
                   detail={pin ? 'On · 4-digit PIN required to cancel' : 'Off · Optional PIN to cancel SOS'}
@@ -272,9 +369,14 @@ function AccountContent() {
                   leading={<Icon name="message-outline" tint={color.violet} />}
                   onPress={() => setSubscreen('quick-messages')}
                 />
-              </Section>
+              </CollapsibleSection>
 
-              <Section title="Privacy & sharing" panel>
+              <CollapsibleSection
+                title="Privacy & sharing"
+                summary={totalCircles ? `Phone shared with ${sharedPhoneCount}/${totalCircles} circles` : 'No circles yet'}
+                collapsed={Boolean(collapsedSections.privacy)}
+                onToggle={() => toggleSection('privacy')}
+              >
                 <Row
                   title="Phone number visibility"
                   detail={totalCircles ? `Shared with ${sharedPhoneCount} of ${totalCircles} ${totalCircles === 1 ? 'circle' : 'circles'}` : 'No circles yet'}
@@ -289,9 +391,14 @@ function AccountContent() {
                     onPress={() => void Linking.openSettings().catch(() => undefined)}
                   />
                 ) : null}
-              </Section>
+              </CollapsibleSection>
 
-              <Section title="Journeys & check-ins" panel>
+              <CollapsibleSection
+                title="Journeys & check-ins"
+                summary={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace · Pocket check`}
+                collapsed={Boolean(collapsedSections.journeys)}
+                onToggle={() => toggleSection('journeys')}
+              >
                 <Row
                   title="Travel defaults"
                   detail={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace`}
@@ -322,9 +429,14 @@ function AccountContent() {
                   leading={<Icon name="route-outline" tint={color.violet} />}
                   onPress={() => router.push('/all-journeys')}
                 />
-              </Section>
+              </CollapsibleSection>
 
-              <Section title="Travel mode" panel>
+              <CollapsibleSection
+                title="Travel mode"
+                summary={travelActive ? `${activeTrip?.title || 'Trip'} active` : colorTheme === 'dusk_indigo' ? 'Plan a trip · Dusk Indigo' : 'Plan a trip · Halo Violet'}
+                collapsed={Boolean(collapsedSections.travel)}
+                onToggle={() => toggleSection('travel')}
+              >
                 <Row
                   title={travelActive ? 'Open Travel Daybook' : prepared && activeTrip ? `Resume ${activeTrip.destination_label} trip` : 'Plan a trip'}
                   detail={
@@ -382,7 +494,7 @@ function AccountContent() {
                   }
                   onPress={() => setSubscreen('travel-color')}
                 />
-              </Section>
+              </CollapsibleSection>
             </>
           ) : null}
         </>
@@ -401,7 +513,12 @@ function AccountContent() {
           })} />
       </Section>}
 
-      <Section title="App" panel>
+      <CollapsibleSection
+        title="App"
+        summary={biometricEnabled ? 'Biometric lock on · Check for updates' : 'Biometric lock · Check for updates'}
+        collapsed={Boolean(collapsedSections.app)}
+        onToggle={() => toggleSection('app')}
+      >
         <Row
           title="Biometric lock"
           detail={
@@ -461,7 +578,7 @@ function AccountContent() {
             })();
           }}
         />
-      </Section>
+      </CollapsibleSection>
 
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
         <Notice text={switchAction.error} />
@@ -497,7 +614,37 @@ function AccountContent() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', gap: 13, alignItems: 'center', padding: 15, borderRadius: 15, backgroundColor: color.lilac },
+  identityCard: {
+    flexDirection: 'row',
+    gap: 13,
+    alignItems: 'center',
+    padding: 15,
+    borderRadius: 18,
+    backgroundColor: color.lilac,
+    borderWidth: 1,
+    borderColor: '#D8C8F2',
+  },
+  avatarRing: {
+    padding: 2,
+    borderRadius: 30,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: color.lilac,
+  },
+  identityCopy: { flex: 1, minWidth: 0, gap: 1 },
+  identityName: { fontSize: 18.5, lineHeight: 22, color: color.ink },
+  identitySub: { fontSize: 13, color: '#5E536E' },
+  identityMeta: { fontSize: 11.5, color: color.violet, marginTop: 1 },
+  identityArrowCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DED1F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logSpotlight: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -547,5 +694,48 @@ const styles = StyleSheet.create({
     color: '#231340',
   },
   accountIntro: { paddingTop: 12, paddingBottom: 3 },
+  collapsibleBlock: { gap: 7 },
+  collapsibleHeaderExpanded: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 2,
+    paddingVertical: 3,
+  },
+  collapsibleCardCollapsed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  collapsibleTitleWrap: { flex: 1, minWidth: 0, gap: 1 },
+  collapsibleTitle: { fontSize: 15, color: color.ink },
+  collapsibleSummary: { fontSize: 12, color: color.muted },
+  chevronPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F4EEF7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chevronPillOpen: {
+    backgroundColor: '#EEE6FA',
+  },
+  chevronExpanded: { transform: [{ rotate: '180deg' }] },
+  chevronCollapsed: { transform: [{ rotate: '0deg' }] },
+  collapsiblePanel: {
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 13,
+    overflow: 'hidden',
+  },
   signOut: { gap: 8, marginTop: 12 },
 });
