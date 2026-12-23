@@ -307,3 +307,122 @@ export async function savePocketCheckTemplate(
   }));
   await writeItem(`halo.pocket-check-template.${userId}`, JSON.stringify(template));
 }
+
+export const SAVED_PLACE_PRESETS = ['Home', 'Work', 'Gym'] as const;
+
+export type SavedPlace = {
+  id: string;
+  label: string;
+  name: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  createdAt: number;
+};
+
+const MAX_SAVED_PLACES = 12;
+
+export function savedPlaceIcon(label: string): 'home-outline' | 'briefcase-outline' | 'pin-outline' {
+  const lower = label.trim().toLowerCase();
+  if (lower === 'home' || lower.includes('home')) return 'home-outline';
+  if (lower === 'work' || lower === 'office' || lower.includes('work')) return 'briefcase-outline';
+  return 'pin-outline';
+}
+
+export function findMatchingSavedPlace(
+  saved: SavedPlace[],
+  candidate: {
+    label?: string;
+    place?: { name?: string; latitude: number; longitude: number } | null;
+  },
+): SavedPlace | undefined {
+  const labelLower = candidate.label?.trim().toLowerCase();
+  const place = candidate.place;
+  return saved.find(item => {
+    if (
+      place &&
+      item.latitude !== null &&
+      item.longitude !== null &&
+      Math.abs(item.latitude - place.latitude) < 0.0006 &&
+      Math.abs(item.longitude - place.longitude) < 0.0006
+    ) {
+      return true;
+    }
+    if (labelLower && item.label.trim().toLowerCase() === labelLower) {
+      return true;
+    }
+    if (place?.name && !item.latitude && !item.longitude) {
+      return item.name.trim().toLowerCase() === place.name.trim().toLowerCase();
+    }
+    return false;
+  });
+}
+
+export async function readSavedPlaces(userId: number): Promise<SavedPlace[]> {
+  try {
+    const raw = await readItem(`halo.saved-places.${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item: unknown): item is SavedPlace =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as SavedPlace).id === 'string' &&
+              typeof (item as SavedPlace).label === 'string' &&
+              typeof (item as SavedPlace).name === 'string',
+          ),
+      )
+      .map(item => ({
+        id: item.id,
+        label: item.label.trim(),
+        name: item.name.trim(),
+        address: typeof item.address === 'string' ? item.address : '',
+        latitude: typeof item.latitude === 'number' && Number.isFinite(item.latitude) ? item.latitude : null,
+        longitude: typeof item.longitude === 'number' && Number.isFinite(item.longitude) ? item.longitude : null,
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+      }))
+      .slice(0, MAX_SAVED_PLACES);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveSavedPlace(
+  userId: number,
+  entry: {
+    label: string;
+    name: string;
+    address?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+  },
+): Promise<SavedPlace[]> {
+  const cleanLabel = entry.label.trim().slice(0, 40);
+  const cleanName = (entry.name || cleanLabel).trim().slice(0, 120);
+  if (!cleanLabel) return readSavedPlaces(userId);
+  const existing = await readSavedPlaces(userId);
+  const labelLower = cleanLabel.toLowerCase();
+  const nextItem: SavedPlace = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    label: cleanLabel,
+    name: cleanName,
+    address: (entry.address ?? '').trim().slice(0, 200),
+    latitude: typeof entry.latitude === 'number' && Number.isFinite(entry.latitude) ? entry.latitude : null,
+    longitude: typeof entry.longitude === 'number' && Number.isFinite(entry.longitude) ? entry.longitude : null,
+    createdAt: Date.now(),
+  };
+  const filtered = existing.filter(item => item.label.trim().toLowerCase() !== labelLower);
+  const next = [nextItem, ...filtered].slice(0, MAX_SAVED_PLACES);
+  await writeItem(`halo.saved-places.${userId}`, JSON.stringify(next));
+  return next;
+}
+
+export async function removeSavedPlace(userId: number, id: string): Promise<SavedPlace[]> {
+  const existing = await readSavedPlaces(userId);
+  const next = existing.filter(item => item.id !== id);
+  await writeItem(`halo.saved-places.${userId}`, JSON.stringify(next));
+  return next;
+}

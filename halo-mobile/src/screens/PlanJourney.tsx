@@ -8,12 +8,13 @@ import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
+import { SavePlaceSheet } from '../components/SavePlaceSheet';
 import { SessionNotice } from '../components/SessionNotice';
 import { TimeWheelPicker } from '../components/TimeWheelPicker';
 import { clearPlanDraft, readPlanDraft, savePlanDraft, setPlanReturnTarget } from '../plan-draft';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
-import { readJourneyPrefs } from '../user-preferences';
+import { findMatchingSavedPlace, readJourneyPrefs, readSavedPlaces, savedPlaceIcon, saveSavedPlace, type SavedPlace } from '../user-preferences';
 
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions, type Route } from '../directions';
@@ -73,6 +74,15 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   const [from, setFrom] = useState<JourneyStop | null>(initialDraft?.from ?? null);
   const [to, setTo] = useState<JourneyStop | null>(initialDraft?.to ?? null);
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
+  const [saveTarget, setSaveTarget] = useState<'from' | 'to' | null>(null);
+  useEffect(() => {
+    let active = true;
+    void readSavedPlaces(ownerId).then(items => {
+      if (active) setSavedPlaces(items);
+    });
+    return () => { active = false; };
+  }, [ownerId, picker]);
   const circle = journeyCircle(circles, selectedCircle);
   const allCircleMembers = circle?.members.filter(member => member.user_id !== ownerId) ?? [];
   const activeMembers = selectedMemberIds.length
@@ -164,13 +174,45 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
     </Dock>}>
       <Title compact>Plan your journey</Title>
       <View style={styles.route}>
-        {!trip || trip.origin_current ? <Row title="From" detail={from?.label ?? 'Choose a starting point'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
-          onPress={() => setPicker('from')} /> : <View style={styles.stop}>
+        {!trip || trip.origin_current ? (
+          <View>
+            <Row title="From" detail={from?.label ?? 'Choose a starting point'}
+              leading={<Icon name={from ? (findMatchingSavedPlace(savedPlaces, from) ? savedPlaceIcon(findMatchingSavedPlace(savedPlaces, from)!.label) : 'locate-outline') : 'locate-outline'} size={17} tint={color.violet} />}
+              onPress={() => setPicker('from')} />
+            {from && !from.current && !findMatchingSavedPlace(savedPlaces, from) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Save ${from.label} for future trips`}
+                onPress={() => setSaveTarget('from')}
+                style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
+              >
+                <Icon name="bookmark-outline" size={13} tint={color.violet} />
+                <Strong style={styles.inlineSaveText}>Save “{from.label.length > 22 ? `${from.label.slice(0, 22).trim()}…` : from.label}” as Home, Work…</Strong>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : <View style={styles.stop}>
           <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
         </View>}
         {trip ? <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
-          : <Row title="To" detail={to?.label ?? 'Choose a destination'} leading={<Icon name="locate-outline" size={17} tint={color.violet} />}
-            onPress={() => setPicker('to')} />}
+          : (
+            <View>
+              <Row title="To" detail={to?.label ?? 'Choose a destination'}
+                leading={<Icon name={to ? (findMatchingSavedPlace(savedPlaces, to) ? savedPlaceIcon(findMatchingSavedPlace(savedPlaces, to)!.label) : 'locate-outline') : 'locate-outline'} size={17} tint={color.violet} />}
+                onPress={() => setPicker('to')} />
+              {to && !to.current && !findMatchingSavedPlace(savedPlaces, to) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Save ${to.label} for future trips`}
+                  onPress={() => setSaveTarget('to')}
+                  style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
+                >
+                  <Icon name="bookmark-outline" size={13} tint={color.violet} />
+                  <Strong style={styles.inlineSaveText}>Save “{to.label.length > 22 ? `${to.label.slice(0, 22).trim()}…` : to.label}” as Home, Work…</Strong>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
       </View>
 
       <View style={styles.group}>
@@ -281,6 +323,30 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
         />
       </View>
+      {saveTarget && (saveTarget === 'from' ? from : to) ? (() => {
+        const targetStop = (saveTarget === 'from' ? from : to)!;
+        return (
+          <SavePlaceSheet
+            name={targetStop.place?.name || targetStop.label}
+            address={targetStop.place?.address}
+            existing={savedPlaces}
+            onSave={async label => {
+              const next = await saveSavedPlace(ownerId, {
+                label,
+                name: targetStop.place?.name || targetStop.label,
+                address: targetStop.place?.address,
+                latitude: targetStop.place?.latitude ?? null,
+                longitude: targetStop.place?.longitude ?? null,
+              });
+              setSavedPlaces(next);
+              if (saveTarget === 'from') setFrom({ ...targetStop, label });
+              else setTo({ ...targetStop, label });
+              setSaveTarget(null);
+            }}
+            onClose={() => setSaveTarget(null)}
+          />
+        );
+      })() : null}
     </Page>
   );
 }
@@ -348,6 +414,20 @@ const styles = StyleSheet.create({
   sharing: { borderTopWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 9 },
   sharingText: { flex: 1, gap: 1 },
   change: { minHeight: 44, paddingHorizontal: 2 },
+  inlineSaveChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginLeft: 28,
+    marginTop: -4,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: color.lilac,
+  },
+  inlineSaveText: { fontSize: 12, lineHeight: 16, color: color.violet },
 });
 
 function PlanPreview({ from, to, walking, setEta }: {
