@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
+import { prefetchThread } from '../chat-cache';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Strong, Title,
@@ -355,6 +356,7 @@ function InboxContent() {
                       key={item.id}
                       item={item}
                       divided={idx > 0}
+                      onPressIn={() => { void prefetchThread(api, userId, item.thread); }}
                       onPress={() => {
                         if (isDemo && item.kind === 'circle' && item.title === 'Flatmates') {
                           setDemoRead(true);
@@ -592,16 +594,19 @@ function InboxContent() {
 function ConversationRow({
   item,
   divided,
+  onPressIn,
   onPress,
 }: {
   item: ThreadItem;
   divided: boolean;
+  onPressIn?: () => void;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[item.title, item.detail, item.time, item.unread ? 'Unread' : ''].filter(Boolean).join(', ')}
+      onPressIn={onPressIn}
       onPress={onPress}
       style={({ pressed }) => [styles.thread, divided && styles.divider, pressed && styles.pressed]}
     >

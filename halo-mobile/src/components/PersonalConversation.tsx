@@ -1,10 +1,23 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { ChatMedia, CircleMessage, PostcardReaction } from '../api';
+import type { ChatMedia, CircleMessage, MessageReaction, PostcardReaction } from '../api';
+import {
+  getCachedBlobIds,
+  getCachedThread,
+  mergeThreadMessages,
+  sameThreadSnapshot,
+  setCachedThread,
+} from '../chat-cache';
 import { ChatPhoto, ChatVoiceMessage, ChatVoiceRecorder, pickChatPhoto } from './ChatAttachments';
 import { ChatInfoView } from './ChatInfoSheet';
+import {
+  MessageTicks,
+  QUICK_EMOJI_REACTIONS,
+  QuotedReply,
+  SwipeableMessageRow,
+} from './ChatMessageBubble';
 import { markThreadSeen } from '../inbox-unread';
 import { normalizePostcardImage } from '../postcard-image';
 import { formatTime, useAction, useSession } from '../session';
@@ -57,8 +70,10 @@ export function PersonalConversation({
   onSent?: () => void;
 }) {
   const { api, data } = useSession();
+  const { height: windowHeight } = useWindowDimensions();
+  const myUserId = data?.me.id;
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
-  const [messages, setMessages] = useState<CircleMessage[] | null>(null);
+  const [messages, setMessages] = useState<CircleMessage[] | null>(() => getCachedThread(myUserId, thread));
   const [loadError, setLoadError] = useState('');
   const [body, setBody] = useState('');
   const [pendingMedia, setPendingMedia] = useState<ChatMedia | null>(null);
@@ -67,9 +82,20 @@ export function PersonalConversation({
   const [detectedSos, setDetectedSos] = useState(false);
   const [pingCooldown, setPingCooldown] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<CircleMessage | null>(null);
+  const [reactionTarget, setReactionTarget] = useState<{ message: CircleMessage; pageY: number } | null>(null);
+  const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const lastPingId = useRef<number | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const messageOffsets = useRef<Map<number, number>>(new Map());
+  const inputRef = useRef<TextInput>(null);
+  const messagesRef = useRef<CircleMessage[] | null>(messages);
   const action = useAction();
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     const sub = Keyboard.addListener('keyboardDidShow', () => {
@@ -78,65 +104,71 @@ export function PersonalConversation({
     return () => {
       sub.remove();
       if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     };
   }, []);
   const scroll = useRef<ScrollView>(null);
   const nearBottom = useRef(true);
   const isGroup = thread.startsWith('circle:');
-  const myUserId = data?.me.id;
   const sosActive = sosActiveProp ?? detectedSos;
+
+  const commitMessages = useCallback((updater: (prev: CircleMessage[] | null) => CircleMessage[]) => {
+    setMessages(prev => {
+      const next = updater(prev);
+      setCachedThread(myUserId, thread, next.filter(m => m.id > 0));
+      return next;
+    });
+  }, [myUserId, thread]);
+
+  const applyIncoming = useCallback((items: CircleMessage[]) => {
+    const prev = messagesRef.current ?? getCachedThread(myUserId, thread);
+    const merged = mergeThreadMessages(prev, items);
+    setCachedThread(myUserId, thread, merged.filter(m => m.id > 0));
+    setMessages(current => (sameThreadSnapshot(current, merged) ? current : merged));
+    const newestIncomingPing = [...merged].reverse().find(m => m.is_ping && !m.mine && m.id > 0);
+    if (lastPingId.current === null) {
+      lastPingId.current = newestIncomingPing?.id ?? 0;
+    } else if (newestIncomingPing && newestIncomingPing.id > lastPingId.current) {
+      lastPingId.current = newestIncomingPing.id;
+      void triggerPingAlert(newestIncomingPing.sender_name, newestIncomingPing.body);
+    }
+    const last = merged.filter(m => m.id > 0).at(-1);
+    if (last && myUserId !== undefined) {
+      void markThreadSeen(myUserId, thread, last.id);
+    }
+    setLoadError('');
+  }, [myUserId, thread]);
 
   const load = useCallback(async () => {
     if (!api) return;
     try {
-      const items = await api.messageThread(thread);
-      setMessages(items);
-      setLoadError('');
-      const last = items[items.length - 1];
-      if (last && myUserId !== undefined) {
-        void markThreadSeen(myUserId, thread, last.id);
-      }
+      const skipIds = getCachedBlobIds(myUserId, thread);
+      const items = await api.messageThread(thread, skipIds);
+      applyIncoming(items);
     } catch {
-      setLoadError('Couldn’t load messages. Pull or retry in a moment.');
+      if (!messagesRef.current?.length) {
+        setLoadError('Couldn’t load messages. Pull or retry in a moment.');
+      }
     }
-  }, [api, myUserId, thread]);
+  }, [api, applyIncoming, myUserId, thread]);
 
   useEffect(() => {
     let active = true;
     const fetchThread = () => {
       if (!api) return;
-      void api.messageThread(thread).then(items => {
+      const skipIds = getCachedBlobIds(myUserId, thread);
+      void api.messageThread(thread, skipIds).then(items => {
         if (!active) return;
-        const newestIncomingPing = [...items].reverse().find(m => m.is_ping && !m.mine);
-        if (lastPingId.current === null) {
-          lastPingId.current = newestIncomingPing?.id ?? 0;
-        } else if (newestIncomingPing && newestIncomingPing.id > lastPingId.current) {
-          lastPingId.current = newestIncomingPing.id;
-          void triggerPingAlert(newestIncomingPing.sender_name, newestIncomingPing.body);
-        }
-        const last = items[items.length - 1];
-        if (last && data?.me.id !== undefined) {
-          void markThreadSeen(data.me.id, thread, last.id);
-        }
-        setMessages(prev => {
-          if (
-            prev &&
-            prev.length === items.length &&
-            prev[prev.length - 1]?.id === items[items.length - 1]?.id &&
-            prev.every((m, idx) => JSON.stringify(m.reactions ?? {}) === JSON.stringify(items[idx]?.reactions ?? {}))
-          ) {
-            return prev;
-          }
-          return items;
-        });
-        setLoadError('');
+        applyIncoming(items);
       }).catch(() => {
-        if (active) setLoadError('Couldn’t load messages. Pull or retry in a moment.');
+        if (active && !messagesRef.current?.length) {
+          setLoadError('Couldn’t load messages. Pull or retry in a moment.');
+        }
       });
     };
     fetchThread();
-    if (data?.me.id !== undefined) {
-      void readQuickMessages(data.me.id).then(items => { if (active) setQuickMessages(items); });
+    if (myUserId !== undefined) {
+      void readQuickMessages(myUserId).then(items => { if (active) setQuickMessages(items); });
     }
     if (sosActiveProp === undefined && api) {
       void api.sosIncidents().then(items => {
@@ -145,7 +177,7 @@ export function PersonalConversation({
     }
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') fetchThread();
-    }, 8_000);
+    }, 5_000);
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') fetchThread();
     });
@@ -154,11 +186,15 @@ export function PersonalConversation({
       clearInterval(timer);
       sub.remove();
     };
-  }, [api, data?.me.id, thread, sosActiveProp]);
+  }, [api, applyIncoming, myUserId, thread, sosActiveProp]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (reactionTarget) {
+        setReactionTarget(null);
+        return true;
+      }
       if (infoOpen) {
         setInfoOpen(false);
         return true;
@@ -167,49 +203,106 @@ export function PersonalConversation({
       return true;
     });
     return () => listener.remove();
-  }, [infoOpen, onBack]);
+  }, [infoOpen, onBack, reactionTarget]);
+
+  const startReply = useCallback((message: CircleMessage) => {
+    if (message.id < 0) return;
+    setReplyTo(message);
+    setTimeout(() => inputRef.current?.focus(), 60);
+  }, []);
+
+  const jumpToMessage = useCallback((id: number) => {
+    const y = messageOffsets.current.get(id);
+    if (y !== undefined) {
+      scroll.current?.scrollTo({ y: Math.max(0, y - 60), animated: true });
+      setHighlightedId(id);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => setHighlightedId(null), 1100);
+    }
+  }, []);
 
   function send(override?: string, isPing = false) {
     const text = (override ?? body).trim();
     const attachment = !override && !isPing ? pendingMedia ?? undefined : undefined;
+    const replySnapshot = !override && !isPing ? replyTo : null;
     if ((!text && !isPing && !attachment) || !api) return;
-    void action.run(async () => {
-      const created = await api.sendMessage(thread, text || (isPing ? 'Pinged to get your attention' : ''), isPing, attachment);
-      if (!override && !isPing) {
-        setBody('');
-        setPendingMedia(null);
-      }
-      if (isPing) {
-        setPingCooldown(true);
-        if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
-        pingTimerRef.current = setTimeout(() => setPingCooldown(false), 5000);
-      }
-      nearBottom.current = true;
-      setMessages(prev => [...(prev ?? []), created]);
-      onSent?.();
-    });
+
+    const finalBody = text || (attachment?.kind === 'photo' ? 'Photo' : attachment?.kind === 'voice' ? 'Voice message' : isPing ? 'Pinged to get your attention' : '');
+    const tempId = -Date.now();
+    const optimistic: CircleMessage = {
+      id: tempId,
+      thread,
+      body: finalBody,
+      sender_id: myUserId ?? 0,
+      sender_name: data?.me.first_name || 'You',
+      is_ping: isPing,
+      media: attachment ?? null,
+      postcard: null,
+      reactions: {},
+      reply_to: replySnapshot
+        ? {
+          id: replySnapshot.id,
+          sender_name: replySnapshot.mine ? 'You' : replySnapshot.sender_name,
+          body: replySnapshot.body,
+          media_kind: replySnapshot.media?.kind ?? (replySnapshot.postcard ? 'postcard' : null),
+        }
+        : null,
+      receipt: 'sending',
+      mine: true,
+      sent_at: new Date().toISOString(),
+    };
+
+    if (!override && !isPing) {
+      setBody('');
+      setPendingMedia(null);
+      setReplyTo(null);
+    }
+    nearBottom.current = true;
+    commitMessages(prev => [...(prev ?? []), optimistic]);
+
+    void api.sendMessage(thread, finalBody, isPing, attachment, replySnapshot?.id ?? null)
+      .then(created => {
+        if (isPing) {
+          setPingCooldown(true);
+          if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
+          pingTimerRef.current = setTimeout(() => setPingCooldown(false), 5000);
+        }
+        commitMessages(prev =>
+          (prev ?? []).map(item => (item.id === tempId ? created : item)),
+        );
+        if (myUserId !== undefined) {
+          void markThreadSeen(myUserId, thread, created.id);
+        }
+        onSent?.();
+      })
+      .catch(() => {
+        commitMessages(prev =>
+          (prev ?? []).map(item => (item.id === tempId ? { ...item, receipt: 'failed' } : item)),
+        );
+      });
   }
 
-  async function toggleReaction(message: CircleMessage, reaction: PostcardReaction) {
-    if (!api || data?.me.id === undefined) return;
-    const myKey = String(data.me.id);
+  async function toggleReaction(message: CircleMessage, reaction: MessageReaction) {
+    if (!api || myUserId === undefined || message.id < 0) return;
+    const myKey = String(myUserId);
     const current = message.reactions ?? {};
     const nextReaction = current[myKey] === reaction ? '' : reaction;
     const optimistic: Record<string, string> = { ...current };
     if (nextReaction) optimistic[myKey] = nextReaction;
     else delete optimistic[myKey];
-    setMessages(prev =>
-      prev ? prev.map(item => (item.id === message.id ? { ...item, reactions: optimistic } : item)) : prev,
+    commitMessages(prev =>
+      prev ? prev.map(item => (item.id === message.id ? { ...item, reactions: optimistic } : item)) : [],
     );
     try {
       const updated = await api.reactToMessage(message.id, nextReaction);
-      setMessages(prev =>
-        prev ? prev.map(item => (item.id === updated.id ? updated : item)) : prev,
+      commitMessages(prev =>
+        prev
+          ? prev.map(item => (item.id === updated.id ? { ...item, reactions: updated.reactions ?? optimistic } : item))
+          : [],
       );
     } catch {
-      // Revert cleanly if offline or failed.
-      setMessages(prev =>
-        prev ? prev.map(item => (item.id === message.id ? message : item)) : prev,
+      commitMessages(prev =>
+        prev ? prev.map(item => (item.id === message.id ? message : item)) : [],
       );
     }
   }
@@ -288,77 +381,120 @@ export function PersonalConversation({
           {!messages && !loadError ? <Loading /> : null}
           {messages && !messages.length ? <Quiet>No messages yet. Say hello.</Quiet> : null}
           {messages?.map((m, index) => (
-            <Fragment key={m.id}>
+            <View
+              key={m.id}
+              onLayout={event => {
+                if (m.id > 0) messageOffsets.current.set(m.id, event.nativeEvent.layout.y);
+              }}
+            >
               {(index === 0 || messageDay(messages[index - 1].sent_at) !== messageDay(m.sent_at)) ? (
                 <View style={s.dayDivider}><Text style={s.dayText}>{messageDay(m.sent_at)}</Text></View>
               ) : null}
               {m.is_ping ? (
-            <View style={[s.pingEvent, m.mine && s.pingEventMine]}>
-              <Icon name="radio-wave" size={16} tint={color.red} />
-              <Strong style={s.pingEventText}>{m.mine ? 'You sent a ping' : `${m.sender_name} pinged you`}</Strong>
-              <Quiet style={{ fontSize: 11 }}>{formatTime(m.sent_at)}</Quiet>
-            </View>
-          ) : m.media ? (
-            <View style={[s.mediaBubble, m.media.kind === 'photo' && s.mediaPhotoBubble, m.mine && s.mediaMine]}>
-              {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
-              {m.media.kind === 'photo' ? <ChatPhoto media={m.media} /> : <ChatVoiceMessage media={m.media} id={m.id} />}
-              {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? <Text style={s.text}>{m.body}</Text> : null}
-              <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
-            </View>
-          ) : m.postcard ? (
-            <View style={[s.postcard, m.postcard.photo_data_url && s.postcardWithPhoto, m.mine && s.postcardMine]}>
-              {m.postcard.photo_data_url ? (
-                <PostcardPhoto uri={m.postcard.photo_data_url} />
-              ) : null}
-              <View style={s.postcardBody}>
-                <Text style={s.postcardMeta} numberOfLines={1}>
-                  {[
-                    m.mine ? 'You' : m.sender_name,
-                    m.postcard.area || null,
-                    m.postcard.local_time || formatTime(m.sent_at),
-                  ].filter(Boolean).join(' · ')}
-                </Text>
-                {m.postcard.moment ? (
-                  <Text style={s.postcardMoment}>{m.postcard.moment}</Text>
-                ) : null}
-                {m.postcard.note ? (
-                  <Text style={s.postcardNote}>{m.postcard.note}</Text>
-                ) : null}
-                <View style={s.reactionRow}>
-                  {POSTCARD_REACTIONS.map(opt => {
-                    const reactionMap = m.reactions ?? {};
-                    const count = Object.values(reactionMap).filter(v => v === opt.id).length;
-                    const active = data?.me.id !== undefined && reactionMap[String(data.me.id)] === opt.id;
-                    return (
-                      <Pressable
-                        key={opt.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={`React with ${opt.label}`}
-                        onPress={() => void toggleReaction(m, opt.id)}
-                        style={({ pressed }) => [
-                          s.reactionPill,
-                          active && s.reactionPillActive,
-                          pressed && { opacity: 0.72 },
-                        ]}
-                      >
-                        <Text style={[s.reactionText, active && s.reactionTextActive]}>
-                          {opt.label}{count > 0 ? ` ${count}` : ''}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                <View style={[s.pingEvent, m.mine && s.pingEventMine]}>
+                  <Icon name="radio-wave" size={16} tint={color.red} />
+                  <Strong style={s.pingEventText}>{m.mine ? 'You sent a ping' : `${m.sender_name} pinged you`}</Strong>
+                  <Quiet style={{ fontSize: 11 }}>{formatTime(m.sent_at)}</Quiet>
+                  <MessageTicks receipt={m.receipt} mine={m.mine} />
                 </View>
-              </View>
-            </View>
-          ) : (
-            <View style={[s.bubble, m.mine && s.mine]}>
-              {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
-              <Text style={s.text}>{m.body}</Text>
-              <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
-            </View>
+              ) : (
+                <SwipeableMessageRow
+                  message={m}
+                  myUserId={myUserId}
+                  highlighted={highlightedId === m.id}
+                  onReply={startReply}
+                  onLongPress={(msg, pageY) => setReactionTarget({ message: msg, pageY })}
+                  onToggleReaction={(msg, r) => void toggleReaction(msg, r)}
+                >
+                  {m.media ? (
+                    <View style={[s.mediaBubble, m.media.kind === 'photo' && s.mediaPhotoBubble, m.mine && s.mediaMine]}>
+                      {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
+                      {m.reply_to ? (
+                        <QuotedReply
+                          senderName={m.reply_to.sender_name}
+                          body={m.reply_to.body}
+                          mediaKind={m.reply_to.media_kind}
+                          mine={m.mine}
+                          onPress={() => jumpToMessage(m.reply_to!.id)}
+                        />
+                      ) : null}
+                      {m.media.kind === 'photo' ? <ChatPhoto media={m.media} /> : <ChatVoiceMessage media={m.media} id={m.id} />}
+                      {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? <Text style={s.text}>{m.body}</Text> : null}
+                      <View style={s.metaRow}>
+                        <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
+                        <MessageTicks receipt={m.receipt} mine={m.mine} />
+                      </View>
+                    </View>
+                  ) : m.postcard ? (
+                    <View style={[s.postcard, m.postcard.photo_data_url && s.postcardWithPhoto, m.mine && s.postcardMine]}>
+                      {m.postcard.photo_data_url ? (
+                        <PostcardPhoto uri={m.postcard.photo_data_url} />
+                      ) : null}
+                      <View style={s.postcardBody}>
+                        <Text style={s.postcardMeta} numberOfLines={1}>
+                          {[
+                            m.mine ? 'You' : m.sender_name,
+                            m.postcard.area || null,
+                            m.postcard.local_time || formatTime(m.sent_at),
+                          ].filter(Boolean).join(' · ')}
+                        </Text>
+                        {m.postcard.moment ? (
+                          <Text style={s.postcardMoment}>{m.postcard.moment}</Text>
+                        ) : null}
+                        {m.postcard.note ? (
+                          <Text style={s.postcardNote}>{m.postcard.note}</Text>
+                        ) : null}
+                        <View style={s.reactionRow}>
+                          {POSTCARD_REACTIONS.map(opt => {
+                            const reactionMap = m.reactions ?? {};
+                            const count = Object.values(reactionMap).filter(v => v === opt.id).length;
+                            const active = myUserId !== undefined && reactionMap[String(myUserId)] === opt.id;
+                            return (
+                              <Pressable
+                                key={opt.id}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: active }}
+                                accessibilityLabel={`React with ${opt.label}`}
+                                onPress={() => void toggleReaction(m, opt.id)}
+                                style={({ pressed }) => [
+                                  s.reactionPill,
+                                  active && s.reactionPillActive,
+                                  pressed && { opacity: 0.72 },
+                                ]}
+                              >
+                                <Text style={[s.reactionText, active && s.reactionTextActive]}>
+                                  {opt.label}{count > 0 ? ` ${count}` : ''}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={[s.bubble, m.mine && s.mine, m.receipt === 'failed' && s.bubbleFailed]}>
+                      {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
+                      {m.reply_to ? (
+                        <QuotedReply
+                          senderName={m.reply_to.sender_name}
+                          body={m.reply_to.body}
+                          mediaKind={m.reply_to.media_kind}
+                          mine={m.mine}
+                          onPress={() => jumpToMessage(m.reply_to!.id)}
+                        />
+                      ) : null}
+                      <Text style={s.text}>{m.body}</Text>
+                      <View style={s.metaRow}>
+                        <Text style={[s.messageTime, m.mine && s.mineTime]}>
+                          {m.receipt === 'failed' ? 'Not sent' : formatTime(m.sent_at)}
+                        </Text>
+                        <MessageTicks receipt={m.receipt} mine={m.mine} />
+                      </View>
+                    </View>
+                  )}
+                </SwipeableMessageRow>
               )}
-            </Fragment>
+            </View>
           ))}
         </ScrollView>
         {loadError ? <Notice text={loadError} onRetry={() => void load()} /> : null}
@@ -384,6 +520,32 @@ export function PersonalConversation({
             </View>
           ) : null}
           {mediaError ? <Notice text={mediaError} /> : null}
+          {replyTo ? (
+            <View style={s.replyBar}>
+              <View style={s.replyBarAccent} />
+              <View style={s.flex}>
+                <Strong style={s.replyBarSender}>
+                  Replying to {replyTo.mine ? 'yourself' : replyTo.sender_name}
+                </Strong>
+                <Text numberOfLines={1} style={s.replyBarText}>
+                  {replyTo.media?.kind === 'photo' && (!replyTo.body || replyTo.body === 'Photo')
+                    ? 'Photo'
+                    : replyTo.media?.kind === 'voice' && (!replyTo.body || replyTo.body === 'Voice message')
+                      ? 'Voice message'
+                      : replyTo.body}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel reply"
+                hitSlop={8}
+                onPress={() => setReplyTo(null)}
+                style={s.replyBarClose}
+              >
+                <Icon name="close-circle-outline" tint={color.muted} size={20} />
+              </Pressable>
+            </View>
+          ) : null}
           {pendingMedia ? (
             <View style={s.attachmentPreview}>
               <View style={s.flex}>
@@ -403,9 +565,9 @@ export function PersonalConversation({
           ) : <View style={s.composerRow}>
             <View style={s.composerField}>
               <TextInput
+                ref={inputRef}
                 multiline
                 maxLength={1000}
-                editable={!action.busy}
                 style={s.input}
                 accessibilityLabel="Write message"
                 value={body}
@@ -436,6 +598,62 @@ export function PersonalConversation({
           </View>}
         </View>
       </KeyboardAvoidingView>
+
+      {reactionTarget ? (
+        <Modal transparent animationType="fade" visible onRequestClose={() => setReactionTarget(null)}>
+          <Pressable style={s.reactionBackdrop} onPress={() => setReactionTarget(null)}>
+            <View
+              style={[
+                s.reactionPickerWrap,
+                {
+                  top: Math.max(76, Math.min(windowHeight - 170, reactionTarget.pageY - 68)),
+                  alignSelf: reactionTarget.message.mine ? 'flex-end' : 'flex-start',
+                },
+              ]}
+            >
+              <View style={s.emojiBar}>
+                {QUICK_EMOJI_REACTIONS.map(emoji => {
+                  const selected =
+                    myUserId !== undefined &&
+                    (reactionTarget.message.reactions ?? {})[String(myUserId)] === emoji;
+                  return (
+                    <Pressable
+                      key={emoji}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React with ${emoji}`}
+                      onPress={() => {
+                        const target = reactionTarget.message;
+                        setReactionTarget(null);
+                        void toggleReaction(target, emoji);
+                      }}
+                      style={({ pressed }) => [
+                        s.emojiOption,
+                        selected && s.emojiOptionSelected,
+                        pressed && { transform: [{ scale: 1.18 }] },
+                      ]}
+                    >
+                      <Text style={s.emojiOptionText}>{emoji}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Reply to message"
+                onPress={() => {
+                  const target = reactionTarget.message;
+                  setReactionTarget(null);
+                  startReply(target);
+                }}
+                style={({ pressed }) => [s.quickReplyAction, pressed && { opacity: 0.72 }]}
+              >
+                <Icon name="reply-outline" size={16} tint={color.ink} />
+                <Strong style={s.quickReplyText}>Reply</Strong>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -496,10 +714,85 @@ const s = StyleSheet.create({
   dayText: { fontFamily: 'DMSans_700Bold', fontSize: 11, color: color.muted },
   bubble: { maxWidth: '83%', alignSelf: 'flex-start', borderRadius: 17, borderBottomLeftRadius: 4, backgroundColor: '#FFFCFA', paddingHorizontal: 12, paddingTop: 9, paddingBottom: 6, gap: 2, borderWidth: 1, borderColor: color.line },
   mine: { alignSelf: 'flex-end', borderBottomLeftRadius: 17, borderBottomRightRadius: 4, backgroundColor: '#E4D9FF', borderColor: '#D9C9F5' },
+  bubbleFailed: { borderColor: color.red, backgroundColor: color.rose },
   sender: { fontSize: 12, color: color.violet },
   text: { fontFamily: 'DMSans_400Regular', fontSize: 15.5, color: color.ink, lineHeight: 22 },
-  messageTime: { alignSelf: 'flex-end', fontFamily: 'DMSans_400Regular', fontSize: 10.5, color: color.muted, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 2 },
+  messageTime: { fontFamily: 'DMSans_400Regular', fontSize: 10.5, color: color.muted },
   mineTime: { color: '#60488A' },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F6F2FA',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: '#E6DCEE',
+  },
+  replyBarAccent: {
+    width: 3,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    backgroundColor: color.violet,
+  },
+  replyBarSender: { fontSize: 12, lineHeight: 15, color: color.violet },
+  replyBarText: { fontFamily: 'DMSans_400Regular', fontSize: 13, lineHeight: 17, color: color.muted },
+  replyBarClose: { padding: 4 },
+  reactionBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(28, 21, 58, 0.22)',
+    paddingHorizontal: 16,
+  },
+  reactionPickerWrap: {
+    position: 'absolute',
+    gap: 6,
+    marginHorizontal: 16,
+  },
+  emojiBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E6DCEE',
+    boxShadow: '0 8px 22px rgba(35, 19, 64, 0.18)',
+  },
+  emojiOption: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiOptionSelected: {
+    backgroundColor: color.lilac,
+  },
+  emojiOptionText: {
+    fontSize: 23,
+    lineHeight: 27,
+  },
+  quickReplyAction: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E6DCEE',
+    boxShadow: '0 4px 12px rgba(35, 19, 64, 0.12)',
+  },
+  quickReplyText: {
+    fontSize: 13,
+    color: color.ink,
+  },
   postcard: {
     maxWidth: '88%',
     alignSelf: 'flex-start',

@@ -23,10 +23,23 @@ export type ChatMedia = {
   duration_ms?: number;
 };
 export type PostcardReaction = 'heart' | 'safe_travels' | 'call_soon';
+export type EmojiReaction = '❤️' | '👍' | '😂' | '😮' | '🙏' | '😢';
+export type MessageReaction = PostcardReaction | EmojiReaction;
+export type MessageReceipt = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+export type MessageReplyPreview = {
+  id: number;
+  sender_name: string;
+  body: string;
+  media_kind?: string | null;
+};
 export type CircleMessage = Schema['CircleMessage'] & {
   postcard?: TravelPostcardPayload | null;
   media?: ChatMedia | null;
+  media_omitted?: boolean;
+  postcard_omitted?: boolean;
   reactions?: Record<string, string>;
+  reply_to?: MessageReplyPreview | null;
+  receipt?: MessageReceipt | null;
 };
 export type SavedTrip = Schema['SavedTrip'];
 export type Place = Schema['Place'];
@@ -295,10 +308,20 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
       request<Circle>('/invites/accept/', 'POST', typeof input === 'string' ? { token: input } : input),
     declineInvite: (inviteId: number) => request<void>(`/invites/${inviteId}/decline/`, 'POST'),
     messagePreviews: () => request<CircleMessage[]>('/messages/'),
-    messageThread: (thread: string) => request<CircleMessage[]>(`/messages/thread/?thread=${encodeURIComponent(thread)}`),
-    sendMessage: (thread: string, body: string, is_ping = false, media?: ChatMedia) =>
-      request<CircleMessage>('/messages/thread/', 'POST', { thread, body, is_ping, media }, true),
-    reactToMessage: (messageId: number, reaction: PostcardReaction | '') =>
+    messageThread: (thread: string, skipBlobIds?: number[]) => {
+      const skip = skipBlobIds && skipBlobIds.length
+        ? `&skip_blob_ids=${skipBlobIds.join(',')}`
+        : '';
+      return request<CircleMessage[]>(`/messages/thread/?thread=${encodeURIComponent(thread)}${skip}`);
+    },
+    sendMessage: (thread: string, body: string, is_ping = false, media?: ChatMedia, reply_to_id?: number | null) =>
+      request<CircleMessage>(
+        '/messages/thread/',
+        'POST',
+        { thread, body, is_ping, media, ...(reply_to_id ? { reply_to_id } : {}) },
+        true,
+      ),
+    reactToMessage: (messageId: number, reaction: MessageReaction | '') =>
       request<CircleMessage>(`/messages/${messageId}/react/`, 'POST', { reaction }),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
@@ -375,3 +398,5 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     deleteEmergencyContact: (id: string) => request<void>(`/emergency-contacts/${id}/`, 'DELETE'),
   };
 }
+
+export type HaloApi = ReturnType<typeof createApi>;

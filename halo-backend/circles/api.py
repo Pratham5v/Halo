@@ -21,7 +21,7 @@ from notifications.models import NotificationOutbox
 from journeys.models import JourneyRecipient
 from journeys.services import idempotent
 
-from .models import Circle, CircleMessage, Invite, Membership
+from .models import Circle, CircleMessage, CircleThreadState, Invite, Membership
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -413,6 +413,13 @@ class CircleMessageMediaSerializer(serializers.Serializer):
         return attrs
 
 
+class CircleMessageReplyPreviewSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    sender_name = serializers.CharField()
+    body = serializers.CharField()
+    media_kind = serializers.CharField(required=False, allow_null=True)
+
+
 class CircleMessageSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     thread = serializers.CharField(required=False)
@@ -422,12 +429,26 @@ class CircleMessageSerializer(serializers.Serializer):
     is_ping = serializers.BooleanField()
     postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
     media = CircleMessageMediaSerializer(required=False, allow_null=True)
+    media_omitted = serializers.BooleanField(required=False, default=False)
+    postcard_omitted = serializers.BooleanField(required=False, default=False)
     reactions = serializers.DictField(child=serializers.CharField(max_length=24), required=False, default=dict)
+    reply_to = CircleMessageReplyPreviewSerializer(required=False, allow_null=True)
+    receipt = serializers.ChoiceField(choices=("sent", "delivered", "read"), required=False, allow_null=True)
     mine = serializers.BooleanField()
     sent_at = serializers.DateTimeField()
 
 
-REACTION_CHOICES = ("heart", "safe_travels", "call_soon")
+REACTION_CHOICES = (
+    "heart",
+    "safe_travels",
+    "call_soon",
+    "❤️",
+    "👍",
+    "😂",
+    "😮",
+    "🙏",
+    "😢",
+)
 
 
 class MessageReactInput(serializers.Serializer):
@@ -439,19 +460,91 @@ class MessageSendInput(serializers.Serializer):
     body = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
     is_ping = serializers.BooleanField(required=False, default=False)
     media = CircleMessageMediaSerializer(required=False, allow_null=True)
+    reply_to_id = serializers.IntegerField(required=False, allow_null=True)
 
 
-def serialize_circle_message(msg, user_id, thread=None, include_attachments=True):
+def _bump_thread_state(user_id, thread, latest_id, mark_read=False):
+    if not latest_id or not thread:
+        return
+    obj, _ = CircleThreadState.objects.get_or_create(
+        user_id=user_id,
+        thread=thread,
+        defaults={
+            "delivered_id": latest_id,
+            "read_id": latest_id if mark_read else 0,
+        },
+    )
+    fields = []
+    if latest_id > obj.delivered_id:
+        obj.delivered_id = latest_id
+        fields.append("delivered_id")
+    if mark_read and latest_id > obj.read_id:
+        obj.read_id = latest_id
+        fields.append("read_id")
+    if fields:
+        obj.save(update_fields=[*fields, "updated_at"])
+
+
+def _peer_thread_key(circle, peer_id, user_id):
+    if circle is not None:
+        return f"circle:{circle.id}"
+    return f"dm:{user_id}"
+
+
+def _compute_receipt(msg_id, states, total_recipients):
+    if total_recipients <= 0:
+        return "sent"
+    if not states:
+        return "sent"
+    read_count = sum(1 for st in states if st.read_id >= msg_id)
+    if read_count >= total_recipients:
+        return "read"
+    delivered_count = sum(1 for st in states if st.delivered_id >= msg_id)
+    if delivered_count > 0:
+        return "delivered"
+    return "sent"
+
+
+def _serialize_reply_preview(reply, omit_media=False):
+    if reply is None:
+        return None
+    media_kind = None
+    if not omit_media:
+        if isinstance(reply.media, dict):
+            media_kind = reply.media.get("kind")
+        elif reply.postcard:
+            media_kind = "postcard"
+    return {
+        "id": reply.id,
+        "sender_name": reply.sender.first_name or "Circle member",
+        "body": reply.body,
+        "media_kind": media_kind,
+    }
+
+
+def serialize_circle_message(
+    msg,
+    user_id,
+    thread=None,
+    include_attachments=True,
+    omit_blob=False,
+    receipt=None,
+):
+    is_mine = msg.sender_id == user_id
     data = {
         "id": msg.id,
         "body": msg.body,
         "sender_id": msg.sender_id,
         "sender_name": msg.sender.first_name or "Circle member",
         "is_ping": msg.is_ping,
-        "postcard": msg.postcard if include_attachments else None,
-        "media": msg.media if include_attachments else None,
+        "postcard": None if (not include_attachments or omit_blob) else msg.postcard,
+        "media": None if (not include_attachments or omit_blob) else msg.media,
+        "media_omitted": bool(include_attachments and omit_blob),
+        "postcard_omitted": bool(include_attachments and omit_blob),
         "reactions": (msg.reactions or {}) if include_attachments else {},
-        "mine": msg.sender_id == user_id,
+        "reply_to": _serialize_reply_preview(msg.reply_to, omit_media=omit_blob) if include_attachments else None,
+        "receipt": (receipt or "sent") if is_mine else None,
+        "mine": is_mine,
         "sent_at": msg.sent_at,
     }
     if thread is not None:
@@ -467,7 +560,7 @@ class MessageReactView(APIView):
         payload.is_valid(raise_exception=True)
         reaction = payload.validated_data["reaction"]
         msg = get_object_or_404(
-            CircleMessage.objects.select_for_update().select_related("sender"),
+            CircleMessage.objects.select_for_update().select_related("sender", "reply_to", "reply_to__sender"),
             pk=message_id,
         )
         if msg.circle_id is not None:
@@ -509,10 +602,11 @@ class MessageOverviewView(APIView):
             .annotate(rank=Window(RowNumber(), partition_by=["circle_id"], order_by="-id"))
             .filter(rank=1)
         )
-        previews = [
-            serialize_circle_message(msg, user.id, thread=f"circle:{msg.circle_id}", include_attachments=False)
-            for msg in circle_msgs
-        ]
+        previews = []
+        for msg in circle_msgs:
+            thread_key = f"circle:{msg.circle_id}"
+            _bump_thread_state(user.id, thread_key, msg.id, mark_read=False)
+            previews.append(serialize_circle_message(msg, user.id, thread=thread_key, include_attachments=False))
 
         peer_ids = list(
             Membership.objects.filter(circle_id__in=circle_ids, active=True)
@@ -537,8 +631,10 @@ class MessageOverviewView(APIView):
                 if peer_id in seen_peers:
                     continue
                 seen_peers.add(peer_id)
+                thread_key = f"dm:{peer_id}"
+                _bump_thread_state(user.id, thread_key, msg.id, mark_read=False)
                 previews.append(
-                    serialize_circle_message(msg, user.id, thread=f"dm:{peer_id}", include_attachments=False)
+                    serialize_circle_message(msg, user.id, thread=thread_key, include_attachments=False)
                 )
 
         previews.sort(key=lambda item: item["sent_at"], reverse=True)
@@ -552,17 +648,68 @@ class MessageThreadView(APIView):
         if not raw_thread:
             raise ValidationError("Thread is required.")
         circle, peer = parse_thread(raw_thread, request.user)
+        raw_skip = (request.query_params.get("skip_blob_ids") or "").strip()
+        skip_ids = set()
+        if raw_skip:
+            for part in raw_skip.split(","):
+                part = part.strip()
+                if part.isdigit():
+                    skip_ids.add(int(part))
+
         if circle is not None:
             qs = CircleMessage.objects.filter(circle=circle)
+            recipient_ids = list(
+                Membership.objects.filter(circle=circle, active=True)
+                .exclude(user=request.user)
+                .values_list("user_id", flat=True)
+            )
+            other_thread = _peer_thread_key(circle, None, request.user.id)
         else:
             qs = CircleMessage.objects.filter(circle__isnull=True).filter(
                 Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
             )
-        messages = list(qs.select_related("sender").order_by("-id")[:50])
-        messages.reverse()
+            recipient_ids = [peer.id]
+            other_thread = _peer_thread_key(None, peer.id, request.user.id)
+
+        meta_qs = qs.select_related("sender", "reply_to", "reply_to__sender")
+        recent_ids = list(qs.order_by("-id").values_list("id", flat=True)[:50])
+        if not recent_ids:
+            return Response([])
+
+        latest_id = recent_ids[0]
+        _bump_thread_state(request.user.id, raw_thread, latest_id, mark_read=True)
+
+        blob_ids = [mid for mid in recent_ids if mid not in skip_ids]
+        messages_by_id = {}
+        if blob_ids:
+            for m in meta_qs.filter(id__in=blob_ids):
+                messages_by_id[m.id] = (m, False)
+        skipped_subset = [mid for mid in recent_ids if mid in skip_ids]
+        if skipped_subset:
+            for m in meta_qs.filter(id__in=skipped_subset).defer("media", "postcard", "reply_to__media", "reply_to__postcard"):
+                messages_by_id[m.id] = (m, True)
+
+        messages = [messages_by_id[mid] for mid in reversed(recent_ids) if mid in messages_by_id]
+
+        states = (
+            list(CircleThreadState.objects.filter(user_id__in=recipient_ids, thread=other_thread))
+            if recipient_ids
+            else []
+        )
+        total_recipients = len(recipient_ids)
+
         return Response(
             CircleMessageSerializer(
-                [serialize_circle_message(m, request.user.id, thread=raw_thread) for m in messages],
+                [
+                    serialize_circle_message(
+                        m,
+                        request.user.id,
+                        thread=raw_thread,
+                        omit_blob=omitted,
+                        receipt=_compute_receipt(m.id, states, total_recipients) if m.sender_id == request.user.id else None,
+                    )
+                    for m, omitted in messages
+                ],
                 many=True,
             ).data
         )
@@ -575,6 +722,7 @@ class MessageThreadView(APIView):
         raw_thread = payload.validated_data["thread"].strip()
         is_ping = payload.validated_data["is_ping"]
         media = payload.validated_data.get("media")
+        reply_to_id = payload.validated_data.get("reply_to_id")
         body = payload.validated_data["body"].strip() or (
             "Photo" if media and media["kind"] == "photo" else
             "Voice message" if media else "Pinged to get your attention" if is_ping else ""
@@ -582,9 +730,28 @@ class MessageThreadView(APIView):
         if not body:
             raise ValidationError("Enter a message.")
         circle, peer = parse_thread(raw_thread, request.user)
+        reply_to = None
+        if reply_to_id:
+            if circle is not None:
+                reply_to = CircleMessage.objects.select_related("sender").filter(
+                    pk=reply_to_id, circle=circle
+                ).first()
+            else:
+                reply_to = CircleMessage.objects.select_related("sender").filter(
+                    pk=reply_to_id, circle__isnull=True
+                ).filter(
+                    Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
+                ).first()
         msg = CircleMessage.objects.create(
-            circle=circle, recipient=peer, sender=request.user, body=body, is_ping=is_ping, media=media
+            circle=circle,
+            recipient=peer,
+            sender=request.user,
+            body=body,
+            is_ping=is_ping,
+            media=media,
+            reply_to=reply_to,
         )
+        _bump_thread_state(request.user.id, raw_thread, msg.id, mark_read=True)
         if is_ping:
             if circle is not None:
                 recipient_ids = list(
@@ -600,6 +767,8 @@ class MessageThreadView(APIView):
                     NotificationOutbox(circle_message=msg, device=device) for device in devices
                 ])
         return Response(
-            CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=raw_thread)).data,
+            CircleMessageSerializer(
+                serialize_circle_message(msg, request.user.id, thread=raw_thread, receipt="sent")
+            ).data,
             status=201,
         )

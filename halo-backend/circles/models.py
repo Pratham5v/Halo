@@ -46,6 +46,9 @@ class CircleMessage(models.Model):
     postcard = models.JSONField(null=True, blank=True)
     media = models.JSONField(null=True, blank=True)
     reactions = models.JSONField(default=dict, blank=True)
+    reply_to = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replies"
+    )
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -61,4 +64,22 @@ class CircleMessage(models.Model):
         indexes = [
             models.Index(fields=["circle", "-id"], name="circle_msg_latest"),
             models.Index(fields=["sender", "recipient", "-id"], name="circle_dm_latest"),
+        ]
+
+
+class CircleThreadState(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="thread_states"
+    )
+    thread = models.CharField(max_length=64)
+    delivered_id = models.BigIntegerField(default=0)
+    read_id = models.BigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "thread"], name="unique_user_thread_state"),
+        ]
+        indexes = [
+            models.Index(fields=["thread"], name="thread_state_thread_idx"),
         ]
