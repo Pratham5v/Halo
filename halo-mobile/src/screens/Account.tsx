@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
@@ -117,6 +117,7 @@ function AccountContent() {
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Partial<Record<SectionKey, boolean>>>({});
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const bioUserId = data?.me.id;
 
@@ -582,7 +583,7 @@ function AccountContent() {
 
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
         <Notice text={switchAction.error} />
-        <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => void switchAction.run(resetDemoSignIn)} />
+        <Button label="Sign out" variant="secondary" busy={switchAction.busy} onPress={() => setConfirmSignOut(true)} />
       </View> : isDemo ? (
         <Section title="Local demo accounts" panel>
           <Copy style={styles.accountIntro}>Switch roles to see the other side of a trip.</Copy>
@@ -596,7 +597,7 @@ function AccountContent() {
           ))}
           <Notice text={switchAction.error} />
           <Button label="Sign out" variant="link" disabled={switchAction.busy}
-            onPress={() => void switchAction.run(resetDemoSignIn)} />
+            onPress={() => setConfirmSignOut(true)} />
         </Section>
       ) : (
         <View style={styles.signOut}>
@@ -605,10 +606,36 @@ function AccountContent() {
             label="Sign out"
             variant="secondary"
             busy={switchAction.busy}
-            onPress={() => void switchAction.run(account?.startsWith('email:') ? resetDemoSignIn : signOutCognito)}
+            onPress={() => setConfirmSignOut(true)}
           />
         </View>
       )}
+
+      {confirmSignOut ? (
+        <Modal transparent animationType="fade" onRequestClose={() => !switchAction.busy && setConfirmSignOut(false)}>
+          <View style={styles.modalBackdrop}>
+            <Pressable style={styles.modalFlex} disabled={switchAction.busy} onPress={() => setConfirmSignOut(false)} />
+            <View style={styles.confirmSheet}>
+              <Title compact>Sign out of Halo?</Title>
+              <Quiet>You’ll need to sign back in to receive trip updates or trigger alerts from this account.</Quiet>
+              <Notice text={switchAction.error} />
+              <Button
+                label="Sign out"
+                variant="danger"
+                busy={switchAction.busy}
+                onPress={() => {
+                  const action = isDemo || account?.startsWith('email:') ? resetDemoSignIn : signOutCognito;
+                  void switchAction.run(async () => {
+                    await action();
+                    setConfirmSignOut(false);
+                  });
+                }}
+              />
+              <Button label="Cancel" variant="link" disabled={switchAction.busy} onPress={() => setConfirmSignOut(false)} />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </Page>
   );
 }
@@ -738,4 +765,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   signOut: { gap: 8, marginTop: 12 },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
+  modalFlex: { flex: 1 },
+  confirmSheet: {
+    padding: 24,
+    paddingBottom: 38,
+    gap: 12,
+    backgroundColor: '#FFFCFA',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+  },
 });
