@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ChatMedia, CircleMessage, PostcardReaction } from '../api';
 import { ChatPhoto, ChatVoiceMessage, ChatVoiceRecorder, pickChatPhoto } from './ChatAttachments';
+import { ChatInfoView } from './ChatInfoSheet';
 import { markThreadSeen } from '../inbox-unread';
 import { normalizePostcardImage } from '../postcard-image';
 import { formatTime, useAction, useSession } from '../session';
@@ -65,6 +66,7 @@ export function PersonalConversation({
   const [mediaError, setMediaError] = useState('');
   const [detectedSos, setDetectedSos] = useState(false);
   const [pingCooldown, setPingCooldown] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const lastPingId = useRef<number | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const action = useAction();
@@ -157,11 +159,15 @@ export function PersonalConversation({
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (infoOpen) {
+        setInfoOpen(false);
+        return true;
+      }
       onBack();
       return true;
     });
     return () => listener.remove();
-  }, [onBack]);
+  }, [infoOpen, onBack]);
 
   function send(override?: string, isPing = false) {
     const text = (override ?? body).trim();
@@ -218,6 +224,21 @@ export function PersonalConversation({
     }
   }
 
+  if (infoOpen) {
+    return (
+      <ChatInfoView
+        thread={thread}
+        title={title}
+        subtitle={subtitle}
+        avatarName={avatarName}
+        messages={messages}
+        onBack={() => setInfoOpen(false)}
+        onPing={() => send('', true)}
+        pingDisabled={action.busy || pingCooldown}
+      />
+    );
+  }
+
   return (
     <SafeAreaView edges={['top', 'bottom']} style={s.page}>
       <KeyboardAvoidingView style={s.flex} behavior="padding">
@@ -225,13 +246,20 @@ export function PersonalConversation({
           <Pressable style={s.back} accessibilityRole="button" accessibilityLabel="Back" onPress={onBack}>
             <Icon name="chevron-back" size={21} tint={color.violet} />
           </Pressable>
-          {isGroup ? (
-            <View style={s.groupAvatar}><Icon name="people-outline" size={23} tint={color.violet} /></View>
-          ) : <Avatar name={avatarName ?? title} size={42} />}
-          <View style={s.flex}>
-            <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
-            <Quiet style={s.headerSubtitle} >{subtitle}</Quiet>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View ${isGroup ? 'circle' : 'contact'} info for ${title}`}
+            onPress={() => { Keyboard.dismiss(); setInfoOpen(true); }}
+            style={({ pressed }) => [s.headerProfileTap, pressed && { opacity: 0.72 }]}
+          >
+            {isGroup ? (
+              <View style={s.groupAvatar}><Icon name="people-outline" size={23} tint={color.violet} /></View>
+            ) : <Avatar name={avatarName ?? title} size={42} />}
+            <View style={s.flex}>
+              <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
+              <Quiet style={s.headerSubtitle}>{subtitle}</Quiet>
+            </View>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Ping to get attention"
@@ -587,6 +615,7 @@ const s = StyleSheet.create({
   pingEvent: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 15, backgroundColor: color.rose },
   pingEventMine: { alignSelf: 'center' },
   pingEventText: { fontSize: 12, color: color.red },
+  headerProfileTap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { flex: 1, minWidth: 0, fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: 16, minHeight: 44, maxHeight: 110, paddingLeft: 15, paddingRight: 3, paddingVertical: 10, textAlignVertical: 'center' },
 
 });
