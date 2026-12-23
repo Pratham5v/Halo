@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Vibration, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
 import {
-  Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Row, Status, Strong, type IconName,
+  Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Strong, Title,
 } from '../components/ui';
 import {
   isThreadUnread,
@@ -15,12 +15,30 @@ import {
 } from '../inbox-unread';
 import { formatTime, useSession } from '../session';
 import { useWorkMode } from '../work-mode';
-import { WorkInbox } from './WorkInbox';
 import { InboxActivity, isActiveSOS } from './InboxActivity';
+import { WorkInbox } from './WorkInbox';
 
-const demoPreviews: Record<string, { detail: string; time: string } | undefined> = {
-  riya: { detail: 'Text me when you’re home.', time: '2:15 PM' },
-  dev: { detail: 'Voice message · 0:12', time: 'Monday' },
+type InboxFilter = 'all' | 'unread' | 'circles' | 'direct';
+
+type ThreadItem = {
+  id: string;
+  thread: string;
+  kind: 'circle' | 'direct';
+  title: string;
+  subtitle: string;
+  avatarName?: string;
+  detail: string;
+  time?: string;
+  sortAt: number;
+  unread: boolean;
+  leading: ReactNode;
+};
+
+const DEMO_CIRCLE_SORT_AT = Date.now() - 5 * 60_000;
+
+const demoPreviews: Record<string, { detail: string; time: string; sortAt: number } | undefined> = {
+  riya: { detail: 'Text me when you’re home.', time: '2:15 PM', sortAt: Date.now() - 25 * 60_000 },
+  dev: { detail: 'Voice message · 0:12', time: 'Monday', sortAt: Date.now() - 18 * 60 * 60_000 },
 };
 
 function openSOSAlert(item: SOSAlert) {
@@ -30,29 +48,30 @@ function openSOSAlert(item: SOSAlert) {
 export default function Inbox() {
   const { account, employee } = useSession();
   const { mode } = useWorkMode();
-  if (mode === 'work') return <WorkInbox key={(account ?? 'local')+employee} />;
+  if (mode === 'work') return <WorkInbox key={(account ?? 'local') + employee} />;
   return <InboxContent key={account ?? 'local'} />;
 }
 
 function InboxContent() {
   const { api, data, isDemo, refresh, refreshing } = useSession();
   const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
+  const [filter, setFilter] = useState<InboxFilter>('all');
   const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[]; previews: CircleMessage[] } | null>(null);
   const [alertError, setAlertError] = useState(false);
   const [demoRead, setDemoRead] = useState(false);
   const [notice, setNotice] = useState('');
+  const [composeOpen, setComposeOpen] = useState(false);
   const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
-  const [pickMessage, setPickMessage] = useState(false);
-  function openChat(chat: { thread: string; title: string; subtitle: string; avatarName?: string }) {
-    setPickMessage(false);
-    router.push({ pathname: '/conversation', params: { ...chat } });
-  }
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [seenThreads, setSeenThreads] = useState<SeenThreadsMap>({});
   const userId = data?.me.id;
   const seenPingId = useRef<number | null>(null);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
-  const previewByThread = useMemo(() => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])), [snapshot, api]);
+  const previewByThread = useMemo(
+    () => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])),
+    [snapshot, api],
+  );
+
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
     if (!api) return;
     const [alertsRes, previewsRes] = await Promise.allSettled([api.sosAlerts(), api.messagePreviews()]);
@@ -73,6 +92,7 @@ function InboxContent() {
     }));
     setAlertError(alertsRes.status === 'rejected');
   }, [api]);
+
   useFocusEffect(useCallback(() => {
     let current = true;
     const load = () => void loadAlerts(() => current);
@@ -88,6 +108,7 @@ function InboxContent() {
     const timer = setInterval(load, 12_000);
     return () => { current = false; clearInterval(timer); unsub(); };
   }, [loadAlerts, userId]));
+
   const latestAlerts = useMemo(() => {
     const seen = new Set<string>();
     return alerts.filter(item => {
@@ -97,27 +118,31 @@ function InboxContent() {
     });
   }, [alerts]);
   const activeAlert = useMemo(() => latestAlerts.find(isActiveSOS), [latestAlerts]);
-  const members = useMemo(() => [...new Map(data?.circles.flatMap(circle => circle.members)
-    .filter(member => member.user_id !== data.me.id).map(member => [member.user_id, member])).values()], [data]);
+  const members = useMemo(
+    () => [...new Map(
+      (data?.circles ?? [])
+        .flatMap(circle => circle.members)
+        .filter(member => member.user_id !== data?.me.id)
+        .map(member => [member.user_id, member]),
+    ).values()],
+    [data],
+  );
 
-  function openMessagePicker() {
-    setCallContacts(null);
+  const openChat = useCallback((chat: { thread: string; title: string; subtitle: string; avatarName?: string }) => {
+    setComposeOpen(false);
+    router.push({ pathname: '/conversation', params: { ...chat } });
+  }, []);
+
+  const openCompose = () => {
     setNotice('');
-    setPickMessage(value => !value);
-  }
-
-  function openWalkie() {
     setCallContacts(null);
-    setPickMessage(false);
-    setNotice('Walkie-talkie is coming soon.');
-  }
+    setComposeOpen(true);
+  };
 
-  async function chooseCall() {
+  const loadCallContacts = async () => {
     if (!api || loadingContacts) return;
-    setNotice('');
-    setPickMessage(false);
-    setCallContacts(null);
     setLoadingContacts(true);
+    setNotice('');
     try {
       setCallContacts(await api.emergencyContacts());
     } catch {
@@ -125,170 +150,646 @@ function InboxContent() {
     } finally {
       setLoadingContacts(false);
     }
-  }
+  };
 
-  function call(phone: string) {
+  const dial = (phone: string) => {
     setNotice('');
     void Linking.openURL(`tel:${phone}`).catch(() => setNotice('Halo couldn’t open the phone dialer.'));
-  }
+  };
+
+  // Build ONLY real active conversations (or dev sample previews in local dev).
+  const conversations = useMemo<ThreadItem[]>(() => {
+    const list: ThreadItem[] = [];
+    for (const circle of data?.circles ?? []) {
+      const thread = `circle:${circle.id}`;
+      const latest = previewByThread.get(thread);
+      const demoCircle = !latest && isDemo && circle.name === 'Flatmates';
+      if (!latest && !demoCircle) continue;
+
+      const otherNames = circle.members
+        .filter(member => member.user_id !== data?.me.id)
+        .map(member => member.name)
+        .filter(Boolean);
+      const detail = latest
+        ? `${latest.mine ? 'You' : latest.sender_name}: ${latest.body}`
+        : data?.me.first_name === 'Dev'
+          ? 'Riya: Text me when you’re home.'
+          : 'Dev: On my way, back by 7.';
+      const time = latest ? formatTime(latest.sent_at) : '6:20 PM';
+      const sortAt = latest ? Date.parse(latest.sent_at) : DEMO_CIRCLE_SORT_AT;
+      const unread = (demoCircle && !demoRead) || isThreadUnread(latest, seenThreads, thread);
+
+      list.push({
+        id: thread,
+        thread,
+        kind: 'circle',
+        title: circle.name,
+        subtitle: `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`,
+        detail,
+        time,
+        sortAt: Number.isFinite(sortAt) ? sortAt : 0,
+        unread,
+        leading: otherNames.length > 1
+          ? <AvatarStack names={otherNames.slice(0, 2)} size={28} />
+          : (
+            <View style={styles.circleAvatar}>
+              <Icon name="people-outline" tint={color.violet} size={18} />
+            </View>
+          ),
+      });
+    }
+
+    for (const member of members) {
+      const name = member.name || 'Circle member';
+      const thread = `dm:${member.user_id}`;
+      const latest = previewByThread.get(thread);
+      const example = !latest && isDemo ? demoPreviews[name.toLowerCase()] : undefined;
+      if (!latest && !example) continue;
+
+      const detail = latest
+        ? `${latest.mine ? 'You: ' : ''}${latest.body}`
+        : example?.detail ?? '';
+      const time = latest ? formatTime(latest.sent_at) : example?.time;
+      const sortAt = latest ? Date.parse(latest.sent_at) : example?.sortAt ?? 0;
+      const unread = isThreadUnread(latest, seenThreads, thread);
+
+      list.push({
+        id: thread,
+        thread,
+        kind: 'direct',
+        title: name,
+        subtitle: 'Direct message',
+        avatarName: name,
+        detail,
+        time,
+        sortAt: Number.isFinite(sortAt) ? sortAt : 0,
+        unread,
+        leading: <Avatar name={name} size={42} />,
+      });
+    }
+
+    return list.sort((a, b) => b.sortAt - a.sortAt);
+  }, [data, demoRead, isDemo, members, previewByThread, seenThreads]);
+
+  const unreadCount = useMemo(
+    () => conversations.filter(item => item.unread).length,
+    [conversations],
+  );
+
+  const visibleConversations = useMemo(() => {
+    if (filter === 'unread') return conversations.filter(item => item.unread);
+    if (filter === 'circles') return conversations.filter(item => item.kind === 'circle');
+    if (filter === 'direct') return conversations.filter(item => item.kind === 'direct');
+    return conversations;
+  }, [conversations, filter]);
+
+  const canStartChat = Boolean((data?.circles.length ?? 0) > 0 || members.length > 0);
 
   return (
-    <Page headerTitle="Inbox" onSos={() => router.push('/sos')} onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
-      refreshing={refreshing} contentStyle={styles.body} scrollOnlyWhenNeeded>
+    <Page
+      headerTitle="Inbox"
+      onSos={() => router.push('/sos')}
+      onRefresh={() => void Promise.all([refresh(), loadAlerts()])}
+      refreshing={refreshing}
+      contentStyle={styles.body}
+      scrollOnlyWhenNeeded
+    >
+      {/* Top segmented switch */}
       <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Inbox view">
-        {(['Messages', 'Activity'] as const).map(tab => (
-          <Pressable key={tab} accessibilityRole="tab" aria-selected={view === tab}
-            onPress={() => setView(tab)} style={[styles.tab, view === tab && styles.tabSelected]}>
-            <Strong style={view === tab ? styles.tabText : styles.tabMuted}>{tab}</Strong>
-          </Pressable>
-        ))}
+        {(['Messages', 'Activity'] as const).map(tab => {
+          const active = view === tab;
+          return (
+            <Pressable
+              key={tab}
+              accessibilityRole="tab"
+              aria-selected={active}
+              onPress={() => setView(tab)}
+              style={({ pressed }) => [styles.tab, active && styles.tabSelected, pressed && styles.pressed]}
+            >
+              <Strong style={active ? styles.tabText : styles.tabMuted}>
+                {tab === 'Messages' && unreadCount > 0 ? `Messages (${unreadCount})` : tab}
+              </Strong>
+            </Pressable>
+          );
+        })}
       </View>
+
       <SessionNotice />
-      {view === 'Messages' ? <>
-        {activeAlert ? <View style={styles.activeAlert}>
-          <Row title={`SOS from ${activeAlert.sender_name}`} detail="Active SOS · View alert"
-            leading={<Icon name="warning-outline" tint={color.red} />} onPress={() => openSOSAlert(activeAlert)} />
-        </View> : null}
-        <View style={styles.tools}>
-          <QuickTool label="Message" detail="Text a circle" icon="message-outline" onPress={openMessagePicker} />
-          <QuickTool label="Call" detail={loadingContacts ? 'Loading…' : 'Open dialer'} icon="call-outline"
-            onPress={() => void chooseCall()} disabled={!api || loadingContacts} />
-          <QuickTool label="Walkie" detail="Hold to talk" icon="microphone-outline" onPress={openWalkie} />
-        </View>
-        {notice ? <View style={styles.notice} accessibilityLiveRegion="polite"><Quiet>{notice}</Quiet></View> : null}
-        {callContacts ? (
-          <View style={styles.callPanel}>
-            <View style={styles.conversationHeader}>
-              <Strong>Choose who to call</Strong>
-              <Button label="Close" variant="link" onPress={() => setCallContacts(null)} />
+
+      {view === 'Messages' ? (
+        <>
+          {activeAlert ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openSOSAlert(activeAlert)}
+              style={({ pressed }) => [styles.activeAlert, pressed && styles.pressed]}
+            >
+              <View style={styles.alertIcon}>
+                <Icon name="warning-outline" tint={color.red} size={18} />
+              </View>
+              <View style={styles.alertCopy}>
+                <Strong style={styles.alertTitle}>SOS from {activeAlert.sender_name}</Strong>
+                <Quiet style={styles.alertSub}>Active alert · Tap to view location</Quiet>
+              </View>
+              <Icon name="chevron-forward" tint={color.red} size={16} />
+            </Pressable>
+          ) : null}
+
+          {notice ? (
+            <View style={styles.notice} accessibilityLiveRegion="polite">
+              <Quiet>{notice}</Quiet>
             </View>
-            {callContacts.length ? callContacts.map(contact => (
-              <Row key={contact.id} title={contact.name} detail={contact.phone_number}
-                leading={<Avatar name={contact.name} size={34} />} trailing={<Icon name="call-outline" tint={color.violet} />}
-                onPress={() => call(contact.phone_number)} />
-            )) : <Quiet>Add a phone number under Emergency contacts to call from here.</Quiet>}
-          </View>
-        ) : null}
-        {pickMessage ? (
-          <View style={styles.callPanel}>
-            <View style={styles.conversationHeader}>
-              <Strong>Choose who to message</Strong>
-              <Button label="Close" variant="link" onPress={() => setPickMessage(false)} />
+          ) : null}
+
+          {conversations.length > 0 ? (
+            <>
+              {/* Filter strip + clean compose action */}
+              <View style={styles.toolbar}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filters}
+                >
+                  {([
+                    { id: 'all', label: 'All' },
+                    { id: 'unread', label: unreadCount ? `Unread · ${unreadCount}` : 'Unread' },
+                    { id: 'circles', label: 'Circles' },
+                    { id: 'direct', label: 'Direct' },
+                  ] as const).map(chip => {
+                    const active = filter === chip.id;
+                    return (
+                      <Pressable
+                        key={chip.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setFilter(chip.id)}
+                        style={({ pressed }) => [
+                          styles.filterChip,
+                          active && styles.filterChipActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Strong style={active ? styles.filterTextActive : styles.filterText}>
+                          {chip.label}
+                        </Strong>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="New message"
+                  onPress={openCompose}
+                  style={({ pressed }) => [styles.composeBtn, pressed && styles.pressed]}
+                >
+                  <Icon name="add" size={20} tint={color.white} />
+                </Pressable>
+              </View>
+
+              {/* Conversations card */}
+              {visibleConversations.length > 0 ? (
+                <View style={styles.threadCard}>
+                  {visibleConversations.map((item, idx) => (
+                    <ConversationRow
+                      key={item.id}
+                      item={item}
+                      divided={idx > 0}
+                      onPress={() => {
+                        if (isDemo && item.kind === 'circle' && item.title === 'Flatmates') {
+                          setDemoRead(true);
+                        }
+                        openChat({
+                          thread: item.thread,
+                          title: item.title,
+                          subtitle: item.subtitle,
+                          avatarName: item.avatarName,
+                        });
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.emptyCard}>
+                  <Quiet style={styles.emptyCopy}>
+                    {filter === 'unread'
+                      ? 'You’re all caught up.'
+                      : `No ${filter === 'circles' ? 'circle' : 'direct'} conversations yet.`}
+                  </Quiet>
+                  <Button label="Show all" variant="link" onPress={() => setFilter('all')} />
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.emptyHero}>
+              <View style={styles.emptyIconCircle}>
+                <Icon name="message-outline" size={26} tint={color.violet} />
+              </View>
+              <Title compact>All quiet here.</Title>
+              <Quiet style={styles.emptyHeroCopy}>
+                {canStartChat
+                  ? 'Start a message with a circle or someone close — conversations appear here as you chat.'
+                  : 'Create or join a Circle of Care to message your people.'}
+              </Quiet>
+
+              {canStartChat && members.length > 0 ? (
+                <View style={styles.quickAvatars}>
+                  {members.slice(0, 5).map(member => {
+                    const name = member.name || 'Member';
+                    return (
+                      <Pressable
+                        key={member.user_id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Message ${name}`}
+                        onPress={() => openChat({
+                          thread: `dm:${member.user_id}`,
+                          title: name,
+                          subtitle: 'Direct message',
+                          avatarName: name,
+                        })}
+                        style={({ pressed }) => [styles.quickAvatarItem, pressed && styles.pressed]}
+                      >
+                        <Avatar name={name} size={42} />
+                        <Text style={styles.quickAvatarName} numberOfLines={1}>
+                          {name.split(' ')[0]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <Button
+                label={canStartChat ? 'New message' : 'Open Circles'}
+                icon={canStartChat ? 'add' : 'people-outline'}
+                onPress={canStartChat ? openCompose : () => router.navigate('/circles')}
+              />
             </View>
-            {data?.circles.map(circle => (
-              <Row key={circle.id} title={circle.name} detail={`${circle.members.length} members`}
-                leading={<Icon name="people-outline" tint={color.violet} />}
-                onPress={() => { setPickMessage(false); openChat({ thread: `circle:${circle.id}`, title: circle.name, subtitle: 'Circle conversation' }); }} />
-            ))}
-            {members.map(member => {
-              const name = member.name || 'Circle member';
-              return <Row key={member.user_id} title={name} detail="Direct message"
-                leading={<Avatar name={name} size={34} />}
-                onPress={() => { setPickMessage(false); openChat({ thread: `dm:${member.user_id}`, title: name, subtitle: 'Direct message', avatarName: name }); }} />;
-            })}
-            {data && !data.circles.length ? <Quiet>Join or create a Circle first to message.</Quiet> : null}
+          )}
+        </>
+      ) : (
+        <InboxActivity
+          alerts={latestAlerts}
+          updates={data?.inbox ?? []}
+          circles={data?.circles ?? []}
+          error={alertError}
+          ready={Boolean(data)}
+        />
+      )}
+
+      {/* New message bottom sheet */}
+      <Modal
+        visible={composeOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setComposeOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={styles.modalScrim} accessibilityLabel="Close" onPress={() => setComposeOpen(false)} />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Title compact>New message</Title>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={() => setComposeOpen(false)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+              >
+                <Icon name="close-circle-outline" size={24} tint={color.muted} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
+              {(data?.circles.length ?? 0) > 0 ? (
+                <View style={styles.sheetSection}>
+                  <Quiet style={styles.sheetLabel}>CIRCLES</Quiet>
+                  <View style={styles.sheetCard}>
+                    {data?.circles.map((circle, idx) => {
+                      const otherNames = circle.members
+                        .filter(m => m.user_id !== data.me.id)
+                        .map(m => m.name)
+                        .filter(Boolean);
+                      return (
+                        <Pressable
+                          key={circle.id}
+                          accessibilityRole="button"
+                          onPress={() => openChat({
+                            thread: `circle:${circle.id}`,
+                            title: circle.name,
+                            subtitle: `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`,
+                          })}
+                          style={({ pressed }) => [styles.sheetRow, idx > 0 && styles.divider, pressed && styles.pressed]}
+                        >
+                          {otherNames.length > 1
+                            ? <AvatarStack names={otherNames.slice(0, 2)} size={26} />
+                            : (
+                              <View style={styles.circleAvatarSmall}>
+                                <Icon name="people-outline" tint={color.violet} size={16} />
+                              </View>
+                            )}
+                          <View style={styles.sheetRowCopy}>
+                            <Strong style={styles.rowTitle}>{circle.name}</Strong>
+                            <Quiet style={styles.rowSub}>
+                              {circle.members.length} {circle.members.length === 1 ? 'member' : 'members'}
+                            </Quiet>
+                          </View>
+                          <Icon name="chevron-forward" size={16} tint={color.muted} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              {members.length > 0 ? (
+                <View style={styles.sheetSection}>
+                  <Quiet style={styles.sheetLabel}>PEOPLE</Quiet>
+                  <View style={styles.sheetCard}>
+                    {members.map((member, idx) => {
+                      const name = member.name || 'Circle member';
+                      return (
+                        <Pressable
+                          key={member.user_id}
+                          accessibilityRole="button"
+                          onPress={() => openChat({
+                            thread: `dm:${member.user_id}`,
+                            title: name,
+                            subtitle: 'Direct message',
+                            avatarName: name,
+                          })}
+                          style={({ pressed }) => [styles.sheetRow, idx > 0 && styles.divider, pressed && styles.pressed]}
+                        >
+                          <Avatar name={name} size={36} />
+                          <View style={styles.sheetRowCopy}>
+                            <Strong style={styles.rowTitle}>{name}</Strong>
+                            <Quiet style={styles.rowSub}>Direct message</Quiet>
+                          </View>
+                          <Icon name="chevron-forward" size={16} tint={color.muted} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Optional phone dialer shortcut */}
+              <View style={styles.sheetSection}>
+                <View style={styles.sheetSectionHead}>
+                  <Quiet style={styles.sheetLabel}>CALL A CONTACT</Quiet>
+                  {callContacts === null ? (
+                    <Button
+                      label={loadingContacts ? 'Loading…' : 'Show numbers'}
+                      variant="link"
+                      disabled={loadingContacts || !api}
+                      onPress={() => void loadCallContacts()}
+                    />
+                  ) : null}
+                </View>
+                {callContacts ? (
+                  <View style={styles.sheetCard}>
+                    {callContacts.length > 0 ? callContacts.map((contact, idx) => (
+                      <Pressable
+                        key={contact.id}
+                        accessibilityRole="button"
+                        onPress={() => dial(contact.phone_number)}
+                        style={({ pressed }) => [styles.sheetRow, idx > 0 && styles.divider, pressed && styles.pressed]}
+                      >
+                        <Avatar name={contact.name} size={34} />
+                        <View style={styles.sheetRowCopy}>
+                          <Strong style={styles.rowTitle}>{contact.name}</Strong>
+                          <Quiet style={styles.rowSub}>{contact.phone_number}</Quiet>
+                        </View>
+                        <Icon name="call-outline" size={18} tint={color.violet} />
+                      </Pressable>
+                    )) : (
+                      <View style={styles.sheetEmpty}>
+                        <Quiet>No emergency phone numbers saved yet.</Quiet>
+                      </View>
+                    )}
+                  </View>
+                ) : null}
+              </View>
+
+              {!canStartChat ? (
+                <Button
+                  label="Create or join a Circle"
+                  icon="people-outline"
+                  onPress={() => {
+                    setComposeOpen(false);
+                    router.navigate('/circles');
+                  }}
+                />
+              ) : null}
+            </ScrollView>
           </View>
-        ) : null}
-        <View>
-          <View style={styles.conversationHeader}>
-            <Strong style={styles.sectionTitle}>Conversations</Strong>
-            <Button label="New" icon="add" variant="link" onPress={openMessagePicker} />
-          </View>
-          {data?.circles.map(circle => {
-            const thread = `circle:${circle.id}`;
-            const latest = previewByThread.get(thread);
-            const demoCircle = !latest && isDemo && circle.name === 'Flatmates';
-            const otherNames = circle.members.filter(member => member.user_id !== data.me.id).map(member => member.name).filter(Boolean);
-            const detail = latest
-              ? `${latest.mine ? 'You' : latest.sender_name}: ${latest.body}`
-              : demoCircle ? (data.me.first_name === 'Dev' ? 'Riya: Text me when you’re home.' : 'Dev: On my way, back by 7.') : 'Circle conversation';
-            const time = latest ? formatTime(latest.sent_at) : demoCircle ? '6:20 PM' : undefined;
-            const unread = (demoCircle && !demoRead) || isThreadUnread(latest, seenThreads, thread);
-            return <Conversation key={circle.id} title={circle.name}
-              detail={detail}
-              time={time} unread={unread}
-              leading={otherNames.length > 1
-                ? <AvatarStack names={otherNames.slice(0, 2)} size={25} />
-                : <View style={styles.glyph}><Icon name="people-outline" tint={color.violet} size={17} /></View>}
-              onPress={() => {
-                if (demoCircle) setDemoRead(true);
-                openChat({ thread, title: circle.name, subtitle: `${circle.members.length} members` });
-              }} />;
-          })}
-          {members.map(member => {
-            const name = member.name || 'Circle member';
-            const thread = `dm:${member.user_id}`;
-            const latest = previewByThread.get(thread);
-            const example = !latest && isDemo ? demoPreviews[name.toLowerCase()] : undefined;
-            const detail = latest ? `${latest.mine ? 'You: ' : ''}${latest.body}` : example?.detail ?? 'Direct conversation';
-            const time = latest ? formatTime(latest.sent_at) : example?.time;
-            const unread = isThreadUnread(latest, seenThreads, thread);
-            return <Conversation key={member.user_id} title={name} detail={detail} time={time} unread={unread}
-              leading={<Avatar name={name} size={38} />}
-              onPress={() => openChat({ thread, title: name, subtitle: 'Direct message', avatarName: name })} />;
-          })}
-          {data && !data.circles.length ? <Status label="No circles yet" detail="Add a Circle of Care to see your contacts here."
-            icon="people-outline" /> : null}
         </View>
-      </> : <InboxActivity alerts={latestAlerts} updates={data?.inbox ?? []}
-        circles={data?.circles ?? []} error={alertError} ready={Boolean(data)} />}
+      </Modal>
     </Page>
   );
 }
 
-function QuickTool({ label, detail, icon, onPress, disabled }: {
-  label: string; detail: string; icon: IconName; onPress: () => void; disabled?: boolean;
+function ConversationRow({
+  item,
+  divided,
+  onPress,
+}: {
+  item: ThreadItem;
+  divided: boolean;
+  onPress: () => void;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail}
-    disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.tool, (pressed || disabled) && styles.pressed]}>
-    <View style={styles.glyph}><Icon name={icon} tint={color.violet} size={17} /></View>
-    <Strong style={styles.toolLabel}>{label}</Strong>
-    <Quiet style={styles.toolDetail}>{detail}</Quiet>
-  </Pressable>;
-}
-
-function Conversation({ title, detail, time, unread, leading, onPress }: {
-  title: string; detail: string; time?: string; unread?: boolean; leading: ReactNode; onPress: () => void;
-}) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, time, unread ? 'Unread' : ''].filter(Boolean).join(', ')}
-    onPress={onPress} style={({ pressed }) => [styles.thread, pressed && styles.pressed]}>
-    <View style={styles.avatarBox}>{leading}</View>
-    <View style={styles.threadCopy}>
-      <Strong>{title}</Strong>
-      <Quiet style={unread ? { ...styles.threadDetail, color: color.ink, fontFamily: 'DMSans_700Bold' } : styles.threadDetail}>{detail}</Quiet>
-    </View>
-    {time || unread ? <View style={styles.threadEnd}>
-      {time ? <Quiet style={styles.time}>{time}</Quiet> : null}
-      {unread ? <View style={styles.unread} /> : null}
-    </View> : null}
-  </Pressable>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[item.title, item.detail, item.time, item.unread ? 'Unread' : ''].filter(Boolean).join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.thread, divided && styles.divider, pressed && styles.pressed]}
+    >
+      <View style={styles.avatarBox}>{item.leading}</View>
+      <View style={styles.threadCopy}>
+        <View style={styles.threadTopRow}>
+          <Strong style={styles.threadTitle}>{item.title}</Strong>
+          {item.time ? (
+            <Quiet style={item.unread ? styles.timeUnread : styles.time}>{item.time}</Quiet>
+          ) : null}
+        </View>
+        <View style={styles.threadBottomRow}>
+          <Text
+            numberOfLines={1}
+            style={item.unread ? styles.threadDetailUnread : styles.threadDetail}
+          >
+            {item.detail}
+          </Text>
+          {item.unread ? <View style={styles.unreadDot} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 16 },
-  heading: { gap: 5 },
-  subtitle: { color: color.muted, fontSize: 14, lineHeight: 20 },
+  body: { gap: 14, paddingBottom: 24 },
   tabs: { flexDirection: 'row', backgroundColor: '#EEE8F3', borderRadius: 15, padding: 4 },
-  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  tab: { flex: 1, minHeight: 42, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
   tabSelected: { backgroundColor: color.white, boxShadow: '0 1px 3px rgba(48, 19, 51, 0.11)' },
-  tabText: { fontSize: 14 },
+  tabText: { fontSize: 14, color: color.ink },
   tabMuted: { fontSize: 14, color: color.muted, fontFamily: 'DMSans_400Regular' },
-  tools: { flexDirection: 'row', gap: 9 },
-  tool: { flex: 1, minHeight: 104, padding: 10, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.white },
-  glyph: { width: 32, height: 32, borderRadius: 16, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
-  toolLabel: { fontSize: 13, lineHeight: 17, marginTop: 3 },
-  toolDetail: { fontSize: 11, lineHeight: 14 },
-  pressed: { opacity: 0.65 },
-  conversationHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  sectionTitle: { fontSize: 17, lineHeight: 24 },
-  thread: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingVertical: 8, borderBottomWidth: 1, borderColor: '#EEE5EB' },
-  avatarBox: { width: 44, minHeight: 40, justifyContent: 'center' },
-  threadCopy: { flex: 1, minWidth: 0, gap: 2 },
-  threadDetail: { fontSize: 12, lineHeight: 17 },
-  threadEnd: { alignItems: 'flex-end', gap: 4 },
-  time: { fontSize: 11, lineHeight: 16 },
-  unread: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.violet },
+  activeAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#EFC6C3',
+    backgroundColor: color.rose,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  alertIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertCopy: { flex: 1, gap: 1 },
+  alertTitle: { fontSize: 14.5, color: color.red },
+  alertSub: { fontSize: 12, color: '#8F2D27' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  filters: { gap: 7, paddingVertical: 2, paddingRight: 4 },
+  filterChip: {
+    minHeight: 36,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: '#FFFCFA',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    backgroundColor: color.violet,
+    borderColor: color.violet,
+  },
+  filterText: { fontSize: 12.5, color: '#5E536E' },
+  filterTextActive: { fontSize: 12.5, color: color.white },
+  composeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: color.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 4px 12px rgba(79, 43, 232, 0.25)',
+  },
+  threadCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: 13,
+    overflow: 'hidden',
+  },
+  thread: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 70, paddingVertical: 11 },
+  divider: { borderTopWidth: 1, borderColor: '#EFE7F2' },
+  avatarBox: { width: 46, alignItems: 'center', justifyContent: 'center' },
+  circleAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: color.lilac,
+    borderWidth: 1,
+    borderColor: '#DECFF2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleAvatarSmall: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: color.lilac,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  threadCopy: { flex: 1, minWidth: 0, gap: 3 },
+  threadTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  threadTitle: { flex: 1, fontSize: 15.5, color: color.ink },
+  time: { fontSize: 11.5, color: color.muted },
+  timeUnread: { fontSize: 11.5, color: color.violet, fontFamily: 'DMSans_700Bold' },
+  threadBottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  threadDetail: { flex: 1, fontFamily: 'DMSans_400Regular', fontSize: 13, color: color.muted },
+  threadDetailUnread: { flex: 1, fontFamily: 'DMSans_700Bold', fontSize: 13, color: color.ink },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.violet },
+  emptyHero: {
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    padding: 22,
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 6,
+  },
+  emptyIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: color.lilac,
+    borderWidth: 1,
+    borderColor: '#DDD0F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  emptyHeroCopy: { textAlign: 'center', maxWidth: 280, lineHeight: 20 },
+  quickAvatars: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, paddingVertical: 6 },
+  quickAvatarItem: { alignItems: 'center', gap: 4, width: 52 },
+  quickAvatarName: { fontFamily: 'DMSans_700Bold', fontSize: 11, color: '#4F4460' },
+  emptyCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    padding: 18,
+    alignItems: 'center',
+    gap: 4,
+  },
+  emptyCopy: { textAlign: 'center' },
   notice: { backgroundColor: color.lilac, borderRadius: 12, padding: 12 },
-  activeAlert: { borderRadius: 14, paddingHorizontal: 12, backgroundColor: color.rose },
-  callPanel: { borderRadius: 15, borderColor: color.line, borderWidth: 1, paddingHorizontal: 12, paddingBottom: 8 },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
+  modalScrim: { flex: 1 },
+  sheet: {
+    maxHeight: '84%',
+    backgroundColor: '#FFFCFA',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: color.line,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 20,
+    paddingBottom: 10,
+  },
+  closeBtn: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  sheetScroll: { paddingHorizontal: 20, paddingBottom: 34, gap: 16 },
+  sheetSection: { gap: 7 },
+  sheetSectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetLabel: { fontSize: 11, letterSpacing: 0.9, fontFamily: 'DMSans_700Bold', color: color.muted },
+  sheetCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 13,
+  },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 },
+  sheetRowCopy: { flex: 1, minWidth: 0, gap: 1 },
+  rowTitle: { fontSize: 14.5, color: color.ink },
+  rowSub: { fontSize: 12, color: color.muted },
+  sheetEmpty: { paddingVertical: 12 },
+  pressed: { opacity: 0.7 },
 });
