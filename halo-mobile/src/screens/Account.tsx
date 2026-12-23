@@ -1,7 +1,7 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
@@ -45,7 +45,25 @@ function AccountContent() {
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const switchAction = useAction();
+  const navigation = useNavigation();
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
+
+  useEffect(() => {
+    const unsub = (navigation as { addListener?: (e: string, cb: () => void) => () => void }).addListener?.(
+      'tabPress',
+      () => setSubscreen(null),
+    );
+    return () => { unsub?.(); };
+  }, [navigation]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !subscreen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubscreen(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [subscreen]);
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
   const [pin, setPin] = useState<string | null>(null);
   const [duressPin, setDuressPin] = useState<string | null>(null);

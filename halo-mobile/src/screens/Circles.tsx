@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from '../api';
 import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
@@ -20,6 +20,7 @@ export default function Circles() {
 }
 
 function CircleContent() {
+  const navigation = useNavigation();
   const { api, data, profileName, refresh, refreshing } = useSession();
   const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
@@ -42,6 +43,29 @@ function CircleContent() {
   const circle = data?.circles.find(item => item.id === selected);
   const member = circle?.members.find(item => item.user_id === data?.me.id);
   const isOwner = Boolean(circle && data && circle.owner_id === data.me.id);
+
+  useEffect(() => {
+    const unsub = (navigation as { addListener?: (e: string, cb: () => void) => () => void }).addListener?.(
+      'tabPress',
+      () => {
+        setSelected('');
+        setCreating(false);
+        setJoining(false);
+      },
+    );
+    return () => { unsub?.(); };
+  }, [navigation]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!selected && !creating && !joining)) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (joining) setJoining(false);
+      else if (creating) setCreating(false);
+      else if (selected) setSelected('');
+      return true;
+    });
+    return () => sub.remove();
+  }, [creating, joining, selected]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
