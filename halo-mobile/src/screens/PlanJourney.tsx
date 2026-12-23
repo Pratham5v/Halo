@@ -175,43 +175,27 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
       <Title compact>Plan your journey</Title>
       <View style={styles.route}>
         {!trip || trip.origin_current ? (
-          <View>
-            <Row title="From" detail={from?.label ?? 'Choose a starting point'}
-              leading={<Icon name={from ? (findMatchingSavedPlace(savedPlaces, from) ? savedPlaceIcon(findMatchingSavedPlace(savedPlaces, from)!.label) : 'locate-outline') : 'locate-outline'} size={17} tint={color.violet} />}
-              onPress={() => setPicker('from')} />
-            {from && !from.current && !findMatchingSavedPlace(savedPlaces, from) ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Save ${from.label} for future trips`}
-                onPress={() => setSaveTarget('from')}
-                style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
-              >
-                <Icon name="bookmark-outline" size={13} tint={color.violet} />
-                <Strong style={styles.inlineSaveText}>Save “{from.label.length > 22 ? `${from.label.slice(0, 22).trim()}…` : from.label}” as Home, Work…</Strong>
-              </Pressable>
-            ) : null}
-          </View>
+          <StopRow
+            title="From"
+            placeholder="Choose a starting point"
+            stop={from}
+            savedPlaces={savedPlaces}
+            onPress={() => setPicker('from')}
+            onSave={() => setSaveTarget('from')}
+          />
         ) : <View style={styles.stop}>
           <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
         </View>}
         {trip ? <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
           : (
-            <View>
-              <Row title="To" detail={to?.label ?? 'Choose a destination'}
-                leading={<Icon name={to ? (findMatchingSavedPlace(savedPlaces, to) ? savedPlaceIcon(findMatchingSavedPlace(savedPlaces, to)!.label) : 'locate-outline') : 'locate-outline'} size={17} tint={color.violet} />}
-                onPress={() => setPicker('to')} />
-              {to && !to.current && !findMatchingSavedPlace(savedPlaces, to) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Save ${to.label} for future trips`}
-                  onPress={() => setSaveTarget('to')}
-                  style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
-                >
-                  <Icon name="bookmark-outline" size={13} tint={color.violet} />
-                  <Strong style={styles.inlineSaveText}>Save “{to.label.length > 22 ? `${to.label.slice(0, 22).trim()}…` : to.label}” as Home, Work…</Strong>
-                </Pressable>
-              ) : null}
-            </View>
+            <StopRow
+              title="To"
+              placeholder="Choose a destination"
+              stop={to}
+              savedPlaces={savedPlaces}
+              onPress={() => setPicker('to')}
+              onSave={() => setSaveTarget('to')}
+            />
           )}
       </View>
 
@@ -348,6 +332,50 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         );
       })() : null}
     </Page>
+  );
+}
+
+function StopRow({
+  title,
+  placeholder,
+  stop,
+  savedPlaces,
+  onPress,
+  onSave,
+}: {
+  title: string;
+  placeholder: string;
+  stop: JourneyStop | null;
+  savedPlaces: SavedPlace[];
+  onPress: () => void;
+  onSave: () => void;
+}) {
+  const match = stop ? findMatchingSavedPlace(savedPlaces, stop) : undefined;
+  const shortLabel = stop
+    ? stop.label.length > 24
+      ? `${stop.label.slice(0, 24).trim()}…`
+      : stop.label
+    : '';
+  return (
+    <View>
+      <Row
+        title={title}
+        detail={stop?.label ?? placeholder}
+        leading={<Icon name={match ? savedPlaceIcon(match.label) : 'locate-outline'} size={17} tint={color.violet} />}
+        onPress={onPress}
+      />
+      {stop && !stop.current && !match ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Save ${stop.label} for future trips`}
+          onPress={onSave}
+          style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="bookmark-outline" size={13} tint={color.violet} />
+          <Strong style={styles.inlineSaveText}>Save “{shortLabel}”</Strong>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 

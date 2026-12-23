@@ -339,19 +339,18 @@ export function findMatchingSavedPlace(
   const labelLower = candidate.label?.trim().toLowerCase();
   const place = candidate.place;
   return saved.find(item => {
-    if (
-      place &&
-      item.latitude !== null &&
-      item.longitude !== null &&
-      Math.abs(item.latitude - place.latitude) < 0.0006 &&
-      Math.abs(item.longitude - place.longitude) < 0.0006
-    ) {
-      return true;
+    const bothHaveCoords =
+      Boolean(place) && item.latitude !== null && item.longitude !== null;
+    if (bothHaveCoords && place) {
+      return (
+        Math.abs(item.latitude! - place.latitude) < 0.0006 &&
+        Math.abs(item.longitude! - place.longitude) < 0.0006
+      );
     }
     if (labelLower && item.label.trim().toLowerCase() === labelLower) {
       return true;
     }
-    if (place?.name && !item.latitude && !item.longitude) {
+    if (place?.name && item.latitude === null && item.longitude === null) {
       return item.name.trim().toLowerCase() === place.name.trim().toLowerCase();
     }
     return false;

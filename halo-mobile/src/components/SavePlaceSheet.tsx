@@ -47,7 +47,6 @@ export function SavePlaceSheet({
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior="padding"
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" onPress={onClose} />
         <View style={styles.sheet}>

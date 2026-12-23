@@ -60,17 +60,32 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
       : null,
   });
 
+  const trySavePlace = async (entry: {
+    label: string;
+    name: string;
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+  }) => {
+    if (userId === undefined) return;
+    try {
+      const next = await saveSavedPlace(userId, entry);
+      setSavedPlaces(next);
+    } catch {
+      // Never block choosing a stop if local storage fails transiently.
+    }
+  };
+
   const choose = async (place: Place) => {
     if (presetLabel && userId !== undefined) {
-      const next = await saveSavedPlace(userId, {
-        label: presetLabel,
+      const chosenLabel = presetLabel;
+      await trySavePlace({
+        label: chosenLabel,
         name: place.name,
         address: place.address,
         latitude: place.latitude,
         longitude: place.longitude,
       });
-      setSavedPlaces(next);
-      const chosenLabel = presetLabel;
       setPresetLabel(null);
       onChoose({ label: chosenLabel, place });
       return;
@@ -82,14 +97,13 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
     if (!located) return;
     const finalLabel = presetLabel || locationLabel.trim() || located.name;
     if ((presetLabel || saveLocated) && userId !== undefined) {
-      const next = await saveSavedPlace(userId, {
+      await trySavePlace({
         label: finalLabel,
         name: located.name,
         address: located.address,
         latitude: located.latitude,
         longitude: located.longitude,
       });
-      setSavedPlaces(next);
       setPresetLabel(null);
     }
     onChoose({ label: finalLabel, place: located });
@@ -100,14 +114,13 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
     if (!clean) return;
     const finalLabel = presetLabel || clean;
     if ((presetLabel || saveManual) && userId !== undefined) {
-      const next = await saveSavedPlace(userId, {
+      await trySavePlace({
         label: finalLabel,
         name: clean,
         address: '',
         latitude: null,
         longitude: null,
       });
-      setSavedPlaces(next);
       setPresetLabel(null);
     }
     onChoose({ label: finalLabel, place: null });
