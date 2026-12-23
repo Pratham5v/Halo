@@ -282,6 +282,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     unregisterDevice: (id: string) => request<void>(`/devices/${id}/`, 'DELETE'),
     circles: () => request<Circle[]>('/circles/'),
     createCircle: (name: string) => request<Circle>('/circles/', 'POST', { name }),
+    renameCircle: (circle: string, name: string) => request<Circle>(`/circles/${circle}/`, 'PATCH', { name }),
     deleteCircle: (circle: string) => request<void>(`/circles/${circle}/`, 'DELETE'),
     removeMember: (circle: string, userId: number) => request<void>(`/circles/${circle}/members/${userId}/`, 'DELETE'),
     leaveCircle: (circle: string) => request<void>(`/circles/${circle}/membership/`, 'DELETE'),

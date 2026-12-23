@@ -320,7 +320,21 @@ class MembershipView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class CircleRenameInput(serializers.Serializer):
+    name = serializers.CharField(max_length=80, trim_whitespace=True)
+
+
 class CircleDetailView(APIView):
+    @extend_schema(request=CircleRenameInput, responses=CircleSerializer)
+    @transaction.atomic
+    def patch(self, request, circle_id):
+        payload = CircleRenameInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id, owner=request.user)
+        circle.name = payload.validated_data["name"]
+        circle.save(update_fields=["name"])
+        return Response(CircleSerializer(circle).data)
+
     @extend_schema(request=None, responses={204: None})
     @transaction.atomic
     def delete(self, request, circle_id):

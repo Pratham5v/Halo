@@ -1,9 +1,9 @@
 import { router, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, InvitePreview, JourneySummary, PendingCircleInvite } from '../api';
-import { expiryLabel, formatInviteCode, InviteSheet, JoinSheet, type ActiveInviteShare } from '../components/InviteSheets';
+import type { Circle, InvitePreview, JourneySummary } from '../api';
+import { expiryLabel, JoinSheet } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { clearPlanReturnTarget, getPlanReturnTarget } from '../plan-draft';
@@ -24,31 +24,18 @@ function CircleContent() {
   const { api, data, profileName, refresh, refreshing } = useSession();
   const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
-  const [selected, setSelected] = useState('');
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
-  const [inviteShare, setInviteShare] = useState<ActiveInviteShare | null | undefined>(undefined);
-  const [confirmAction, setConfirmAction] = useState<
-    | { kind: 'delete'; circle: Circle }
-    | { kind: 'leave'; circle: Circle }
-    | { kind: 'remove'; circle: Circle; userId: number; name: string }
-    | null
-  >(null);
-  const [circleInvites, setCircleInvites] = useState<{ circleId: string; items: PendingCircleInvite[] }>({ circleId: '', items: [] });
   const [field, setField] = useState('');
   const [now, setNow] = useState(Date.now);
   const compact = viewportHeight > 0 && viewportHeight < 590;
-  const room = data?.circles.length === 1 && !selected && !creating
+  const room = data?.circles.length === 1 && !creating
     ? Math.min(1.4, Math.max(0, (viewportHeight - 590) / 140)) : 0;
-  const circle = data?.circles.find(item => item.id === selected);
-  const member = circle?.members.find(item => item.user_id === data?.me.id);
-  const isOwner = Boolean(circle && data && circle.owner_id === data.me.id);
 
   useEffect(() => {
     const unsub = (navigation as { addListener?: (e: string, cb: () => void) => () => void }).addListener?.(
       'tabPress',
       () => {
-        setSelected('');
         setCreating(false);
         setJoining(false);
       },
@@ -57,54 +44,28 @@ function CircleContent() {
   }, [navigation]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || (!selected && !creating && !joining)) return;
+    if (Platform.OS !== 'android' || (!creating && !joining)) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (joining) setJoining(false);
       else if (creating) setCreating(false);
-      else if (selected) setSelected('');
       return true;
     });
     return () => sub.remove();
-  }, [creating, joining, selected]);
+  }, [creating, joining]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
 
-  const loadCircleInvites = useCallback(async () => {
-    if (!api || !circle || !isOwner) return;
-    const id = circle.id;
-    try {
-      const items = await api.circleInvites(id);
-      setCircleInvites({ circleId: id, items });
-    } catch {
-      setCircleInvites({ circleId: id, items: [] });
-    }
-  }, [api, circle, isOwner]);
-
-  useEffect(() => {
-    let active = true;
-    if (!api || !circle || !isOwner) return;
-    const id = circle.id;
-    void api.circleInvites(id).then(items => {
-      if (active) setCircleInvites({ circleId: id, items });
-    }).catch(() => {
-      if (active) setCircleInvites({ circleId: id, items: [] });
-    });
-    return () => { active = false; };
-  }, [api, circle, isOwner]);
-
-  const pendingForCircle = circle && isOwner && circleInvites.circleId === circle.id ? circleInvites.items : [];
-
   const createCircle = () => {
     if (!api || !field.trim()) return;
     void action.run(async () => {
       const created = await api.createCircle(field.trim());
-      setSelected(created.id);
       setCreating(false);
       setField('');
       await refresh();
+      router.push({ pathname: '/circle/[id]', params: { id: created.id } });
     });
   };
 
@@ -113,19 +74,12 @@ function CircleContent() {
     void action.run(async () => {
       if (accept) {
         const joined = await api.acceptInvite({ invite_id: invite.id });
-        setSelected(joined.id);
+        await refresh();
+        router.push({ pathname: '/circle/[id]', params: { id: joined.id } });
       } else {
         await api.declineInvite(invite.id);
+        await refresh();
       }
-      await refresh();
-    });
-  };
-
-  const revokePending = (inviteId: number) => {
-    if (!api || !circle) return;
-    void action.run(async () => {
-      await api.revokeInvite(circle.id, inviteId);
-      await loadCircleInvites();
     });
   };
 
@@ -144,7 +98,7 @@ function CircleContent() {
   };
 
   return (
-    <Page onRefresh={() => void refresh().then(() => loadCircleInvites())} refreshing={refreshing} profile={profileName}
+    <Page onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
       onProfilePress={() => router.navigate('/account')}
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
@@ -192,161 +146,12 @@ function CircleContent() {
           {data.circles.map(item => (
             <View key={item.id} style={styles.circleGroup}>
               <CircleCard circle={item} journeys={data.journeys} me={data.me.id} now={now} room={room}
-                expanded={selected === item.id} disabled={action.busy}
-                onPress={() => { setSelected(selected === item.id ? '' : item.id); setCreating(false); action.clear(); }} />
-              {circle?.id === item.id ? (
-                <View style={styles.details}>
-                  <View style={styles.detailsHeader}>
-                    <Strong style={styles.detailsTitle}>{circle.name} members</Strong>
-                    <View style={styles.countBadge}>
-                      <Strong style={styles.countBadgeText}>{circle.members.length}</Strong>
-                    </View>
-                  </View>
-
-                  <View style={styles.memberList}>
-                    {circle.members.map((person, idx) => (
-                      <View key={person.user_id} style={[styles.memberRow, idx > 0 && styles.memberDivider]}>
-                        <Avatar name={person.name} size={34} />
-                        <View style={styles.memberCopy}>
-                          <Strong style={{ fontSize: 14.5 }}>{person.name || 'Circle member'}</Strong>
-                          <Quiet style={styles.detailText}>
-                            {person.user_id === data.me.id ? 'You' : person.user_id === circle.owner_id ? 'Circle organiser' : 'Member'}
-                          </Quiet>
-                        </View>
-                        {person.user_id === circle.owner_id ? (
-                          <View style={styles.ownerBadge}>
-                            <Strong style={styles.ownerBadgeText}>Owner</Strong>
-                          </View>
-                        ) : isOwner ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Remove ${person.name || 'member'}`}
-                            disabled={action.busy}
-                            onPress={() => {
-                              action.clear();
-                              setConfirmAction({
-                                kind: 'remove',
-                                circle,
-                                userId: person.user_id,
-                                name: person.name || 'Circle member',
-                              });
-                            }}
-                            hitSlop={8}
-                            style={({ pressed }) => [styles.removePill, pressed && styles.pressed]}
-                          >
-                            <Strong style={styles.removePillText}>Remove</Strong>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    ))}
-                  </View>
-
-                  {isOwner ? (
-                    <View style={styles.inviteBlock}>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={action.busy}
-                        onPress={() => setInviteShare(null)}
-                        style={({ pressed }) => [styles.inviteCta, pressed && styles.pressed]}
-                      >
-                        <View style={styles.inviteCtaIcon}>
-                          <Icon name="person-add-outline" size={16} tint={color.violet} />
-                        </View>
-                        <Strong style={{ flex: 1, fontSize: 14.5, color: color.violet }}>Invite someone</Strong>
-                        <Icon name="chevron-forward" size={16} tint={color.violet} />
-                      </Pressable>
-                      {pendingForCircle.length > 0 ? (
-                        <View style={styles.pendingList}>
-                          <Quiet style={styles.pendingHeading}>Invitations</Quiet>
-                          {pendingForCircle.map(inv => {
-                            const pending = inv.status === 'pending';
-                            const statusLabel = inv.status === 'accepted'
-                              ? 'Accepted'
-                              : inv.status === 'declined'
-                                ? 'Declined'
-                                : inv.status === 'expired'
-                                  ? 'Expired'
-                                  : expiryLabel(inv.expires_at);
-                            const badgeStyle = inv.status === 'accepted'
-                              ? styles.statusAccepted
-                              : pending
-                                ? styles.statusPending
-                                : styles.statusMuted;
-                            return (
-                              <View key={inv.id} style={styles.pendingRow}>
-                                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                                  <Strong style={{ fontSize: 14 }}>{inv.email || 'Shareable link'}</Strong>
-                                  <View style={styles.inviteMetaRow}>
-                                    <View style={[styles.statusBadge, badgeStyle]}>
-                                      <Strong style={{
-                                        fontSize: 10.5,
-                                        color: inv.status === 'accepted' ? '#16745D' : pending ? color.lilacText : color.muted,
-                                      }}>{statusLabel}</Strong>
-                                    </View>
-                                    {inv.short_code ? (
-                                      <Quiet style={styles.detailText}>{formatInviteCode(inv.short_code)}</Quiet>
-                                    ) : null}
-                                  </View>
-                                </View>
-                                {pending && inv.short_code ? (
-                                  <Button label="QR" variant="link" style={styles.rowAction} disabled={action.busy}
-                                    onPress={() => setInviteShare({
-                                      shortCode: inv.short_code ?? '',
-                                      email: inv.email || undefined,
-                                      expiresAt: inv.expires_at,
-                                    })} />
-                                ) : null}
-                                <Button label={pending ? 'Cancel' : 'Clear'} variant="link" style={styles.rowAction} disabled={action.busy}
-                                  onPress={() => revokePending(inv.id)} />
-                              </View>
-                            );
-                          })}
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {member && api ? (
-                    <Pressable
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: member.share_phone, disabled: !data.me.phone_number && !member.share_phone }}
-                      disabled={action.busy || (!data.me.phone_number && !member.share_phone)}
-                      onPress={() => {
-                        void action.run(async () => { await api.sharePhone(circle.id, !member.share_phone); await refresh(); });
-                      }}
-                      style={({ pressed }) => [styles.phoneToggleRow, pressed && styles.pressed]}
-                    >
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Strong style={{ fontSize: 14 }}>Share my phone number</Strong>
-                        <Quiet style={styles.detailText}>
-                          {!data.me.phone_number
-                            ? 'Add your number under You first'
-                            : member.share_phone
-                              ? 'Visible to this circle'
-                              : 'Hidden from this circle'}
-                        </Quiet>
-                      </View>
-                      <View style={[styles.toggleTrack, member.share_phone && styles.toggleTrackOn]}>
-                        <View style={[styles.toggleThumb, member.share_phone && styles.toggleThumbOn]} />
-                      </View>
-                    </Pressable>
-                  ) : null}
-                  <Notice text={action.error} />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={action.busy}
-                    onPress={() => {
-                      action.clear();
-                      setConfirmAction(isOwner ? { kind: 'delete', circle } : { kind: 'leave', circle });
-                    }}
-                    style={({ pressed }) => [styles.dangerLinkRow, pressed && styles.pressed]}
-                  >
-                    <Strong style={{ fontSize: 13.5, color: color.red }}>
-                      {isOwner ? 'Delete circle' : 'Leave circle'}
-                    </Strong>
-                  </Pressable>
-                </View>
-              ) : null}
+                expanded={false} disabled={action.busy}
+                onPress={() => {
+                  setCreating(false);
+                  action.clear();
+                  router.push({ pathname: '/circle/[id]', params: { id: item.id } });
+                }} />
             </View>
           ))}
 
@@ -364,7 +169,6 @@ function CircleContent() {
               {templates.map(row => <View key={row[0].name} style={styles.tileRow}>
                 {row.map(tile => <Pressable key={tile.name} accessibilityRole="button" accessibilityLabel={`Create circle: ${tile.name}`}
                   disabled={action.busy} onPress={() => {
-                    setSelected('');
                     setField(tile.icon === 'add' ? '' : tile.name);
                     setCreating(true);
                     action.clear();
@@ -386,83 +190,21 @@ function CircleContent() {
                 </Pressable>)}
               </View>)}
               <Button variant="secondary" icon="mail-open-outline" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
-                onPress={() => { setSelected(''); setJoining(true); }} />
+                onPress={() => setJoining(true)} />
             </View>
           )}
         </>
       ) : null}
 
-      {circle && inviteShare !== undefined ? (
-        <InviteSheet
-          key={`${circle.id}:${inviteShare?.shortCode ?? 'new'}`}
-          circle={circle}
-          initialShare={inviteShare}
-          onCreated={loadCircleInvites}
-          onClose={() => setInviteShare(undefined)}
-        />
-      ) : null}
-
       {joining ? (
         <JoinSheet
           onJoined={async joined => {
-            setSelected(joined.id);
             setJoining(false);
             await refresh();
+            router.push({ pathname: '/circle/[id]', params: { id: joined.id } });
           }}
           onClose={() => setJoining(false)}
         />
-      ) : null}
-
-      {confirmAction && api ? (
-        <Modal transparent animationType="fade" onRequestClose={() => !action.busy && setConfirmAction(null)}>
-          <View style={styles.modalBackdrop}>
-            <Pressable style={{ flex: 1 }} disabled={action.busy} onPress={() => setConfirmAction(null)} />
-            <View style={styles.confirmSheet}>
-              <Title compact>
-                {confirmAction.kind === 'delete'
-                  ? `Delete ${confirmAction.circle.name}?`
-                  : confirmAction.kind === 'leave'
-                    ? `Leave ${confirmAction.circle.name}?`
-                    : `Remove ${confirmAction.name}?`}
-              </Title>
-              <Quiet>
-                {confirmAction.kind === 'delete'
-                  ? 'This permanently removes the circle, invitations, and shared access for all members.'
-                  : confirmAction.kind === 'leave'
-                    ? 'You will stop receiving updates from this circle and your phone number will stop being shared.'
-                    : `${confirmAction.name} will lose access to ${confirmAction.circle.name} updates.`}
-              </Quiet>
-              <Notice text={action.error} />
-              <Button
-                variant="danger"
-                busy={action.busy}
-                label={
-                  confirmAction.kind === 'delete'
-                    ? 'Delete circle'
-                    : confirmAction.kind === 'leave'
-                      ? 'Leave circle'
-                      : 'Remove member'
-                }
-                onPress={() => {
-                  void action.run(async () => {
-                    if (confirmAction.kind === 'delete') {
-                      await api.deleteCircle(confirmAction.circle.id);
-                      setSelected('');
-                    } else if (confirmAction.kind === 'leave') {
-                      await api.leaveCircle(confirmAction.circle.id);
-                      setSelected('');
-                    } else {
-                      await api.removeMember(confirmAction.circle.id, confirmAction.userId);
-                    }
-                    setConfirmAction(null);
-                    await refresh();
-                  });
-                }}
-              />
-              <Button variant="link" label="Cancel" disabled={action.busy} onPress={() => setConfirmAction(null)} />
-            </View>
-          </View>
-        </Modal>
       ) : null}
     </Page>
   );
