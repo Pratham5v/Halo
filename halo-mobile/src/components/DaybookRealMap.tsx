@@ -420,7 +420,7 @@ export function DaybookRealMap({
             />
           ) : null}
 
-          <Mapbox.MarkerView id="daybook-origin" coordinate={origin} allowOverlap>
+          <Mapbox.MarkerView id="daybook-origin" coordinate={origin} anchor={{ x: 0.5, y: 0.635 }} allowOverlap>
             <View collapsable={false} style={{ width: 38, height: 52, paddingTop: 14, alignItems: 'center' }}>
               <View style={styles.originAvatarRing}>
                 {profileName ? (
