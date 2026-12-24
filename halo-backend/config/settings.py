@@ -18,6 +18,12 @@ if not SECRET_KEY or (DEMO_AUTH and not DEBUG):
     raise ImproperlyConfigured("Set HALO_SECRET_KEY outside development. Demo auth requires HALO_DEBUG=1.")
 
 ALLOWED_HOSTS = os.getenv("HALO_ALLOWED_HOSTS", "localhost,127.0.0.1,10.0.2.2" if DEBUG else "").split(",")
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -112,6 +118,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    **({"NUM_PROXIES": int(os.getenv("HALO_NUM_PROXIES", "1"))} if not DEBUG else {}),
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Halo API",

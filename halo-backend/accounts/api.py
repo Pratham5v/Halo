@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -153,9 +154,20 @@ class BetaEmailAuthOutput(serializers.Serializer):
     email = serializers.EmailField()
 
 
+class BetaRegisterThrottle(AnonRateThrottle):
+    scope = "beta-register"
+    rate = "3/min"
+
+
+class BetaLoginThrottle(AnonRateThrottle):
+    scope = "beta-login"
+    rate = "5/min"
+
+
 class BetaEmailRegisterView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [BetaRegisterThrottle]
 
     @extend_schema(request=BetaEmailRegisterInput, responses=BetaEmailAuthOutput)
     @transaction.atomic
@@ -186,6 +198,7 @@ class BetaEmailRegisterView(APIView):
 class BetaEmailLoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [BetaLoginThrottle]
 
     @extend_schema(request=BetaEmailLoginInput, responses=BetaEmailAuthOutput)
     def post(self, request):

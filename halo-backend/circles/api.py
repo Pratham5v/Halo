@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import DeviceInstallation
@@ -641,7 +642,17 @@ class MessageOverviewView(APIView):
         return Response(CircleMessageSerializer(previews, many=True).data)
 
 
+class MessageSendThrottle(UserRateThrottle):
+    scope = "message-send"
+    rate = "30/min"
+
+
 class MessageThreadView(APIView):
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [MessageSendThrottle()]
+        return super().get_throttles()
+
     @extend_schema(responses={200: CircleMessageSerializer(many=True)})
     def get(self, request):
         raw_thread = (request.query_params.get("thread") or "").strip()
