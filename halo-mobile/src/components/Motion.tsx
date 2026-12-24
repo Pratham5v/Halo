@@ -14,51 +14,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-export function daybookAmbientTint(hour: number = new Date().getHours()): { glow: string; base: string; label: string } {
-  if (hour >= 5 && hour < 11) {
-    return { glow: '#FFE5D3', base: '#F5ECF2', label: 'Morning' };
-  }
-  if (hour >= 11 && hour < 17) {
-    return { glow: '#DFD4FA', base: '#F1E8F5', label: 'Afternoon' };
-  }
-  if (hour >= 17 && hour < 21) {
-    return { glow: '#F2D6EC', base: '#EFE5F3', label: 'Evening' };
-  }
-  return { glow: '#C9C0F0', base: '#E9E3F3', label: 'Night' };
-}
-
-export type AmbientPreviewMode = 'auto' | 'morning' | 'afternoon' | 'evening' | 'night';
-
-const AMBIENT_HOURS: Record<Exclude<AmbientPreviewMode, 'auto'>, number> = {
-  morning: 8,
-  afternoon: 14,
-  evening: 18,
-  night: 23,
-};
-
-let ambientOverride: AmbientPreviewMode = 'auto';
-const ambientListeners = new Set<() => void>();
-
-export function getAmbientPreviewMode(): AmbientPreviewMode {
-  return ambientOverride;
-}
-
-export function setAmbientPreviewMode(mode: AmbientPreviewMode) {
-  ambientOverride = mode;
-  for (const listener of ambientListeners) listener();
-}
-
-export function useDaybookAmbientTint(): { glow: string; base: string; label: string; mode: AmbientPreviewMode } {
-  const [mode, setMode] = useState<AmbientPreviewMode>(ambientOverride);
-  useEffect(() => {
-    const sync = () => setMode(ambientOverride);
-    ambientListeners.add(sync);
-    return () => { ambientListeners.delete(sync); };
-  }, []);
-  const hour = mode === 'auto' ? new Date().getHours() : AMBIENT_HOURS[mode];
-  return { ...daybookAmbientTint(hour), mode };
-}
-
 export function BreathingRing({
   size,
   color,

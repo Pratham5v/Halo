@@ -15,7 +15,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, R
 
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
-import { AmbientBreath, useDaybookAmbientTint } from './Motion';
+import { AmbientBreath } from './Motion';
 import { Avatar, Quiet, Strong, color } from './ui';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -62,13 +62,12 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
   const [mapCenter, setMapCenter] = useState(240);
   const pulse = useSharedValue(0);
   const travel = useSharedValue(0);
-  const ambient = useDaybookAmbientTint();
   const seasonal = useSeasonalTheme();
-  const mapBase = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapBg : ambient.base;
-  const mapGlow = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : ambient.glow;
-  const routeInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet;
+  const mapBase = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapBg : '#F1E8F5';
+  const mapGlow = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA';
+  const routeInk = seasonal.isChristmas ? seasonal.accent : color.violet;
   const sheenInk = seasonal.isChristmas ? '#F6D78E' : '#FFFFFF';
-  const pinInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet;
+  const pinInk = seasonal.isChristmas ? seasonal.accent : color.violet;
   const haloInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.gold : '#825FFC';
   useEffect(() => {
     pulse.set(

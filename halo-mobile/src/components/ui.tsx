@@ -9,7 +9,7 @@ import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
-import { FestiveGarland, FestiveHollyMark, FestiveSnowCap } from './ChristmasDecor';
+import { FestiveHollyMark, FestiveSnowCap } from './ChristmasDecor';
 
 export const color = {
   paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
@@ -197,13 +197,9 @@ export function Page({
   const hasTrailingDot = Boolean(headerTitle && headerTitle.endsWith('.'));
   const headerBase = headerTitle && hasTrailingDot ? headerTitle.slice(0, -1) : headerTitle;
   const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
-  const showFestiveGarland =
-    seasonal.isChristmas &&
-    (showBrand || headerTitle === 'Circles.' || headerTitle === 'Inbox.' || headerTitle === 'You.');
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={[styleSheet.page, { backgroundColor: seasonal.paper }]}>
-      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, showFestiveGarland && styleSheet.headerFestive]}>
-        {showFestiveGarland ? <FestiveGarland /> : null}
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact]}>
         <View style={styleSheet.brandGroup}>
           {onBack ? (
             <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
@@ -370,7 +366,6 @@ const styleSheet = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, position: 'relative', zIndex: 2 },
   headerCompact: { minHeight: 54 },
-  headerFestive: { paddingTop: 22, minHeight: 82 },
   brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 2 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
   headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, lineHeight: 40, color: color.ink, letterSpacing: -1.4, flexShrink: 1 },

@@ -7,7 +7,7 @@ import type { SavedTrip } from '../api';
 import { directions, type Coordinate } from '../directions';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
-import { BreathingRing, useDaybookAmbientTint } from './Motion';
+import { BreathingRing } from './Motion';
 import { RouteArt } from './RouteArt';
 import { Avatar, Icon, color } from './ui';
 
@@ -284,7 +284,6 @@ export function DaybookRealMap({
   }, [activeRoutePoints, destination, origin]);
 
   const routePoints = lineShape?.geometry.coordinates ?? null;
-  const ambient = useDaybookAmbientTint();
   const seasonal = useSeasonalTheme();
 
   // Precompute cumulative arc length so the sheen glides at constant visual speed along curved roads.
@@ -393,7 +392,7 @@ export function DaybookRealMap({
               <Mapbox.LineLayer
                 id="daybook-route-line"
                 style={{
-                  lineColor: seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet,
+                  lineColor: seasonal.accent,
                   lineWidth: 6,
                   lineCap: 'round',
                   lineJoin: 'round',
@@ -422,7 +421,7 @@ export function DaybookRealMap({
           ) : null}
 
           <Mapbox.MarkerView id="daybook-origin" coordinate={origin} allowOverlap>
-            <View collapsable={false} style={{ paddingTop: seasonal.isChristmas ? 14 : 0 }}>
+            <View collapsable={false} style={{ width: 38, height: 52, paddingTop: 14, alignItems: 'center' }}>
               <View style={styles.originAvatarRing}>
                 {profileName ? (
                   <Avatar name={profileName} size={32} />
@@ -448,7 +447,7 @@ export function DaybookRealMap({
                 maxScale={1.95}
                 peakOpacity={seasonal.isChristmas ? 0.48 : 0.34}
               />
-              <View style={[styles.destDot, seasonal.isChristmas && { backgroundColor: CHRISTMAS_PALETTE.accent }]}>
+              <View style={[styles.destDot, { backgroundColor: seasonal.accent }]}>
                 <Icon
                   name={goingHome ? 'home-outline' : 'pin-outline'}
                   tint={color.white}
@@ -464,7 +463,7 @@ export function DaybookRealMap({
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.96} />
-              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : ambient.glow} stopOpacity={seasonal.isChristmas ? 0.3 : 0.42} />
+              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : '#F1E8F5'} stopOpacity={seasonal.isChristmas ? 0.3 : 0.42} />
               <Stop offset="50%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.34} />

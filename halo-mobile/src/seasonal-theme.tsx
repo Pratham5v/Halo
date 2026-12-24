@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-export type SeasonalThemeMode = 'auto' | 'christmas' | 'classic';
+export type SeasonalThemeMode = 'auto' | 'christmas' | 'christmas_violet' | 'classic';
 
 // Stays unmistakably Halo (warm paper + calm berry-shifted violet, far from SOS red #B52E1C).
 // Pine green and bright berry are reserved strictly for tiny festive ornaments (holly, garland, hat).
@@ -42,7 +42,7 @@ async function readStoredMode(): Promise<SeasonalThemeMode> {
     const raw = Platform.OS === 'web'
       ? globalThis.localStorage?.getItem(STORAGE_KEY)
       : await SecureStore.getItemAsync(STORAGE_KEY);
-    if (raw === 'auto' || raw === 'christmas' || raw === 'classic') return raw;
+    if (raw === 'auto' || raw === 'christmas' || raw === 'christmas_violet' || raw === 'classic') return raw;
   } catch {
     // Default safely to auto.
   }
@@ -67,6 +67,8 @@ type SeasonalThemeContextValue = {
   accentSoft: string;
   accentBorder: string;
   accentText: string;
+  cardBorder: string;
+  logNight: string;
   berry: string;
   gold: string;
 };
@@ -80,6 +82,8 @@ const defaultValue: SeasonalThemeContextValue = {
   accentSoft: isChristmasSeason() ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
   accentBorder: isChristmasSeason() ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
   accentText: isChristmasSeason() ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
+  cardBorder: isChristmasSeason() ? '#E3CDD8' : '#E5DAEE',
+  logNight: isChristmasSeason() ? CHRISTMAS_PALETTE.logNight : '#231340',
   berry: CHRISTMAS_PALETTE.berry,
   gold: CHRISTMAS_PALETTE.gold,
 };
@@ -102,20 +106,23 @@ export function SeasonalThemeProvider({ children }: { children: ReactNode }) {
     void writeStoredMode(next);
   }, []);
 
-  const isChristmas = mode === 'christmas' || (mode === 'auto' && isChristmasSeason());
+  const isChristmas = mode === 'christmas' || mode === 'christmas_violet' || (mode === 'auto' && isChristmasSeason());
+  const useBurgundy = isChristmas && mode !== 'christmas_violet';
 
   const value = useMemo<SeasonalThemeContextValue>(() => ({
     mode,
     isChristmas,
     setMode,
-    paper: isChristmas ? CHRISTMAS_PALETTE.paper : '#FFF9F7',
-    accent: isChristmas ? CHRISTMAS_PALETTE.accent : '#4F2CE7',
-    accentSoft: isChristmas ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
-    accentBorder: isChristmas ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
-    accentText: isChristmas ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
+    paper: useBurgundy ? CHRISTMAS_PALETTE.paper : '#FFF9F7',
+    accent: useBurgundy ? CHRISTMAS_PALETTE.accent : '#4F2CE7',
+    accentSoft: useBurgundy ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
+    accentBorder: useBurgundy ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
+    accentText: useBurgundy ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
+    cardBorder: useBurgundy ? '#E3CDD8' : '#E5DAEE',
+    logNight: useBurgundy ? CHRISTMAS_PALETTE.logNight : '#231340',
     berry: CHRISTMAS_PALETTE.berry,
     gold: CHRISTMAS_PALETTE.gold,
-  }), [isChristmas, mode, setMode]);
+  }), [isChristmas, mode, setMode, useBurgundy]);
 
   return (
     <SeasonalThemeContext.Provider value={value}>

@@ -129,10 +129,10 @@ function DaybookContent() {
         }} onAdd={() => setChipsSheetOpen(true)} />}>
         <CrossFadeSlot transitionKey={trip?.id ?? 'welcome'}>
           {trip && eta ? <>
-            <Strong style={seasonal.isChristmas ? styles.eyebrowChristmas : styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
+            <Strong style={seasonal.isChristmas ? { ...styles.eyebrow, color: seasonal.accent } : styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
             <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
           </> : <>
-            <Strong style={seasonal.isChristmas ? styles.eyebrowChristmas : styles.eyebrow}>
+            <Strong style={seasonal.isChristmas ? { ...styles.eyebrow, color: seasonal.accent } : styles.eyebrow}>
               {data.me.first_name ? `Welcome, ${data.me.first_name}` : 'Welcome to Halo'}
             </Strong>
             <Title compact>Where are you headed?</Title>
@@ -141,7 +141,7 @@ function DaybookContent() {
         </CrossFadeSlot>
       </DaybookRealMap>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
-        {trip ? <View style={[styles.sharing, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: '#E3CDD8', position: 'relative' }]}>
+        {trip ? <View style={[styles.sharing, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: seasonal.cardBorder, position: 'relative' }]}>
           {seasonal.isChristmas ? (
             <FestiveHollyCorner
               size={19}
@@ -178,11 +178,11 @@ function DaybookContent() {
               onPress={() => router.push('/delhi-metro')}
               style={({ pressed }) => [
                 styles.travelIconBtn,
-                seasonal.isChristmas && { borderColor: CHRISTMAS_PALETTE.accentBorder, backgroundColor: CHRISTMAS_PALETTE.accentSoft },
+                seasonal.isChristmas && { borderColor: seasonal.accentBorder, backgroundColor: seasonal.accentSoft },
                 pressed && styles.pressed,
               ]}
             >
-              <Icon name="metro" size={19} tint={seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet} />
+              <Icon name="metro" size={19} tint={seasonal.isChristmas ? seasonal.accent : color.violet} />
             </Pressable>
           ) : null}
         </View>
@@ -357,8 +357,8 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
           accessibilityHint="Hold to manage this shortcut" onLongPress={() => onManage(trip)} onPress={() => onSelect(trip)} style={styles.chipTarget}>
           <View style={[
             styles.chip,
-            seasonal.isChristmas && !current && { borderColor: CHRISTMAS_PALETTE.line, backgroundColor: CHRISTMAS_PALETTE.surface },
-            current && (seasonal.isChristmas ? styles.selectedChristmas : styles.selected),
+            seasonal.isChristmas && !current && { borderColor: seasonal.cardBorder, backgroundColor: CHRISTMAS_PALETTE.surface },
+            current && (seasonal.isChristmas ? { backgroundColor: seasonal.accent, borderColor: seasonal.accent } : styles.selected),
             current && seasonal.isChristmas && { overflow: 'visible' },
           ]}>
             <Strong style={current ? styles.selectedText : styles.chipText}>{label}</Strong>
@@ -373,11 +373,11 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
       onPress={onAdd}
       style={[
         styles.addChip,
-        seasonal.isChristmas && { borderColor: CHRISTMAS_PALETTE.accentBorder, backgroundColor: CHRISTMAS_PALETTE.surface },
+        seasonal.isChristmas && { borderColor: seasonal.accentBorder, backgroundColor: CHRISTMAS_PALETTE.surface },
       ]}
     >
-      <Icon name="add" tint={seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet} size={18} />
-      {!trips.length ? <Strong style={seasonal.isChristmas ? styles.addLabelChristmas : styles.addLabel}>Shortcuts</Strong> : null}
+      <Icon name="add" tint={seasonal.isChristmas ? seasonal.accent : color.violet} size={18} />
+      {!trips.length ? <Strong style={seasonal.isChristmas ? { color: seasonal.accent, fontSize: 13 } : styles.addLabel}>Shortcuts</Strong> : null}
     </Pressable>
   </View>;
 }
@@ -387,10 +387,10 @@ function Shortcut({ icon, label, onPress }: { icon: IconName; label: string; onP
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={({ pressed }) => [
       styles.shortcut,
-      seasonal.isChristmas && { borderColor: '#E3CDD8', backgroundColor: '#FFFFFF' },
+      seasonal.isChristmas && { borderColor: seasonal.cardBorder, backgroundColor: '#FFFFFF' },
       pressed && styles.pressed,
     ]}>
-    <Icon name={icon} size={16} tint={seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.lilacText} /><Strong style={styles.shortcutText}>{label}</Strong>
+    <Icon name={icon} size={16} tint={seasonal.isChristmas ? seasonal.accent : color.lilacText} /><Strong style={styles.shortcutText}>{label}</Strong>
   </Pressable>;
 }
 

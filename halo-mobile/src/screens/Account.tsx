@@ -8,7 +8,6 @@ import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } fro
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
 import { FestiveSnowCap } from '../components/ChristmasDecor';
-import { setAmbientPreviewMode, useDaybookAmbientTint, type AmbientPreviewMode } from '../components/Motion';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -102,7 +101,6 @@ function AccountContent() {
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const seasonal = useSeasonalTheme();
-  const ambientTint = useDaybookAmbientTint();
   const switchAction = useAction();
   const navigation = useNavigation();
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
@@ -319,7 +317,7 @@ function AccountContent() {
               <Quiet style={styles.identitySub}>
                 {me.phone_number || (me.email && !me.email.endsWith('@demo.halo.local') ? me.email : 'Profile & Medical ID')}
               </Quiet>
-              <Quiet style={seasonal.isChristmas ? styles.identityMetaChristmas : styles.identityMeta}>Profile &amp; Medical ID</Quiet>
+              <Quiet style={seasonal.isChristmas ? { fontSize: 11.5, color: seasonal.accent, marginTop: 1 } : styles.identityMeta}>Profile &amp; Medical ID</Quiet>
             </View>
             <View style={[styles.identityArrowCircle, seasonal.isChristmas && { borderColor: seasonal.accentBorder }]}>
               <Icon name="chevron-forward" size={17} tint={seasonal.accent} />
@@ -335,7 +333,7 @@ function AccountContent() {
                   onPress={() => router.push('/halo-log')}
                   style={({ pressed }) => [
                     styles.logSpotlight,
-                    seasonal.isChristmas && { backgroundColor: '#2C1532' },
+                    seasonal.isChristmas && { backgroundColor: seasonal.logNight },
                     pressed && { opacity: 0.9 },
                   ]}
                 >
@@ -357,8 +355,8 @@ function AccountContent() {
                     </Quiet>
                   </View>
                   <View style={[styles.logPill, seasonal.isChristmas && { backgroundColor: '#FBF2DF' }]}>
-                    <Strong style={seasonal.isChristmas ? styles.logPillTextChristmas : styles.logPillText}>View</Strong>
-                    <Icon name="arrow-forward" size={14} tint={seasonal.isChristmas ? '#2C1532' : '#231340'} />
+                    <Strong style={seasonal.isChristmas ? { fontSize: 12.5, color: seasonal.logNight } : styles.logPillText}>View</Strong>
+                    <Icon name="arrow-forward" size={14} tint={seasonal.isChristmas ? seasonal.logNight : '#231340'} />
                   </View>
                 </Pressable>
                 {seasonal.isChristmas ? <FestiveSnowCap variant="card" /> : null}
@@ -608,19 +606,23 @@ function AccountContent() {
           <Quiet style={styles.ambientSub}>
             {seasonal.mode === 'auto'
               ? seasonal.isChristmas
-                ? 'Auto (Seasonal) · Christmas theme active'
+                ? 'Auto (Seasonal) · Christmas (Burgundy) active'
                 : 'Auto (Seasonal) · Classic active'
-              : seasonal.isChristmas
-                ? 'Christmas theme locked on'
-                : 'Classic Halo locked on'}
+              : seasonal.mode === 'christmas_violet'
+                ? 'Christmas (Classic Violet) locked on'
+                : seasonal.isChristmas
+                  ? 'Christmas (Burgundy) locked on'
+                  : 'Classic Halo locked on'}
           </Quiet>
           <View style={styles.ambientRow}>
             {([
               { id: 'auto', label: 'Auto (Seasonal)' },
-              { id: 'christmas', label: 'Christmas' },
+              { id: 'christmas', label: 'Christmas (Burgundy)' },
+              { id: 'christmas_violet', label: 'Christmas (Violet)' },
               { id: 'classic', label: 'Classic' },
             ] as { id: SeasonalThemeMode; label: string }[]).map(opt => {
               const active = seasonal.mode === opt.id;
+              const isViolet = opt.id === 'classic' || opt.id === 'christmas_violet';
               return (
                 <Pressable
                   key={opt.id}
@@ -630,15 +632,15 @@ function AccountContent() {
                   style={[
                     styles.ambientChip,
                     active && {
-                      borderColor: opt.id === 'classic' ? '#C9B7F1' : seasonal.accentBorder,
-                      backgroundColor: opt.id === 'classic' ? color.lilac : seasonal.accentSoft,
+                      borderColor: isViolet ? '#C9B7F1' : seasonal.accentBorder,
+                      backgroundColor: isViolet ? color.lilac : seasonal.accentSoft,
                     },
                   ]}
                 >
                   <Strong
                     style={
                       active
-                        ? { fontSize: 12, color: opt.id === 'classic' ? color.violet : seasonal.accent }
+                        ? { fontSize: 12, color: isViolet ? color.violet : seasonal.accent }
                         : styles.ambientChipText
                     }
                   >
@@ -649,29 +651,6 @@ function AccountContent() {
             })}
           </View>
         </View>
-        {useSampleData ? (
-          <View style={styles.ambientWrap}>
-            <Strong style={styles.ambientTitle}>Daybook time-of-day glow (dev only)</Strong>
-            <Quiet style={styles.ambientSub}>Preview Morning, Afternoon, Evening, or Night tint on Daybook.</Quiet>
-            <View style={styles.ambientRow}>
-              {(['auto', 'morning', 'afternoon', 'evening', 'night'] as AmbientPreviewMode[]).map(modeOpt => {
-                const active = ambientTint.mode === modeOpt;
-                const label = modeOpt.charAt(0).toUpperCase() + modeOpt.slice(1);
-                return (
-                  <Pressable
-                    key={modeOpt}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setAmbientPreviewMode(modeOpt)}
-                    style={[styles.ambientChip, active && styles.ambientChipActive]}
-                  >
-                    <Strong style={active ? styles.ambientChipTextActive : styles.ambientChipText}>{label}</Strong>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
       </CollapsibleSection>
 
       {isDemo && mode === 'work' ? <View style={styles.signOut}>

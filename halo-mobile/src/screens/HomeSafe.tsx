@@ -82,7 +82,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
         styles.content, compact ? styles.contentCompact : { paddingTop: 22 + room * 6, gap: 16 + room * 4 },
       ]}>
         <View style={[styles.hero, { gap: 4 }]}>
-          <Celebration size={size} festive={seasonal.isChristmas} />
+          <Celebration size={size} festive={seasonal.isChristmas} accent={seasonal.accent} accentSoft={seasonal.accentSoft} />
           <Text accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>{heroTitle}</Text>
           <Text style={styles.subtitle}>
             {dest && !isHome && !isQuick
@@ -180,7 +180,17 @@ function Stat({ value, label, divided }: { value: string; label: string; divided
   );
 }
 
-function Celebration({ size, festive = false }: { size: number; festive?: boolean }) {
+function Celebration({
+  size,
+  festive = false,
+  accent = violet,
+  accentSoft = '#E5DCF7',
+}: {
+  size: number;
+  festive?: boolean;
+  accent?: string;
+  accentSoft?: string;
+}) {
   const scale = useSharedValue(0.86);
   const ringProgress = useSharedValue(0);
   const checkProgress = useSharedValue(0);
@@ -197,8 +207,8 @@ function Celebration({ size, festive = false }: { size: number; festive?: boolea
 
   const outerFill = festive ? CHRISTMAS_PALETTE.goldSoft : '#F3EEF8';
   const ringStroke = festive ? CHRISTMAS_PALETTE.gold : violet;
-  const innerHalo = festive ? CHRISTMAS_PALETTE.accentSoft : '#E5DCF7';
-  const coreFill = festive ? CHRISTMAS_PALETTE.accent : violet;
+  const innerHalo = festive ? accentSoft : '#E5DCF7';
+  const coreFill = festive ? accent : violet;
   const dotA = festive ? CHRISTMAS_PALETTE.berry : '#AD98EE';
   const dotB = festive ? CHRISTMAS_PALETTE.gold : '#B8A6F0';
 
