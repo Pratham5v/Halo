@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -172,46 +173,13 @@ export function TravelPocketCheckScreen() {
                 </Quiet>
               </View>
             ) : items.map((item, idx) => (
-              <View
+              <PocketCheckRow
                 key={item.id}
-                style={[styles.row, idx === items.length - 1 && styles.lastRow]}
-              >
-                <Pressable
-                  onPress={() => void togglePocketCheckItem(item.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: item.checked }}
-                  style={styles.rowMain}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      item.checked && {
-                        backgroundColor: '#16745D',
-                        borderColor: '#16745D',
-                      },
-                    ]}
-                  >
-                    {item.checked ? (
-                      <TravelGlyph name="check" tint={color.white} size={13} />
-                    ) : null}
-                  </View>
-                  <Text
-                    style={[
-                      styles.itemLabel,
-                      item.checked && styles.itemChecked,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void removePocketCheckItem(item.id)}
-                  accessibilityLabel={`Remove ${item.label}`}
-                  style={styles.removeBtn}
-                >
-                  <Icon name="close-circle-outline" tint={color.muted} size={16} />
-                </Pressable>
-              </View>
+                item={item}
+                isLast={idx === items.length - 1}
+                onToggle={() => void togglePocketCheckItem(item.id)}
+                onRemove={() => void removePocketCheckItem(item.id)}
+              />
             ))}
           </View>
 
@@ -245,6 +213,61 @@ export function TravelPocketCheckScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function PocketCheckRow({
+  item,
+  isLast,
+  onToggle,
+  onRemove,
+}: {
+  item: TravelPocketCheckItemRecord;
+  isLast: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const bounce = useSharedValue(1);
+  const checkStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: bounce.get() }],
+  }));
+
+  return (
+    <View style={[styles.row, isLast && styles.lastRow]}>
+      <Pressable
+        onPress={() => {
+          bounce.set(
+            withSequence(
+              withSpring(0.84, { damping: 12, stiffness: 420, reduceMotion: ReduceMotion.System }),
+              withSpring(1.12, { damping: 10, stiffness: 360, reduceMotion: ReduceMotion.System }),
+              withSpring(1, { damping: 14, stiffness: 280, reduceMotion: ReduceMotion.System }),
+            ),
+          );
+          onToggle();
+        }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: item.checked }}
+        style={styles.rowMain}
+      >
+        <Animated.View
+          style={[
+            styles.checkbox,
+            item.checked && { backgroundColor: '#16745D', borderColor: '#16745D' },
+            checkStyle,
+          ]}
+        >
+          {item.checked ? <TravelGlyph name="check" tint={color.white} size={13} /> : null}
+        </Animated.View>
+        <Text style={[styles.itemLabel, item.checked && styles.itemChecked]}>{item.label}</Text>
+      </Pressable>
+      <Pressable
+        onPress={onRemove}
+        accessibilityLabel={`Remove ${item.label}`}
+        style={styles.removeBtn}
+      >
+        <Icon name="close-circle-outline" tint={color.muted} size={16} />
+      </Pressable>
+    </View>
   );
 }
 

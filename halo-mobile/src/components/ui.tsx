@@ -4,6 +4,7 @@ import {
   type StyleProp, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
@@ -103,26 +104,43 @@ type ButtonProps = {
 export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, style }: ButtonProps) {
   const solid = variant === 'primary' || variant === 'danger';
   const tint = solid ? color.white : variant === 'link' ? color.violet : color.ink;
+  const pressScale = useSharedValue(1);
+  const scaleStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.get() }],
+  }));
+  const isDisabled = Boolean(disabled || busy);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
-      disabled={disabled || busy}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styleSheet.button,
-        variant === 'primary' && { backgroundColor: color.violet },
-        variant === 'danger' && { backgroundColor: color.red },
-        variant === 'secondary' && { borderWidth: 1, borderColor: '#BBA7C4' },
-        variant === 'link' && { paddingHorizontal: 4 },
-        (pressed || disabled || busy) && { opacity: 0.65 },
-        style,
-      ]}
-    >
-      {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
-      <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
-      {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
-    </Pressable>
+    <Animated.View style={scaleStyle}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: Boolean(busy) }}
+        disabled={isDisabled}
+        onPressIn={() => {
+          if (variant !== 'link') {
+            pressScale.set(withSpring(0.972, { damping: 18, stiffness: 320, reduceMotion: ReduceMotion.System }));
+          }
+        }}
+        onPressOut={() => {
+          if (variant !== 'link') {
+            pressScale.set(withSpring(1, { damping: 16, stiffness: 280, reduceMotion: ReduceMotion.System }));
+          }
+        }}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styleSheet.button,
+          variant === 'primary' && { backgroundColor: color.violet },
+          variant === 'danger' && { backgroundColor: color.red },
+          variant === 'secondary' && { borderWidth: 1, borderColor: '#BBA7C4' },
+          variant === 'link' && { paddingHorizontal: 4 },
+          (pressed || isDisabled) && { opacity: variant === 'link' ? 0.65 : isDisabled ? 0.65 : 0.92 },
+          style,
+        ]}
+      >
+        {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
+        <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
+        {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 

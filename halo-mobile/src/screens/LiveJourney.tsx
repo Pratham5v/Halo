@@ -3,13 +3,17 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
 import { FloatingSOS } from '../components/FloatingSOS';
+import { BreathingDot } from '../components/Motion';
 import { JourneyMap } from '../components/RouteArt';
 import { RealJourneyMap } from '../components/RealJourneyMap';
 import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
 import { formatTime } from '../session';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const ink = '#21193D';
 const amber = '#8B4D09';
@@ -79,7 +83,7 @@ export function LiveJourney({
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
           <View style={styles.badges}>
             <View style={[styles.status, minutes === 0 && styles.grace]}>
-              <View style={[styles.statusDot, minutes === 0 && styles.graceDot]} />
+              <BreathingDot size={7} color={minutes === 0 ? '#B9610A' : color.violet} duration={minutes === 0 ? 1500 : 2400} />
               <Strong style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
             </View>
             <Pressable accessibilityRole="button" onPress={onLate} style={({ pressed }) => [styles.late, pressed && styles.pressed]}>
@@ -116,6 +120,24 @@ export function LiveJourney({
 
 function JourneyTimeline({ started, expected, alert, elapsed }: { started: string; expected: string; alert: string; elapsed: number }) {
   const [width, setWidth] = useState(312);
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    pulse.set(
+      withRepeat(
+        withTiming(1, { duration: 2400, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(pulse);
+  }, [pulse]);
+  const dotHaloProps = useAnimatedProps(() => {
+    const p = pulse.get();
+    return {
+      r: 5 + 9 * p,
+      fillOpacity: 0.35 * (1 - p),
+    };
+  });
   const start = 8;
   const due = width / 2;
   const deadline = width - 8;
@@ -134,6 +156,7 @@ function JourneyTimeline({ started, expected, alert, elapsed }: { started: strin
           <Circle cx={due} cy="9" r="6" fill={color.paper} stroke={color.violet} strokeWidth="2" />
           <Circle cx={deadline} cy="9" r="6" fill={color.paper} stroke="#B9610A" strokeWidth="2" />
           {position > start + 12 && position < due - 12 ? <>
+            <AnimatedCircle cx={position} cy="9" fill={color.violet} animatedProps={dotHaloProps} />
             <Circle cx={position} cy="9" r="6" fill={color.paper} stroke={color.violet} strokeWidth="2" />
             <Circle cx={position} cy="9" r="3" fill={color.violet} />
           </> : null}

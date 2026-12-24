@@ -1,9 +1,11 @@
 import { Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CircleMessage } from '../../api';
+import { BreathingDot } from '../../components/Motion';
 import { Icon, type IconName, color } from '../../components/ui';
 import {
   hasAnyUnread,
@@ -68,14 +70,22 @@ export default function TabLayout() {
     return tab;
   });
   return (
-    <Tabs backBehavior="firstRoute" screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: accent,
-      tabBarInactiveTintColor: color.muted,
-      tabBarLabelPosition: 'below-icon',
-      tabBarStyle: [styles.bar, { height: 72 + bottom + Math.max(0, fontScale - 1) * 20 }],
-      tabBarIconStyle: styles.iconSlot,
-    }}>
+    <Tabs
+      backBehavior="firstRoute"
+      tabBar={({ state, navigation }) => (
+        <AnimatedTabBar
+          state={state}
+          navigation={navigation}
+          tabs={visibleTabs}
+          accent={accent}
+          mist={mist}
+          inboxHasUnread={inboxHasUnread}
+          bottom={bottom}
+          fontScale={fontScale}
+        />
+      )}
+      screenOptions={{ headerShown: false }}
+    >
       {visibleTabs.map(tab => (
         <Tabs.Screen
           key={tab.name}
@@ -83,15 +93,6 @@ export default function TabLayout() {
           options={{
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: mist }]}>
-                <Icon name={tab.icon} tint={focused ? accent : color.muted} size={21} />
-                {tab.name === 'inbox' && inboxHasUnread ? (
-                  <View style={[styles.unreadDot, { backgroundColor: accent }]} />
-                ) : null}
-              </View>
-            ),
-            tabBarLabel: ({ color: tint }) => <Text style={[styles.label, { color: tint }]}>{tab.title}</Text>,
           }}
         />
       ))}
@@ -99,8 +100,111 @@ export default function TabLayout() {
   );
 }
 
+function AnimatedTabBar({
+  state,
+  navigation,
+  tabs: visibleTabs,
+  accent,
+  mist,
+  inboxHasUnread,
+  bottom,
+  fontScale,
+}: {
+  state: { index: number; routes: { key: string; name: string }[] };
+  navigation: { emit: (e: { type: 'tabPress'; target?: string; canPreventDefault: true }) => { defaultPrevented: boolean }; navigate: (name: string) => void };
+  tabs: readonly { name: string; title: string; icon: IconName }[];
+  accent: string;
+  mist: string;
+  inboxHasUnread: boolean;
+  bottom: number;
+  fontScale: number;
+}) {
+  const [barWidth, setBarWidth] = useState(0);
+  const slotWidth = barWidth > 0 ? barWidth / visibleTabs.length : 0;
+  const pillX = useSharedValue(0);
+
+  useEffect(() => {
+    if (slotWidth <= 0) return;
+    pillX.set(
+      withSpring(state.index * slotWidth + (slotWidth - 48) / 2, {
+        damping: 28,
+        stiffness: 220,
+        mass: 0.9,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [pillX, slotWidth, state.index]);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillX.get() }],
+  }));
+
+  return (
+    <View
+      onLayout={e => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0 && Math.abs(w - barWidth) > 0.5) setBarWidth(w);
+      }}
+      style={[
+        styles.bar,
+        styles.customBar,
+        {
+          height: 68 + bottom + Math.max(0, fontScale - 1) * 18,
+          paddingBottom: Math.max(6, bottom),
+        },
+      ]}
+    >
+      {slotWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.slidingPill, { backgroundColor: mist }, pillStyle]}
+        />
+      ) : null}
+      {visibleTabs.map((tab, idx) => {
+        const route = state.routes[idx];
+        const focused = state.index === idx;
+        return (
+          <Pressable
+            key={tab.name}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.title}
+            accessibilityState={{ selected: focused }}
+            onPress={() => {
+              if (!route) return;
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!focused && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            }}
+            style={styles.tabItem}
+          >
+            <View style={styles.icon}>
+              <Icon name={tab.icon} tint={focused ? accent : color.muted} size={21} />
+              {tab.name === 'inbox' && inboxHasUnread ? (
+                <View style={styles.unreadDot}>
+                  <BreathingDot size={7} color={accent} duration={2600} />
+                </View>
+              ) : null}
+            </View>
+            <Text style={[styles.label, { color: focused ? accent : color.muted }]}>
+              {tab.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   bar: { backgroundColor: color.paper, borderTopColor: color.line, paddingTop: 4 },
+  customBar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8, position: 'relative' },
+  slidingPill: { position: 'absolute', top: 8, left: 0, width: 48, height: 30, borderRadius: 15 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: 3 },
   iconSlot: { width: 44, height: 29, marginBottom: 3 },
   icon: { width: 44, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   unreadDot: {

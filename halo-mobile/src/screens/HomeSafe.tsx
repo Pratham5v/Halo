@@ -1,13 +1,29 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
+import { BreathingRing, StaggerIn } from '../components/Motion';
 import { TravelPostcardSheet } from '../components/TravelPostcardSheet';
 import { AvatarStack, Button, Dock, Icon } from '../components/ui';
 import { useSession } from '../session';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const CHECK_LENGTH = 90;
+const RING_LENGTH = 2 * Math.PI * 99;
 
 const ink = '#121936';
 const muted = '#565373';
@@ -71,7 +87,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
           </Text>
         </View>
 
-        <View style={styles.actionBar}>
+        <StaggerIn index={1} style={styles.actionBar}>
           <Pressable
             accessibilityRole="button"
             onPress={() => setPostcardOpen(true)}
@@ -91,9 +107,9 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
             <Icon name="checkmark-circle-outline" size={16} tint={violet} />
             <Text style={styles.actionPillText}>Pocket check</Text>
           </Pressable>
-        </View>
+        </StaggerIn>
 
-        <View style={{ gap: 9 + room * 3 }}>
+        <StaggerIn index={2} style={{ gap: 9 + room * 3 }}>
           {sharedWith ? (
             <View style={[styles.card, styles.detail, detailSpacing, width < 350 && styles.detailNarrow]}>
               <View style={styles.avatars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -123,7 +139,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
             <Stat value={clockTime(trip.started_at)} label={leftLabel} divided />
             <Stat value={arrivedAt} label="Arrived" divided />
           </View>
-        </View>
+        </StaggerIn>
       </ScrollView>
       <Dock><Button label="Done" icon="checkmark" style={styles.done} onPress={onDone} /></Dock>
       <TravelPostcardSheet
@@ -152,20 +168,47 @@ function Stat({ value, label, divided }: { value: string; label: string; divided
 }
 
 function Celebration({ size }: { size: number }) {
+  const scale = useSharedValue(0.86);
+  const ringProgress = useSharedValue(0);
+  const checkProgress = useSharedValue(0);
+
+  useEffect(() => {
+    scale.set(withSpring(1, { damping: 14, stiffness: 180, reduceMotion: ReduceMotion.System }));
+    ringProgress.set(withTiming(1, { duration: 680, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
+    checkProgress.set(withDelay(220, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System })));
+  }, [checkProgress, ringProgress, scale]);
+
+  const wrapStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const ringProps = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - ringProgress.get()) }));
+  const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_LENGTH * (1 - checkProgress.get()) }));
+
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, wrapStyle]}
+    >
+      <BreathingRing size={size * 0.68} color="#AD98EE" duration={3600} maxScale={1.55} peakOpacity={0.18} />
       <Svg width={size} height={size} viewBox="0 0 256 256" aria-hidden>
         <Circle cx={128} cy={128} r={128} fill="#F3EEF8" />
-        <Circle cx={128} cy={128} r={99} fill="none" stroke={violet} strokeWidth={5} />
+        <AnimatedCircle
+          cx={128} cy={128} r={99} fill="none" stroke={violet} strokeWidth={5}
+          strokeDasharray={RING_LENGTH} animatedProps={ringProps}
+          strokeLinecap="round" transform="rotate(-90 128 128)"
+        />
         <Circle cx={128} cy={128} r={84} fill="#E5DCF7" />
         <Circle cx={128} cy={128} r={55} fill={violet} />
-        <Path d="m102 130 18 18 34-38" fill="none" stroke="white" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
+        <AnimatedPath
+          d="m102 130 18 18 34-38" fill="none" stroke="white" strokeWidth={8}
+          strokeLinecap="round" strokeLinejoin="round"
+          strokeDasharray={CHECK_LENGTH} animatedProps={checkProps}
+        />
         <Circle cx={34} cy={55} r={4.5} fill="#AD98EE" />
         <Circle cx={230} cy={68} r={3.5} fill="#B8A6F0" />
         <Circle cx={17} cy={179} r={3.5} fill="#B9A7F0" />
         <Circle cx={241} cy={170} r={5.5} fill="#CBBDF4" />
       </Svg>
-    </View>
+    </Animated.View>
   );
 }
 

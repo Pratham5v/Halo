@@ -4,8 +4,9 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { SavedTrip } from '../api';
 import { directions, type Coordinate } from '../directions';
+import { BreathingRing, useDaybookAmbientTint } from './Motion';
 import { RouteArt } from './RouteArt';
-import { Icon, color } from './ui';
+import { Avatar, Icon, color } from './ui';
 
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
 function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
@@ -116,12 +117,14 @@ function frame(points: Coordinate[]) {
  */
 export function DaybookRealMap({
   trip,
+  profileName,
   variant,
   children,
   controls,
   heightLimit,
 }: {
   trip?: SavedTrip;
+  profileName?: string;
   variant: number;
   children: ReactNode;
   controls: ReactNode;
@@ -195,11 +198,106 @@ export function DaybookRealMap({
     };
   }, [activeRoutePoints, destination, origin]);
 
+  const routePoints = lineShape?.geometry.coordinates ?? null;
+  const [pulsePhase, setPulsePhase] = useState(0);
+  const ambient = useDaybookAmbientTint();
+
+  // Precompute cumulative arc length so the sheen glides at constant visual speed along curved roads.
+  const arcData = useMemo(() => {
+    if (!routePoints || routePoints.length < 2) return null;
+    const cum: number[] = [0];
+    let total = 0;
+    for (let i = 1; i < routePoints.length; i += 1) {
+      const dx = routePoints[i][0] - routePoints[i - 1][0];
+      const dy = routePoints[i][1] - routePoints[i - 1][1];
+      total += Math.hypot(dx, dy);
+      cum.push(total);
+    }
+    return total > 0 ? { pts: routePoints, cum, total } : null;
+  }, [routePoints]);
+
+  // 3.2s smooth glide + 3.0s quiet rest gap at 60fps via requestAnimationFrame.
+  useEffect(() => {
+    if (!styleReady || !arcData) return;
+    let rafId = 0;
+    let cancelled = false;
+    const start = Date.now();
+    const glideMs = 3200;
+    const restMs = 3000;
+    const cycleMs = glideMs + restMs;
+    const step = () => {
+      if (cancelled) return;
+      const elapsed = (Date.now() - start) % cycleMs;
+      if (elapsed <= glideMs) {
+        const raw = elapsed / glideMs;
+        // Smooth ease-in-out cubic
+        const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+        setPulsePhase(eased);
+      } else {
+        setPulsePhase(-1); // Resting quietly between glides
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [arcData, styleReady]);
+
+  const pulseShape = useMemo(() => {
+    if (!arcData || pulsePhase < 0) {
+      return {
+        type: 'FeatureCollection' as const,
+        features: [],
+      };
+    }
+    const { pts, cum, total } = arcData;
+    const headDist = pulsePhase * total;
+    const span = total * 0.08;
+    const tailDist = Math.max(0, headDist - span);
+    const pointAt = (dist: number): Coordinate => {
+      let lo = 0;
+      let hi = cum.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (cum[mid] <= dist) lo = mid;
+        else hi = mid;
+      }
+      const segLen = cum[hi] - cum[lo] || 1;
+      const f = Math.min(1, Math.max(0, (dist - cum[lo]) / segLen));
+      return [
+        pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f,
+        pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f,
+      ];
+    };
+    const seg: Coordinate[] = [pointAt(tailDist)];
+    for (let i = 1; i < cum.length - 1; i += 1) {
+      if (cum[i] > tailDist && cum[i] < headDist) seg.push(pts[i]);
+    }
+    seg.push(pointAt(headDist));
+    if (seg.length < 2) {
+      return {
+        type: 'FeatureCollection' as const,
+        features: [],
+      };
+    }
+    return {
+      type: 'FeatureCollection' as const,
+      features: [{
+        type: 'Feature' as const,
+        properties: {},
+        geometry: { type: 'LineString' as const, coordinates: seg },
+      }],
+    };
+  }, [arcData, pulsePhase]);
+
   if (!Mapbox || failed || !origin || !destination || pointsForBounds.length === 0) {
     return (
       <RouteArt
         origin={trip?.origin_label}
         destination={trip?.destination_label}
+        profileName={profileName}
         variant={variant}
         heightLimit={heightLimit}
         controls={controls}
@@ -267,13 +365,34 @@ export function DaybookRealMap({
               />
             </Mapbox.ShapeSource>
           ) : null}
+          {styleReady && lineShape ? (
+            <Mapbox.ShapeSource id="daybook-route-pulse" shape={pulseShape}>
+              <Mapbox.LineLayer
+                id="daybook-route-pulse-glow"
+                style={{
+                  lineColor: '#FFFFFF',
+                  lineWidth: 3.5,
+                  lineOpacity: pulsePhase < 0 ? 0 : pulsePhase < 0.1 ? pulsePhase / 0.1 : pulsePhase > 0.88 ? (1 - pulsePhase) / 0.12 : 0.9,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
+              />
+            </Mapbox.ShapeSource>
+          ) : null}
 
-          <Mapbox.PointAnnotation id="daybook-origin" coordinate={origin}>
-            <View collapsable={false} style={styles.originDot} />
-          </Mapbox.PointAnnotation>
+          <Mapbox.MarkerView id="daybook-origin" coordinate={origin} allowOverlap>
+            <View collapsable={false} style={styles.originAvatarRing}>
+              {profileName ? (
+                <Avatar name={profileName} size={32} />
+              ) : (
+                <View style={styles.originDotInner} />
+              )}
+            </View>
+          </Mapbox.MarkerView>
 
-          <Mapbox.PointAnnotation id="daybook-dest" coordinate={destination}>
+          <Mapbox.MarkerView id="daybook-dest" coordinate={destination} allowOverlap>
             <View collapsable={false} style={styles.destHalo}>
+              <BreathingRing size={32} color="#825FFC" duration={2900} maxScale={1.95} peakOpacity={0.34} />
               <View style={styles.destDot}>
                 <Icon
                   name={goingHome ? 'home-outline' : 'pin-outline'}
@@ -282,7 +401,7 @@ export function DaybookRealMap({
                 />
               </View>
             </View>
-          </Mapbox.PointAnnotation>
+          </Mapbox.MarkerView>
         </Mapbox.MapView>
 
         {/* Soft paper gradient fade behind heading & chips (matches RouteArt feel) */}
@@ -290,8 +409,8 @@ export function DaybookRealMap({
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={color.paper} stopOpacity={0.96} />
-              <Stop offset="26%" stopColor={color.paper} stopOpacity={0.72} />
-              <Stop offset="48%" stopColor={color.paper} stopOpacity={0} />
+              <Stop offset="26%" stopColor={ambient.glow} stopOpacity={0.42} />
+              <Stop offset="50%" stopColor={color.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={color.paper} stopOpacity={0} />
               <Stop offset="100%" stopColor={color.paper} stopOpacity={0.28} />
             </LinearGradient>
@@ -320,13 +439,24 @@ const styles = StyleSheet.create({
   heading: { paddingHorizontal: 22, paddingTop: 9, gap: 3, zIndex: 1 },
   spacer: { flexGrow: 1, minHeight: 145 },
   controls: { paddingHorizontal: 18, paddingBottom: 8, zIndex: 1 },
-  originDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+  originAvatarRing: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#2B1F42',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 4,
+  },
+  originDotInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     backgroundColor: color.violet,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
   },
   destHalo: {
     width: 44,

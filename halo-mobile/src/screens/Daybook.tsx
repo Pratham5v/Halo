@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 
 import type { SavedTrip } from '../api';
 import { DaybookRealMap } from '../components/DaybookRealMap';
+import { CrossFadeSlot } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
@@ -117,22 +118,24 @@ function DaybookContent() {
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
       </ActiveDaybook> : <>
-      <DaybookRealMap trip={trip} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
+      <DaybookRealMap trip={trip} profileName={data.me.first_name || undefined} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
         heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
         controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);
           depart.action.clear();
         }} onAdd={() => setChipsSheetOpen(true)} />}>
-        {trip && eta ? <>
-          <Strong style={styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
-          <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
-        </> : <>
-          <Strong style={styles.eyebrow}>
-            {data.me.first_name ? `Welcome, ${data.me.first_name}` : 'Welcome to Halo'}
-          </Strong>
-          <Title compact>Where are you headed?</Title>
-          <Copy>Halo stays quiet until you need it. Start with your first route or a quick check-in.</Copy>
-        </>}
+        <CrossFadeSlot transitionKey={trip?.id ?? 'welcome'}>
+          {trip && eta ? <>
+            <Strong style={styles.eyebrow}>{employee ? (account==='WorkMaya'?'Operations · Evening shift':shift?.label) : goingHome ? 'Heading home' : journeyChipLabel(trip)}</Strong>
+            <Title compact time={formatTime(new Date(eta).toISOString())}>{`${departure}${arrival} by `}</Title>
+          </> : <>
+            <Strong style={styles.eyebrow}>
+              {data.me.first_name ? `Welcome, ${data.me.first_name}` : 'Welcome to Halo'}
+            </Strong>
+            <Title compact>Where are you headed?</Title>
+            <Copy>Halo stays quiet until you need it. Start with your first route or a quick check-in.</Copy>
+          </>}
+        </CrossFadeSlot>
       </DaybookRealMap>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
         {trip ? <View style={styles.sharing}>

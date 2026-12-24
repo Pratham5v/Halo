@@ -1,8 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, Rect, Stop, Text as MapText } from 'react-native-svg';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop, Text as MapText } from 'react-native-svg';
 
-import { Quiet, Strong, color } from './ui';
+import { AmbientBreath, useDaybookAmbientTint } from './Motion';
+import { Avatar, Quiet, Strong, color } from './ui';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const ROUTE_DASH_PERIOD = 440;
 
 export const roads = [
   'M-20 72 Q88 69 131 100 T230 79 T414 16',
@@ -36,12 +52,53 @@ export const surroundingRoads = [
   'M309 263 C332 300 293 372 329 429M366 262 C360 308 399 367 381 416',
 ];
 
-export function RouteArt({ origin, destination, variant, children, controls, heightLimit }: {
-  origin?: string; destination?: string; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
+export function RouteArt({ origin, destination, profileName, variant, children, controls, heightLimit }: {
+  origin?: string; destination?: string; profileName?: string; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
 }) {
   const { width, height } = useWindowDimensions();
   const [layout, setLayout] = useState({ width: 390, height: 440 });
   const [mapCenter, setMapCenter] = useState(240);
+  const pulse = useSharedValue(0);
+  const travel = useSharedValue(0);
+  const ambient = useDaybookAmbientTint();
+  useEffect(() => {
+    pulse.set(
+      withRepeat(
+        withTiming(1, { duration: 2800, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }),
+        -1,
+        false,
+      ),
+    );
+    // Calm 3.2s glide followed by a 3.0s quiet rest gap.
+    travel.set(
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System }),
+          withDelay(3000, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => {
+      cancelAnimation(pulse);
+      cancelAnimation(travel);
+    };
+  }, [pulse, travel]);
+  const haloProps = useAnimatedProps(() => {
+    const p = pulse.get();
+    return {
+      r: 15 + 22 * p,
+      fillOpacity: 0.34 * (1 - p),
+    };
+  });
+  const travelProps = useAnimatedProps(() => {
+    const t = travel.get();
+    return {
+      strokeDashoffset: ROUTE_DASH_PERIOD * (1 - t),
+      opacity: t <= 0.01 || t >= 0.99 ? 0 : t < 0.1 ? t / 0.1 : t > 0.88 ? (1 - t) / 0.12 : 0.92,
+    };
+  });
   const drawingHeight = layout.height * 390 / layout.width;
   const drawingTop = 120 - mapCenter * 390 / layout.width;
   const route = heroRoutes[variant % heroRoutes.length];
@@ -56,7 +113,7 @@ export function RouteArt({ origin, destination, variant, children, controls, hei
       }}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
-          <Rect y={drawingTop} width="390" height={drawingHeight} fill="#F1E8F5" />
+          <Rect y={drawingTop} width="390" height={drawingHeight} fill={ambient.base} />
           <G fill="#E9E9D9">
             <Path d="M19 98 Q43 88 62 94 L70 113 L55 135 L24 131 L13 116 Z" />
             <Path d="M274 19 L309 10 L324 18 L315 39 L285 41 Z" />
@@ -71,6 +128,17 @@ export function RouteArt({ origin, destination, variant, children, controls, hei
             <Path d="M-12 191 C59 207 68 159 132 153 S220 148 247 106 S302 50 398 39" stroke="#FFFCF8" strokeWidth="6" />
           </G>
         </Svg>
+        <AmbientBreath duration={6400} minOpacity={0.32} maxOpacity={0.72}>
+          <Svg width="100%" height="100%" aria-hidden>
+            <Defs>
+              <RadialGradient id="halo-ambient-glow" cx="68%" cy="46%" r="58%">
+                <Stop offset="0%" stopColor={ambient.glow} stopOpacity={0.9} />
+                <Stop offset="100%" stopColor={ambient.base} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#halo-ambient-glow)" />
+          </Svg>
+        </AmbientBreath>
         <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" aria-hidden>
           <Defs>
             <LinearGradient id="halo-map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -90,10 +158,19 @@ export function RouteArt({ origin, destination, variant, children, controls, hei
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
           <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
           <Path d={route.path} fill="none" stroke={color.violet} strokeWidth="5.5" strokeLinecap="round" />
-          <Circle cx={fromX} cy={fromY} r="8" fill={color.violet} stroke="#FFFFFF" strokeWidth="2.5" />
+          <AnimatedPath
+            d={route.path}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={`34 ${ROUTE_DASH_PERIOD}`}
+            animatedProps={travelProps}
+          />
+          <Circle cx={fromX} cy={fromY} r={profileName ? '19' : '8'} fill={profileName ? '#FFFFFF' : color.violet} stroke={profileName ? '#E2D8EE' : '#FFFFFF'} strokeWidth={profileName ? '2' : '2.5'} />
           <G transform={`translate(${toX} ${toY})`}>
-            <Circle r="27" fill="#825FFC" fillOpacity={0.16} />
-            <Circle r="20" fill="#825FFC" fillOpacity={0.21} />
+            <AnimatedCircle fill="#825FFC" animatedProps={haloProps} />
+            <Circle r="20" fill="#825FFC" fillOpacity={0.18} />
             <Circle r="14" fill={color.violet} />
             {destination?.toLowerCase() === 'home' ?
               <Path d="M-7 0 0-6 7 0H5V6H2V2H-2V6H-5V0Z" fill="#FFFFFF" /> : <>
@@ -102,6 +179,21 @@ export function RouteArt({ origin, destination, variant, children, controls, hei
               </>}
           </G>
         </Svg>
+        {profileName ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: (fromX / 390) * layout.width - 16,
+              top: ((fromY - drawingTop) / drawingHeight) * layout.height - 16,
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              overflow: 'hidden',
+            }}
+          >
+            <Avatar name={profileName} size={32} />
+          </View>
+        ) : null}
       </View> : null}
       <View style={styles.controls}>
         {controls}

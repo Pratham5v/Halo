@@ -3,9 +3,11 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
+import { setAmbientPreviewMode, useDaybookAmbientTint, type AmbientPreviewMode } from '../components/Motion';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -55,7 +57,10 @@ function CollapsibleSection({
   children: ReactNode;
 }) {
   return (
-    <View style={styles.collapsibleBlock}>
+    <Animated.View
+      layout={LinearTransition.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
+      style={styles.collapsibleBlock}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: !collapsed }}
@@ -75,8 +80,12 @@ function CollapsibleSection({
           </View>
         </View>
       </Pressable>
-      {!collapsed ? <View style={styles.collapsiblePanel}>{children}</View> : null}
-    </View>
+      {!collapsed ? (
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.collapsiblePanel}>
+          {children}
+        </Animated.View>
+      ) : null}
+    </Animated.View>
   );
 }
 
@@ -89,6 +98,7 @@ function AccountContent() {
   const { mode } = useWorkMode();
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const ambientTint = useDaybookAmbientTint();
   const switchAction = useAction();
   const navigation = useNavigation();
   const [subscreen, setSubscreen] = useState<Subscreen>(null);
@@ -578,6 +588,29 @@ function AccountContent() {
             })();
           }}
         />
+        {useSampleData ? (
+          <View style={styles.ambientWrap}>
+            <Strong style={styles.ambientTitle}>Daybook time-of-day glow (dev only)</Strong>
+            <Quiet style={styles.ambientSub}>Preview Morning, Afternoon, Evening, or Night tint on Daybook.</Quiet>
+            <View style={styles.ambientRow}>
+              {(['auto', 'morning', 'afternoon', 'evening', 'night'] as AmbientPreviewMode[]).map(modeOpt => {
+                const active = ambientTint.mode === modeOpt;
+                const label = modeOpt.charAt(0).toUpperCase() + modeOpt.slice(1);
+                return (
+                  <Pressable
+                    key={modeOpt}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setAmbientPreviewMode(modeOpt)}
+                    style={[styles.ambientChip, active && styles.ambientChipActive]}
+                  >
+                    <Strong style={active ? styles.ambientChipTextActive : styles.ambientChipText}>{label}</Strong>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </CollapsibleSection>
 
       {isDemo && mode === 'work' ? <View style={styles.signOut}>
@@ -764,6 +797,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   signOut: { gap: 8, marginTop: 12 },
+  ambientWrap: { paddingVertical: 10, paddingHorizontal: 4, gap: 6, borderTopWidth: 1, borderColor: '#EFE7F2', marginTop: 4 },
+  ambientTitle: { fontSize: 14, color: color.ink },
+  ambientSub: { fontSize: 12, color: color.muted },
+  ambientRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 2 },
+  ambientChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFFFF' },
+  ambientChipActive: { borderColor: '#C9B7F1', backgroundColor: color.lilac },
+  ambientChipText: { fontSize: 12, color: color.ink },
+  ambientChipTextActive: { fontSize: 12, color: color.violet },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
   modalFlex: { flex: 1 },
   confirmSheet: {

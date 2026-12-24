@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
+import { SlidingPill } from '../components/Motion';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SavePlaceSheet } from '../components/SavePlaceSheet';
 import { SessionNotice } from '../components/SessionNotice';
@@ -201,7 +203,13 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
 
       <View style={styles.group}>
         <Strong>Travel mode</Strong>
-        <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Travel mode">
+        <SlidingPill
+          count={modes.length}
+          activeIndex={Math.max(0, modes.findIndex(item => item.id === mode))}
+          inset={4}
+          containerStyle={styles.modes}
+          pillStyle={styles.modeSlider}
+        >
           {modes.map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: mode === item.id }}
             onPress={() => {
               if (item.id === 'transit') {
@@ -210,10 +218,10 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
               }
               setMode(item.id);
               action.clear();
-            }} style={[styles.mode, mode === item.id && styles.selected]}>
+            }} style={styles.mode}>
             {mode === item.id ? <Strong style={styles.modeLabel}>{item.name}</Strong> : <Quiet style={styles.modeLabel}>{item.name}</Quiet>}
           </Pressable>)}
-        </View>
+        </SlidingPill>
         {showPlate ? <View style={styles.plate}>
           <Quiet>Plate number</Quiet>
           <TextInput accessibilityLabel="Plate number" style={styles.plateText} value={plate} maxLength={20}
@@ -227,21 +235,21 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         {mode === 'transit' ? <Quiet>Set your arrival time manually for Metro rides.</Quiet> :
           origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} setEta={setEta} /> :
           ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
-        <View style={styles.timingWrap}>
+        <Animated.View layout={LinearTransition.duration(210).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)} style={styles.timingWrap}>
           <View style={styles.timing}>
             <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
             <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
           </View>
-          {editor === 'eta' ? <View style={styles.etaPopover}>
+          {editor === 'eta' ? <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.etaPopover}>
             <View pointerEvents="none" style={styles.etaNotch} />
             <TimeWheelPicker timestamp={eta} onChange={setEta} />
-          </View> : editor === 'grace' ? <View style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
+          </Animated.View> : editor === 'grace' ? <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(110)} style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
             {availableGrace.map(minutes => <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: minutes === grace }}
               onPress={() => { setGrace(minutes); setEditor(null); }} style={[styles.graceChoice, minutes === grace && styles.selected]}>
               <Strong style={styles.modeLabel}>{minutes} min</Strong>
             </Pressable>)}
-          </View> : null}
-        </View>
+          </Animated.View> : null}
+        </Animated.View>
         {circle ? <Quiet>Halo alerts {circle.name} if you miss the <Strong>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} check-in deadline.</Quiet> : null}
       </View>
 
@@ -400,6 +408,7 @@ const styles = StyleSheet.create({
   place: { flex: 1, textAlign: 'right', paddingVertical: 7 },
   modes: { backgroundColor: '#F0E9EF', borderRadius: 11, flexDirection: 'row', gap: 4, padding: 4 },
   mode: { flex: 1, minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  modeSlider: { borderRadius: 8, borderWidth: 1, borderColor: '#C9B7F1', backgroundColor: color.lilac },
   modeLabel: { fontSize: 13, textAlign: 'center' },
   selected: { borderColor: '#C9B7F1', backgroundColor: color.lilac },
   plate: { minHeight: 46, flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 11, borderWidth: 1, borderColor: color.line, borderRadius: 10, backgroundColor: '#FFFCFA' },

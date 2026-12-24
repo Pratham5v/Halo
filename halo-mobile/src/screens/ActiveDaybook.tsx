@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { JourneySummary } from '../api';
+import { BreathingDot, BreathingRing } from '../components/Motion';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
@@ -44,7 +45,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
   const intro = <>
     <View style={[styles.status, { backgroundColor: tone.surface }]}>
       {overdue ? <Icon name="warning-outline" size={14} tint={tone.ink} /> :
-        <View style={[styles.statusDot, { backgroundColor: tone.ink }]} />}
+        <BreathingDot size={7} color={tone.ink} duration={grace ? 1500 : 2500} />}
       <Strong style={{ color: tone.ink, fontSize: 12 }}>{badge}</Strong>
     </View>
     <Title compact time={quick && !overdue ? (grace ? deadline : expected) : undefined}>{heading}</Title>
@@ -108,6 +109,7 @@ function CheckInTimer({ start, end, now, tone, showRemaining, overdue }: {
           transform="rotate(-90 66 66)" strokeLinecap="round" /> : null}
       </Svg>
       <View style={[styles.timerFace, { backgroundColor: tone.surface }]}>
+        {showRemaining ? <BreathingRing size={102} color={tone.ink} duration={3200} maxScale={1.38} peakOpacity={0.14} /> : null}
         {showRemaining ? <>
           <Strong style={{ ...styles.timerValue, color: tone.ink }}>{remaining}</Strong>
           <Quiet style={{ ...styles.small, color: tone.ink }}>min left</Quiet>

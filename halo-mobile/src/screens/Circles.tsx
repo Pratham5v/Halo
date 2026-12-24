@@ -4,6 +4,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native
 
 import type { Circle, InvitePreview, JourneySummary } from '../api';
 import { expiryLabel, JoinSheet } from '../components/InviteSheets';
+import { FocusSettle, PressScale, StaggerIn } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Field, Icon, Notice, Page, Quiet, Strong, type IconName } from '../components/ui';
 import { clearPlanReturnTarget, getPlanReturnTarget } from '../plan-draft';
@@ -110,6 +111,7 @@ function CircleContent() {
           <Quiet style={styles.planReturnHint}>Draft saved</Quiet>
         </Pressable>
       ) : null}
+      <FocusSettle style={{ gap: 14 }}>
       <SessionNotice />
 
       {data && data.pendingInvites.length > 0 ? (
@@ -139,8 +141,8 @@ function CircleContent() {
 
       {data ? (
         <>
-          {data.circles.map(item => (
-            <View key={item.id} style={styles.circleGroup}>
+          {data.circles.map((item, idx) => (
+            <StaggerIn key={item.id} index={idx} style={styles.circleGroup}>
               <CircleCard circle={item} journeys={data.journeys} me={data.me.id} now={now} room={room}
                 expanded={false} disabled={action.busy}
                 onPress={() => {
@@ -148,7 +150,7 @@ function CircleContent() {
                   action.clear();
                   router.push({ pathname: '/circle/[id]', params: { id: item.id } });
                 }} />
-            </View>
+            </StaggerIn>
           ))}
 
           {creating ? (
@@ -163,17 +165,17 @@ function CircleContent() {
             <View style={[styles.addSection, { gap: compact ? 7 : 10 + room * 6 }]}>
               <Strong style={styles.addTitle}>Add a circle</Strong>
               {templates.map(row => <View key={row[0].name} style={styles.tileRow}>
-                {row.map(tile => <Pressable key={tile.name} accessibilityRole="button" accessibilityLabel={`Create circle: ${tile.name}`}
+                {row.map(tile => <View key={tile.name} style={{ flex: 1 }}>
+                  <PressScale accessibilityRole="button" accessibilityLabel={`Create circle: ${tile.name}`}
                   disabled={action.busy} onPress={() => {
                     setField(tile.icon === 'add' ? '' : tile.name);
                     setCreating(true);
                     action.clear();
                   }}
-                  style={({ pressed }) => [
+                  style={[
                     styles.tile,
                     tile.icon === 'add' && styles.customTile,
                     { minHeight: compact ? 96 : 108 + room * 28, padding: compact ? 11 : 13 + room * 3 },
-                    pressed && styles.pressed,
                   ]}>
                   <View style={styles.tileTopRow}>
                     <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
@@ -183,7 +185,8 @@ function CircleContent() {
                   </View>
                   <Strong style={styles.tileName}>{tile.name}</Strong>
                   <Quiet style={styles.tileDetail}>{tile.detail}</Quiet>
-                </Pressable>)}
+                </PressScale>
+                </View>)}
               </View>)}
               <Button variant="secondary" icon="mail-open-outline" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
                 onPress={() => setJoining(true)} />
@@ -202,6 +205,7 @@ function CircleContent() {
           onClose={() => setJoining(false)}
         />
       ) : null}
+      </FocusSettle>
     </Page>
   );
 }

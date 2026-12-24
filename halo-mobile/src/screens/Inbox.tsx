@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
+import Animated, { Easing, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
 import { prefetchThread } from '../chat-cache';
+import { FocusSettle, SlidingPill, StaggerIn } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Strong, Title,
@@ -304,7 +306,13 @@ function InboxContent() {
       scrollOnlyWhenNeeded
     >
       {/* Top segmented switch */}
-      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Inbox view">
+      <SlidingPill
+        count={2}
+        activeIndex={view === 'Messages' ? 0 : 1}
+        inset={4}
+        containerStyle={styles.tabs}
+        pillStyle={styles.tabSlider}
+      >
         {(['Messages', 'Activity'] as const).map(tab => {
           const active = view === tab;
           return (
@@ -313,7 +321,7 @@ function InboxContent() {
               accessibilityRole="tab"
               aria-selected={active}
               onPress={() => setView(tab)}
-              style={({ pressed }) => [styles.tab, active && styles.tabSelected, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             >
               <Strong style={active ? styles.tabText : styles.tabMuted}>
                 {tab === 'Messages' && unreadCount > 0 ? `Messages (${unreadCount})` : tab}
@@ -321,7 +329,9 @@ function InboxContent() {
             </Pressable>
           );
         })}
-      </View>
+      </SlidingPill>
+
+      <FocusSettle style={{ gap: 14 }}>
 
       <SessionNotice />
 
@@ -500,27 +510,31 @@ function InboxContent() {
 
               {/* Conversations card */}
               {visibleConversations.length > 0 ? (
-                <View style={styles.threadCard}>
+                <Animated.View
+                  layout={LinearTransition.duration(210).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
+                  style={styles.threadCard}
+                >
                   {visibleConversations.map((item, idx) => (
-                    <ConversationRow
-                      key={item.id}
-                      item={item}
-                      divided={idx > 0}
-                      onPressIn={() => { void prefetchThread(api, userId, item.thread); }}
-                      onPress={() => {
-                        if (isDemo && item.kind === 'circle' && item.title === 'Flatmates') {
-                          setDemoRead(true);
-                        }
-                        openChat({
-                          thread: item.thread,
-                          title: item.title,
-                          subtitle: item.subtitle,
-                          avatarName: item.avatarName,
-                        });
-                      }}
-                    />
+                    <StaggerIn key={item.id} index={idx}>
+                      <ConversationRow
+                        item={item}
+                        divided={idx > 0}
+                        onPressIn={() => { void prefetchThread(api, userId, item.thread); }}
+                        onPress={() => {
+                          if (isDemo && item.kind === 'circle' && item.title === 'Flatmates') {
+                            setDemoRead(true);
+                          }
+                          openChat({
+                            thread: item.thread,
+                            title: item.title,
+                            subtitle: item.subtitle,
+                            avatarName: item.avatarName,
+                          });
+                        }}
+                      />
+                    </StaggerIn>
                   ))}
-                </View>
+                </Animated.View>
               ) : (
                 <View style={styles.emptyCard}>
                   <Quiet style={styles.emptyCopy}>
@@ -737,6 +751,7 @@ function InboxContent() {
           </View>
         </View>
       </Modal>
+      </FocusSettle>
     </Page>
   );
 }
@@ -787,6 +802,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', backgroundColor: '#EEE8F3', borderRadius: 15, padding: 4 },
   tab: { flex: 1, minHeight: 42, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
   tabSelected: { backgroundColor: color.white, boxShadow: '0 1px 3px rgba(48, 19, 51, 0.11)' },
+  tabSlider: { borderRadius: 11, backgroundColor: color.white, boxShadow: '0 1px 3px rgba(48, 19, 51, 0.11)' },
   tabText: { fontSize: 14, color: color.ink },
   tabMuted: { fontSize: 14, color: color.muted, fontFamily: 'DMSans_400Regular' },
   activeAlert: {

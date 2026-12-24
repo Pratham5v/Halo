@@ -23,6 +23,7 @@ import { readSOSLocation } from '../foreground-place';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { trackEvent } from '../analytics';
+import { BreathingRing } from '../components/Motion';
 import { hapticWarning } from '../haptics';
 import { emergencyNumberForCountry, readUserCountry } from '../user-country';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../user-preferences';
@@ -570,6 +571,8 @@ function SOSHold({ size, retentionOffset, disabled, onComplete }: {
   }
 
   return <View style={[styles.hold, { width: size, height: size }]}>
+    <BreathingRing size={size * 0.72} color={CORAL} duration={3000} delay={0} maxScale={1.5} peakOpacity={0.2} active={!holding && !disabled} />
+    <BreathingRing size={size * 0.72} color={CORAL} duration={3000} delay={1500} maxScale={1.5} peakOpacity={0.16} active={!holding && !disabled} />
     <Svg viewBox="0 0 240 240" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
       <Circle cx="120" cy="120" r="120" fill="#F9ECE8" />
       <Circle cx="120" cy="120" r="102" fill="#F8DFD9" />
