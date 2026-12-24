@@ -8,6 +8,8 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
+import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { FestiveGarland, FestiveHollyMark, FestiveSnowCap } from './ChristmasDecor';
 
 export const color = {
   paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
@@ -102,15 +104,16 @@ type ButtonProps = {
 };
 
 export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, style }: ButtonProps) {
+  const seasonal = useSeasonalTheme();
   const solid = variant === 'primary' || variant === 'danger';
-  const tint = solid ? color.white : variant === 'link' ? color.violet : color.ink;
+  const tint = solid ? color.white : variant === 'link' ? seasonal.accent : color.ink;
   const pressScale = useSharedValue(1);
   const scaleStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pressScale.get() }],
   }));
   const isDisabled = Boolean(disabled || busy);
   return (
-    <Animated.View style={scaleStyle}>
+    <Animated.View style={[scaleStyle, seasonal.isChristmas && variant === 'primary' && { overflow: 'visible' }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: isDisabled, busy: Boolean(busy) }}
@@ -128,9 +131,9 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         onPress={onPress}
         style={({ pressed }) => [
           styleSheet.button,
-          variant === 'primary' && { backgroundColor: color.violet },
+          variant === 'primary' && { backgroundColor: seasonal.accent },
           variant === 'danger' && { backgroundColor: color.red },
-          variant === 'secondary' && { borderWidth: 1, borderColor: '#BBA7C4' },
+          variant === 'secondary' && { borderWidth: 1, borderColor: seasonal.isChristmas ? seasonal.accentBorder : '#BBA7C4' },
           variant === 'link' && { paddingHorizontal: 4 },
           (pressed || isDisabled) && { opacity: variant === 'link' ? 0.65 : isDisabled ? 0.65 : 0.92 },
           style,
@@ -140,15 +143,17 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
         {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
       </Pressable>
+      {seasonal.isChristmas && variant === 'primary' ? <FestiveSnowCap variant="button" /> : null}
     </Animated.View>
   );
 }
 
 export function Avatar({ name, size = 38, portrait }: { name?: string; size?: number; portrait?: string }) {
+  const seasonal = useSeasonalTheme();
   const isUri = Boolean(portrait && /^(file|content|https?|data):/i.test(portrait));
   const xml = isUri || portrait === 'initial' ? undefined : portraits[(portrait ?? name ?? '').trim().toLowerCase()];
   return (
-    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: color.lilac }}>
+    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: seasonal.accentSoft }}>
       {isUri ? (
         <Image source={{ uri: portrait }} style={{ width: size, height: size }} />
       ) : xml ? (
@@ -185,15 +190,20 @@ export function Page({
   showBrand?: boolean;
   headerTitle?: string;
 }) {
+  const seasonal = useSeasonalTheme();
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const scrollEnabled = !scrollOnlyWhenNeeded || viewportHeight === 0 || contentHeight > viewportHeight + 1;
   const hasTrailingDot = Boolean(headerTitle && headerTitle.endsWith('.'));
   const headerBase = headerTitle && hasTrailingDot ? headerTitle.slice(0, -1) : headerTitle;
   const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
+  const showFestiveGarland =
+    seasonal.isChristmas &&
+    (showBrand || headerTitle === 'Circles.' || headerTitle === 'Inbox.' || headerTitle === 'You.');
   return (
-    <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={styleSheet.page}>
-      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact]}>
+    <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={[styleSheet.page, { backgroundColor: seasonal.paper }]}>
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, showFestiveGarland && styleSheet.headerFestive]}>
+        {showFestiveGarland ? <FestiveGarland /> : null}
         <View style={styleSheet.brandGroup}>
           {onBack ? (
             <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
@@ -202,14 +212,28 @@ export function Page({
           ) : null}
           {showBrand ? (
             <>
-              <Text style={styleSheet.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styleSheet.brand}>halo<Text style={{ color: seasonal.isChristmas ? CHRISTMAS_PALETTE.berry : color.violet }}>.</Text></Text>
+                {seasonal.isChristmas ? (
+                  <View style={{ marginLeft: -2, marginTop: -13 }}>
+                    <FestiveHollyMark size={21} />
+                  </View>
+                ) : null}
+              </View>
               {brandAccessory}
             </>
           ) : headerTitle ? (
-            <Text style={styleSheet.headerTitle} numberOfLines={1}>
-              {headerBase}
-              {hasTrailingDot ? <Text style={{ color: color.violet }}>.</Text> : null}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+              <Text style={styleSheet.headerTitle} numberOfLines={1}>
+                {headerBase}
+                {hasTrailingDot ? <Text style={{ color: seasonal.isChristmas ? CHRISTMAS_PALETTE.berry : color.violet }}>.</Text> : null}
+              </Text>
+              {seasonal.isChristmas && hasTrailingDot ? (
+                <View style={{ marginLeft: 1, marginTop: -11 }}>
+                  <FestiveHollyMark size={16} animated={false} />
+                </View>
+              ) : null}
+            </View>
           ) : null}
         </View>
         {onSos ? (
@@ -242,7 +266,7 @@ export function Page({
         bounces={scrollOnlyWhenNeeded ? scrollEnabled : undefined}
         overScrollMode={scrollOnlyWhenNeeded ? 'never' : undefined}
         keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.violet} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={seasonal.accent} /> : undefined}
       >
         {children}
       </ScrollView>
@@ -271,11 +295,13 @@ export function Notice({ text, onRetry }: { text?: string | null; onRetry?: () =
 }
 
 export function Loading() {
-  return <ActivityIndicator color={color.violet} style={{ marginTop: 42 }} accessibilityLabel="Loading" />;
+  const seasonal = useSeasonalTheme();
+  return <ActivityIndicator color={seasonal.accent} style={{ marginTop: 42 }} accessibilityLabel="Loading" />;
 }
 
 export function Dock({ children, aboveTabs = false }: { children: ReactNode; aboveTabs?: boolean }) {
-  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={styleSheet.dock}>{children}</SafeAreaView>;
+  const seasonal = useSeasonalTheme();
+  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={[styleSheet.dock, { backgroundColor: seasonal.paper, borderColor: seasonal.isChristmas ? CHRISTMAS_PALETTE.line : color.line }]}>{children}</SafeAreaView>;
 }
 
 export function Section({ title, children, panel = false }: { title: string; children: ReactNode; panel?: boolean }) {
@@ -286,12 +312,13 @@ export function Section({ title, children, panel = false }: { title: string; chi
 }
 
 export function Disclosure({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
+  const seasonal = useSeasonalTheme();
   const [expanded, setExpanded] = useState(false);
   return (
     <View style={styleSheet.disclosure}>
       <Pressable accessibilityRole="button" accessibilityLabel={title} aria-expanded={expanded} onPress={() => setExpanded(open => !open)}
-        style={({ pressed }) => [styleSheet.disclosureHeader, pressed && { backgroundColor: color.lilac }]}>
-        <Icon name={icon} tint={color.lilacText} size={19} />
+        style={({ pressed }) => [styleSheet.disclosureHeader, pressed && { backgroundColor: seasonal.accentSoft }]}>
+        <Icon name={icon} tint={seasonal.accentText} size={19} />
         <Strong style={{ flex: 1 }}>{title}</Strong>
         <View style={expanded ? styleSheet.expandedChevron : undefined}><Icon name="chevron-down" tint={color.muted} size={17} /></View>
       </Pressable>
@@ -321,9 +348,10 @@ export function Row({
 }
 
 export function Status({ label, detail, icon, urgent = false }: { label: string; detail?: string; icon: IconName; urgent?: boolean }) {
-  const tint = urgent ? color.red : color.lilacText;
+  const seasonal = useSeasonalTheme();
+  const tint = urgent ? color.red : seasonal.accentText;
   return (
-    <View style={[styleSheet.status, { backgroundColor: urgent ? color.rose : color.lilac }]}>
+    <View style={[styleSheet.status, { backgroundColor: urgent ? color.rose : seasonal.accentSoft }]}>
       <Icon name={icon} tint={tint} size={22} />
       <View style={{ flex: 1, gap: 2 }}>
         <Strong style={{ color: tint }}>{label}</Strong>
@@ -340,14 +368,15 @@ const styleSheet = StyleSheet.create({
   title: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: 47, lineHeight: 53, letterSpacing: -2.1 },
   meridiem: { fontFamily: 'DMSans_700Bold', fontSize: 18, letterSpacing: 0 },
   page: { flex: 1, backgroundColor: color.paper },
-  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, position: 'relative', zIndex: 2 },
   headerCompact: { minHeight: 54 },
-  brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  headerFestive: { paddingTop: 22, minHeight: 82 },
+  brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 2 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
   headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, lineHeight: 40, color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
   back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   sos: { minWidth: 84, minHeight: 44, paddingHorizontal: 18, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center', zIndex: 2,
     backgroundColor: '#B52E1C', boxShadow: '0 8px 17px rgba(181, 46, 28, 0.28)' },
   sosPressed: { backgroundColor: '#972717' },
   sosLabel: { color: color.white, fontSize: 17, lineHeight: 22, letterSpacing: 1.6 },

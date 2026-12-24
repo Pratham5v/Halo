@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
+import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { FestiveSnow, FestiveStarSparkle } from '../components/ChristmasDecor';
 import { BreathingRing, StaggerIn } from '../components/Motion';
 import { TravelPostcardSheet } from '../components/TravelPostcardSheet';
 import { AvatarStack, Button, Dock, Icon } from '../components/ui';
@@ -32,6 +34,7 @@ const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 
 export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }) {
   const { api, data, refresh } = useSession();
+  const seasonal = useSeasonalTheme();
   const [postcardOpen, setPostcardOpen] = useState(false);
   const [postcardSent, setPostcardSent] = useState(false);
   const autoSavedRef = useRef(false);
@@ -73,12 +76,13 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
   const leftLabel = origin?.toLowerCase() === 'work' ? 'Left work' : 'Departed';
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, { backgroundColor: seasonal.paper }]}>
+      {seasonal.isChristmas ? <FestiveSnow dense /> : null}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[
         styles.content, compact ? styles.contentCompact : { paddingTop: 22 + room * 6, gap: 16 + room * 4 },
       ]}>
         <View style={[styles.hero, { gap: 4 }]}>
-          <Celebration size={size} />
+          <Celebration size={size} festive={seasonal.isChristmas} />
           <Text accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>{heroTitle}</Text>
           <Text style={styles.subtitle}>
             {dest && !isHome && !isQuick
@@ -91,10 +95,15 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
           <Pressable
             accessibilityRole="button"
             onPress={() => setPostcardOpen(true)}
-            style={({ pressed }) => [styles.actionPill, postcardSent && styles.actionPillSent, pressed && { opacity: 0.74 }]}
+            style={({ pressed }) => [
+              styles.actionPill,
+              seasonal.isChristmas && { borderColor: seasonal.accentBorder, backgroundColor: seasonal.accentSoft },
+              postcardSent && styles.actionPillSent,
+              pressed && { opacity: 0.74 },
+            ]}
           >
-            <Icon name={postcardSent ? 'checkmark' : 'image-outline'} size={16} tint={postcardSent ? '#177365' : violet} />
-            <Text style={[styles.actionPillText, postcardSent && { color: '#177365' }]}>
+            <Icon name={postcardSent ? 'checkmark' : 'image-outline'} size={16} tint={postcardSent ? '#177365' : seasonal.isChristmas ? seasonal.accent : violet} />
+            <Text style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }, postcardSent && { color: '#177365' }]}>
               {postcardSent ? 'Postcard sent' : 'Send postcard'}
             </Text>
           </Pressable>
@@ -102,10 +111,14 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
-            style={({ pressed }) => [styles.actionPill, pressed && { opacity: 0.74 }]}
+            style={({ pressed }) => [
+              styles.actionPill,
+              seasonal.isChristmas && { borderColor: seasonal.accentBorder, backgroundColor: seasonal.accentSoft },
+              pressed && { opacity: 0.74 },
+            ]}
           >
-            <Icon name="checkmark-circle-outline" size={16} tint={violet} />
-            <Text style={styles.actionPillText}>Pocket check</Text>
+            <Icon name="checkmark-circle-outline" size={16} tint={seasonal.isChristmas ? seasonal.accent : violet} />
+            <Text style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }]}>Pocket check</Text>
           </Pressable>
         </StaggerIn>
 
@@ -124,8 +137,8 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
           ) : null}
 
           <View style={[styles.card, styles.detail, detailSpacing, width < 350 && styles.detailNarrow]}>
-            <View style={styles.privacyIcon}>
-              <Icon name={routeShared ? 'checkmark' : 'lock-closed-outline'} size={17} tint={violet} />
+            <View style={[styles.privacyIcon, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}>
+              <Icon name={routeShared ? 'checkmark' : 'lock-closed-outline'} size={17} tint={seasonal.isChristmas ? seasonal.accent : violet} />
             </View>
             <View style={styles.copy}>
               <Text style={styles.cardTitle}>{trip.had_live_sharing ? 'Live sharing ended' : routeShared ? 'Demo route sharing ended' : 'Your live location stayed private'}</Text>
@@ -167,7 +180,7 @@ function Stat({ value, label, divided }: { value: string; label: string; divided
   );
 }
 
-function Celebration({ size }: { size: number }) {
+function Celebration({ size, festive = false }: { size: number; festive?: boolean }) {
   const scale = useSharedValue(0.86);
   const ringProgress = useSharedValue(0);
   const checkProgress = useSharedValue(0);
@@ -182,31 +195,45 @@ function Celebration({ size }: { size: number }) {
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - ringProgress.get()) }));
   const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_LENGTH * (1 - checkProgress.get()) }));
 
+  const outerFill = festive ? CHRISTMAS_PALETTE.goldSoft : '#F3EEF8';
+  const ringStroke = festive ? CHRISTMAS_PALETTE.gold : violet;
+  const innerHalo = festive ? CHRISTMAS_PALETTE.accentSoft : '#E5DCF7';
+  const coreFill = festive ? CHRISTMAS_PALETTE.accent : violet;
+  const dotA = festive ? CHRISTMAS_PALETTE.berry : '#AD98EE';
+  const dotB = festive ? CHRISTMAS_PALETTE.gold : '#B8A6F0';
+
   return (
     <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, wrapStyle]}
     >
-      <BreathingRing size={size * 0.68} color="#AD98EE" duration={3600} maxScale={1.55} peakOpacity={0.18} />
+      <BreathingRing size={size * 0.68} color={festive ? CHRISTMAS_PALETTE.gold : '#AD98EE'} duration={3600} maxScale={1.55} peakOpacity={festive ? 0.24 : 0.18} />
+      {festive ? (
+        <>
+          <FestiveStarSparkle size={18} delay={150} style={{ position: 'absolute', top: 14, right: 16 }} />
+          <FestiveStarSparkle size={13} delay={850} style={{ position: 'absolute', bottom: 26, left: 10 }} />
+          <FestiveStarSparkle size={11} delay={1450} style={{ position: 'absolute', top: 38, left: 22 }} />
+        </>
+      ) : null}
       <Svg width={size} height={size} viewBox="0 0 256 256" aria-hidden>
-        <Circle cx={128} cy={128} r={128} fill="#F3EEF8" />
+        <Circle cx={128} cy={128} r={128} fill={outerFill} />
         <AnimatedCircle
-          cx={128} cy={128} r={99} fill="none" stroke={violet} strokeWidth={5}
+          cx={128} cy={128} r={99} fill="none" stroke={ringStroke} strokeWidth={5}
           strokeDasharray={RING_LENGTH} animatedProps={ringProps}
           strokeLinecap="round" transform="rotate(-90 128 128)"
         />
-        <Circle cx={128} cy={128} r={84} fill="#E5DCF7" />
-        <Circle cx={128} cy={128} r={55} fill={violet} />
+        <Circle cx={128} cy={128} r={84} fill={innerHalo} />
+        <Circle cx={128} cy={128} r={55} fill={coreFill} />
         <AnimatedPath
           d="m102 130 18 18 34-38" fill="none" stroke="white" strokeWidth={8}
           strokeLinecap="round" strokeLinejoin="round"
           strokeDasharray={CHECK_LENGTH} animatedProps={checkProps}
         />
-        <Circle cx={34} cy={55} r={4.5} fill="#AD98EE" />
-        <Circle cx={230} cy={68} r={3.5} fill="#B8A6F0" />
-        <Circle cx={17} cy={179} r={3.5} fill="#B9A7F0" />
-        <Circle cx={241} cy={170} r={5.5} fill="#CBBDF4" />
+        <Circle cx={34} cy={55} r={4.5} fill={dotA} />
+        <Circle cx={230} cy={68} r={3.5} fill={dotB} />
+        <Circle cx={17} cy={179} r={3.5} fill={dotB} />
+        <Circle cx={241} cy={170} r={5.5} fill={dotA} />
       </Svg>
     </Animated.View>
   );

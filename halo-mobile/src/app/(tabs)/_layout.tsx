@@ -13,6 +13,7 @@ import {
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../../inbox-unread';
+import { useSeasonalTheme } from '../../seasonal-theme';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
 import { useWorkMode } from '../../work-mode';
@@ -28,11 +29,15 @@ export default function TabLayout() {
   const { api, data, employee } = useSession();
   const { mode } = useWorkMode();
   const { travelActive, palette } = useTravelMode();
+  const seasonal = useSeasonalTheme();
   const userId = data?.me.id;
   const [previews, setPreviews] = useState<CircleMessage[]>([]);
   const [seen, setSeen] = useState<SeenThreadsMap>({});
-  const accent = travelActive && mode === 'personal' && !employee ? palette.accent : color.violet;
-  const mist = travelActive && mode === 'personal' && !employee ? palette.mist : color.lilac;
+  const useTravelPalette = travelActive && mode === 'personal' && !employee;
+  const accent = useTravelPalette ? palette.accent : seasonal.isChristmas ? seasonal.accent : color.violet;
+  const mist = useTravelPalette ? palette.mist : seasonal.isChristmas ? seasonal.accentSoft : color.lilac;
+  const unreadTint = seasonal.isChristmas && !useTravelPalette ? seasonal.berry : accent;
+  const barBg = seasonal.isChristmas && !useTravelPalette ? seasonal.paper : color.paper;
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
 
@@ -79,6 +84,8 @@ export default function TabLayout() {
           tabs={visibleTabs}
           accent={accent}
           mist={mist}
+          unreadTint={unreadTint}
+          barBg={barBg}
           inboxHasUnread={inboxHasUnread}
           bottom={bottom}
           fontScale={fontScale}
@@ -106,6 +113,8 @@ function AnimatedTabBar({
   tabs: visibleTabs,
   accent,
   mist,
+  unreadTint,
+  barBg,
   inboxHasUnread,
   bottom,
   fontScale,
@@ -115,6 +124,8 @@ function AnimatedTabBar({
   tabs: readonly { name: string; title: string; icon: IconName }[];
   accent: string;
   mist: string;
+  unreadTint: string;
+  barBg: string;
   inboxHasUnread: boolean;
   bottom: number;
   fontScale: number;
@@ -149,6 +160,7 @@ function AnimatedTabBar({
         styles.bar,
         styles.customBar,
         {
+          backgroundColor: barBg,
           height: 68 + bottom + Math.max(0, fontScale - 1) * 18,
           paddingBottom: Math.max(6, bottom),
         },
@@ -186,7 +198,7 @@ function AnimatedTabBar({
               <Icon name={tab.icon} tint={focused ? accent : color.muted} size={21} />
               {tab.name === 'inbox' && inboxHasUnread ? (
                 <View style={styles.unreadDot}>
-                  <BreathingDot size={7} color={accent} duration={2600} />
+                  <BreathingDot size={7} color={unreadTint} duration={2600} />
                 </View>
               ) : null}
             </View>

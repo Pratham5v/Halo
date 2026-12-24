@@ -7,6 +7,7 @@ import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } fro
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
+import { FestiveSnowCap } from '../components/ChristmasDecor';
 import { setAmbientPreviewMode, useDaybookAmbientTint, type AmbientPreviewMode } from '../components/Motion';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
@@ -19,6 +20,7 @@ import {
   TravelColorSettings,
 } from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
+import { useSeasonalTheme, type SeasonalThemeMode } from '../seasonal-theme';
 import { useAction, useSession } from '../session';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { useTravelMode } from '../travel-mode';
@@ -56,6 +58,7 @@ function CollapsibleSection({
   onToggle: () => void;
   children: ReactNode;
 }) {
+  const seasonal = useSeasonalTheme();
   return (
     <Animated.View
       layout={LinearTransition.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
@@ -74,9 +77,9 @@ function CollapsibleSection({
           <Strong style={styles.collapsibleTitle}>{title}</Strong>
           {collapsed ? <Quiet style={styles.collapsibleSummary}>{summary}</Quiet> : null}
         </View>
-        <View style={[styles.chevronPill, !collapsed && styles.chevronPillOpen]}>
+        <View style={[styles.chevronPill, !collapsed && { backgroundColor: seasonal.accentSoft }]}>
           <View style={collapsed ? styles.chevronCollapsed : styles.chevronExpanded}>
-            <Icon name="chevron-down" size={14} tint={collapsed ? color.muted : color.violet} />
+            <Icon name="chevron-down" size={14} tint={collapsed ? color.muted : seasonal.accent} />
           </View>
         </View>
       </Pressable>
@@ -98,6 +101,7 @@ function AccountContent() {
   const { mode } = useWorkMode();
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
   const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const seasonal = useSeasonalTheme();
   const ambientTint = useDaybookAmbientTint();
   const switchAction = useAction();
   const navigation = useNavigation();
@@ -299,9 +303,13 @@ function AccountContent() {
             accessibilityRole="button"
             accessibilityLabel="Edit profile and Medical ID"
             onPress={() => setSubscreen('profile')}
-            style={({ pressed }) => [styles.identityCard, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [
+              styles.identityCard,
+              seasonal.isChristmas && { backgroundColor: seasonal.accentSoft, borderColor: seasonal.accentBorder },
+              pressed && { opacity: 0.85 },
+            ]}
           >
-            <View style={styles.avatarRing}>
+            <View style={[styles.avatarRing, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}>
               <Avatar name={me.first_name} size={52} portrait={avatarChoice ?? undefined} />
             </View>
             <View style={styles.identityCopy}>
@@ -311,43 +319,50 @@ function AccountContent() {
               <Quiet style={styles.identitySub}>
                 {me.phone_number || (me.email && !me.email.endsWith('@demo.halo.local') ? me.email : 'Profile & Medical ID')}
               </Quiet>
-              <Quiet style={styles.identityMeta}>Profile &amp; Medical ID</Quiet>
+              <Quiet style={seasonal.isChristmas ? styles.identityMetaChristmas : styles.identityMeta}>Profile &amp; Medical ID</Quiet>
             </View>
-            <View style={styles.identityArrowCircle}>
-              <Icon name="chevron-forward" size={17} tint={color.violet} />
+            <View style={[styles.identityArrowCircle, seasonal.isChristmas && { borderColor: seasonal.accentBorder }]}>
+              <Icon name="chevron-forward" size={17} tint={seasonal.accent} />
             </View>
           </Pressable>
 
           {mode === 'personal' ? (
             <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Your Halo log"
-                onPress={() => router.push('/halo-log')}
-                style={({ pressed }) => [styles.logSpotlight, pressed && { opacity: 0.9 }]}
-              >
-                <View style={styles.logGlow} />
-                <View style={styles.logCopy}>
-                  <Strong style={styles.logEyebrow}>
-                    {useSampleData ? '2026 RECAP · PERSONAL' : 'PERSONAL LOG'}
-                  </Strong>
-                  <Strong style={styles.logTitle}>Your Halo log</Strong>
-                  <Quiet style={styles.logSub}>
-                    {useSampleData
-                      ? '31 journeys safely home · Zero emergencies'
-                      : (() => {
-                          const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
-                          return arrived > 0
-                            ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
-                            : 'Your safe arrivals appear here';
-                        })()}
-                  </Quiet>
-                </View>
-                <View style={styles.logPill}>
-                  <Strong style={styles.logPillText}>View</Strong>
-                  <Icon name="arrow-forward" size={14} tint="#231340" />
-                </View>
-              </Pressable>
+              <View style={{ position: 'relative' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Your Halo log"
+                  onPress={() => router.push('/halo-log')}
+                  style={({ pressed }) => [
+                    styles.logSpotlight,
+                    seasonal.isChristmas && { backgroundColor: '#2C1532' },
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <View style={[styles.logGlow, seasonal.isChristmas && { backgroundColor: 'rgba(212, 162, 76, 0.30)' }]} />
+                  <View style={styles.logCopy}>
+                    <Strong style={seasonal.isChristmas ? styles.logEyebrowChristmas : styles.logEyebrow}>
+                      {useSampleData ? '2026 RECAP · PERSONAL' : 'PERSONAL LOG'}
+                    </Strong>
+                    <Strong style={styles.logTitle}>Your Halo log</Strong>
+                    <Quiet style={styles.logSub}>
+                      {useSampleData
+                        ? '31 journeys safely home · Zero emergencies'
+                        : (() => {
+                            const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
+                            return arrived > 0
+                              ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
+                              : 'Your safe arrivals appear here';
+                          })()}
+                    </Quiet>
+                  </View>
+                  <View style={[styles.logPill, seasonal.isChristmas && { backgroundColor: '#FBF2DF' }]}>
+                    <Strong style={seasonal.isChristmas ? styles.logPillTextChristmas : styles.logPillText}>View</Strong>
+                    <Icon name="arrow-forward" size={14} tint={seasonal.isChristmas ? '#2C1532' : '#231340'} />
+                  </View>
+                </Pressable>
+                {seasonal.isChristmas ? <FestiveSnowCap variant="card" /> : null}
+              </View>
 
               <CollapsibleSection
                 title="Safety & SOS"
@@ -358,25 +373,25 @@ function AccountContent() {
                 <Row
                   title="SOS PIN"
                   detail={pin ? 'On · 4-digit PIN required to cancel' : 'Off · Optional PIN to cancel SOS'}
-                  leading={<Icon name="lock-closed-outline" tint={color.violet} />}
+                  leading={<Icon name="lock-closed-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('pin')}
                 />
                 <Row
                   title="Duress PIN"
                   detail={duressPin ? 'Enabled · Silently keeps alert active' : 'Optional · Looks like a cancel'}
-                  leading={<Icon name="warning-outline" tint={color.violet} />}
+                  leading={<Icon name="warning-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('duress-pin')}
                 />
                 <Row
                   title="Emergency contacts"
                   detail={contacts.length ? `${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} saved` : 'Add or import from phone'}
-                  leading={<Icon name="people-outline" tint={color.violet} />}
+                  leading={<Icon name="people-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('contacts')}
                 />
                 <Row
                   title="SOS quick messages"
                   detail={`${quickMessages.length} pre-drafted`}
-                  leading={<Icon name="message-outline" tint={color.violet} />}
+                  leading={<Icon name="message-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('quick-messages')}
                 />
               </CollapsibleSection>
@@ -390,14 +405,14 @@ function AccountContent() {
                 <Row
                   title="Phone number visibility"
                   detail={totalCircles ? `Shared with ${sharedPhoneCount} of ${totalCircles} ${totalCircles === 1 ? 'circle' : 'circles'}` : 'No circles yet'}
-                  leading={<Icon name="call-outline" tint={color.violet} />}
+                  leading={<Icon name="call-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('phone-visibility')}
                 />
                 {Platform.OS !== 'web' ? (
                   <Row
                     title="Device permissions"
                     detail="Notifications, location, and contacts"
-                    leading={<Icon name="locate-outline" tint={color.violet} />}
+                    leading={<Icon name="locate-outline" tint={seasonal.accent} />}
                     onPress={() => void Linking.openSettings().catch(() => undefined)}
                   />
                 ) : null}
@@ -412,31 +427,31 @@ function AccountContent() {
                 <Row
                   title="Travel defaults"
                   detail={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace`}
-                  leading={<Icon name="route-outline" tint={color.violet} />}
+                  leading={<Icon name="route-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('journey-defaults')}
                 />
                 <Row
                   title="Saved journeys"
                   detail="Manage pinned routes"
-                  leading={<Icon name="pin-outline" tint={color.violet} />}
+                  leading={<Icon name="pin-outline" tint={seasonal.accent} />}
                   onPress={() => router.push('/saved-journeys')}
                 />
                 <Row
                   title="Commute reminder"
                   detail="Daily nudge before you leave"
-                  leading={<Icon name="time-outline" tint={color.violet} />}
+                  leading={<Icon name="time-outline" tint={seasonal.accent} />}
                   onPress={() => router.push('/commute-reminders')}
                 />
                 <Row
                   title="Pocket check"
                   detail="Keys, ID, charger & meds checklist"
-                  leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
+                  leading={<Icon name="checkmark-circle-outline" tint={seasonal.accent} />}
                   onPress={() => router.push({ pathname: '/travel-pocket-check', params: { mode: 'daily' } })}
                 />
                 <Row
                   title="All journeys"
                   detail="View your trip history"
-                  leading={<Icon name="route-outline" tint={color.violet} />}
+                  leading={<Icon name="route-outline" tint={seasonal.accent} />}
                   onPress={() => router.push('/all-journeys')}
                 />
               </CollapsibleSection>
@@ -514,7 +529,7 @@ function AccountContent() {
         <Row title={employee ? 'Return to manager view' : 'Use employee view'}
           detail={isDemo ? (employee ? 'Switch back to Prathmesh' : 'Try a shift as Maya Rao') :
             (employee ? 'Open the manager dashboard' : 'Your shift, commute and manager')}
-          leading={<Icon name={employee ? 'briefcase-outline' : 'route-outline'} tint={color.violet} />}
+          leading={<Icon name={employee ? 'briefcase-outline' : 'route-outline'} tint={seasonal.accent} />}
           onPress={switchAction.busy ? undefined : () => void switchAction.run(async () => {
             await switchPerspective();
             if (employee && isDemo && data?.shift) {
@@ -538,7 +553,7 @@ function AccountContent() {
                 ? 'On · Require fingerprint or passcode for sensitive controls'
                 : 'Off · Tap to protect sensitive safety settings'
           }
-          leading={<Icon name="lock-closed-outline" tint={color.violet} />}
+          leading={<Icon name="lock-closed-outline" tint={seasonal.accent} />}
           onPress={biometricSupported && bioUserId !== undefined ? () => {
             void (async () => {
               const next = !biometricEnabled;
@@ -554,8 +569,8 @@ function AccountContent() {
         <Row
           title="Check for updates"
           detail={updateStatus ?? 'Pull the latest Halo Beta update and reload'}
-          leading={<Icon name="checkmark-circle-outline" tint={color.violet} />}
-          trailing={updateChecking ? <ActivityIndicator size="small" color={color.violet} /> : undefined}
+          leading={<Icon name="checkmark-circle-outline" tint={seasonal.accent} />}
+          trailing={updateChecking ? <ActivityIndicator size="small" color={seasonal.accent} /> : undefined}
           onPress={updateChecking ? undefined : () => {
             if (Platform.OS === 'web' || !requireOptionalNativeModule('ExpoUpdates')) {
               setUpdateStatus('Running a local build — updates apply on Halo Beta.');
@@ -588,6 +603,52 @@ function AccountContent() {
             })();
           }}
         />
+        <View style={styles.ambientWrap}>
+          <Strong style={styles.ambientTitle}>App theme</Strong>
+          <Quiet style={styles.ambientSub}>
+            {seasonal.mode === 'auto'
+              ? seasonal.isChristmas
+                ? 'Auto (Seasonal) · Christmas theme active'
+                : 'Auto (Seasonal) · Classic active'
+              : seasonal.isChristmas
+                ? 'Christmas theme locked on'
+                : 'Classic Halo locked on'}
+          </Quiet>
+          <View style={styles.ambientRow}>
+            {([
+              { id: 'auto', label: 'Auto (Seasonal)' },
+              { id: 'christmas', label: 'Christmas' },
+              { id: 'classic', label: 'Classic' },
+            ] as { id: SeasonalThemeMode; label: string }[]).map(opt => {
+              const active = seasonal.mode === opt.id;
+              return (
+                <Pressable
+                  key={opt.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => seasonal.setMode(opt.id)}
+                  style={[
+                    styles.ambientChip,
+                    active && {
+                      borderColor: opt.id === 'classic' ? '#C9B7F1' : seasonal.accentBorder,
+                      backgroundColor: opt.id === 'classic' ? color.lilac : seasonal.accentSoft,
+                    },
+                  ]}
+                >
+                  <Strong
+                    style={
+                      active
+                        ? { fontSize: 12, color: opt.id === 'classic' ? color.violet : seasonal.accent }
+                        : styles.ambientChipText
+                    }
+                  >
+                    {opt.label}
+                  </Strong>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         {useSampleData ? (
           <View style={styles.ambientWrap}>
             <Strong style={styles.ambientTitle}>Daybook time-of-day glow (dev only)</Strong>
@@ -622,7 +683,7 @@ function AccountContent() {
           {demoAccounts.filter(person => !['Prathmesh', 'WorkMaya'].includes(person.name)).map(person => (
             <Row key={person.name} title={person.name} detail={person.name === account ? 'Current account' : undefined}
               leading={<Avatar name={person.name} />}
-              trailing={person.name === account ? <Icon name="checkmark-circle" tint={color.violet} /> : undefined}
+              trailing={person.name === account ? <Icon name="checkmark-circle" tint={seasonal.accent} /> : undefined}
               onPress={!account || person.name === account || switchAction.busy
                 ? undefined
                 : () => void switchAction.run(() => switchAccount(person.name))} />
@@ -694,6 +755,7 @@ const styles = StyleSheet.create({
   identityName: { fontSize: 18.5, lineHeight: 22, color: color.ink },
   identitySub: { fontSize: 13, color: '#5E536E' },
   identityMeta: { fontSize: 11.5, color: color.violet, marginTop: 1 },
+  identityMetaChristmas: { fontSize: 11.5, color: '#7B265B', marginTop: 1 },
   identityArrowCircle: {
     width: 34,
     height: 34,
@@ -729,6 +791,11 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     color: '#C8B8F2',
   },
+  logEyebrowChristmas: {
+    fontSize: 10,
+    letterSpacing: 1.2,
+    color: '#F6D78E',
+  },
   logTitle: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 21,
@@ -751,6 +818,10 @@ const styles = StyleSheet.create({
   logPillText: {
     fontSize: 12.5,
     color: '#231340',
+  },
+  logPillTextChristmas: {
+    fontSize: 12.5,
+    color: '#2C1532',
   },
   accountIntro: { paddingTop: 12, paddingBottom: 3 },
   collapsibleBlock: { gap: 7 },

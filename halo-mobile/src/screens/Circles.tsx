@@ -8,6 +8,7 @@ import { FocusSettle, PressScale, StaggerIn } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Field, Icon, Notice, Page, Quiet, Strong, type IconName } from '../components/ui';
 import { clearPlanReturnTarget, getPlanReturnTarget } from '../plan-draft';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { useAction, useSession } from '../session';
 
 const templates = [
@@ -22,6 +23,7 @@ export default function Circles() {
 
 function CircleContent() {
   const navigation = useNavigation();
+  const seasonal = useSeasonalTheme();
   const { api, data, profileName, refresh, refreshing } = useSession();
   const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
@@ -106,7 +108,7 @@ function CircleContent() {
       {planReturn ? (
         <Pressable accessibilityRole="button" onPress={returnToPlan}
           style={({ pressed }) => [styles.planReturnBar, pressed && { opacity: 0.72 }]}>
-          <Icon name="chevron-back" size={16} tint={color.violet} />
+          <Icon name="chevron-back" size={16} tint={seasonal.accent} />
           <Strong style={styles.planReturnText}>Back to planning your journey</Strong>
           <Quiet style={styles.planReturnHint}>Draft saved</Quiet>
         </Pressable>
@@ -178,10 +180,10 @@ function CircleContent() {
                     { minHeight: compact ? 96 : 108 + room * 28, padding: compact ? 11 : 13 + room * 3 },
                   ]}>
                   <View style={styles.tileTopRow}>
-                    <View style={[styles.tileIcon, compact && styles.compactTileIcon, tile.icon === 'add' && styles.customIcon]}>
-                      <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : color.violet} />
+                    <View style={[styles.tileIcon, compact && styles.compactTileIcon, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }, tile.icon === 'add' && { backgroundColor: seasonal.accent }]}>
+                      <Icon name={tile.icon} size={18} tint={tile.icon === 'add' ? color.white : seasonal.accent} />
                     </View>
-                    <Icon name="add" size={16} tint={tile.icon === 'add' ? color.violet : '#B8A8C8'} />
+                    <Icon name="add" size={16} tint={tile.icon === 'add' ? seasonal.accent : '#B8A8C8'} />
                   </View>
                   <Strong style={styles.tileName}>{tile.name}</Strong>
                   <Quiet style={styles.tileDetail}>{tile.detail}</Quiet>
@@ -213,6 +215,7 @@ function CircleContent() {
 function CircleCard({ circle, journeys, me, now, room, expanded, disabled, onPress }: {
   circle: Circle; journeys: JourneySummary[]; me: number; now: number; room: number; expanded: boolean; disabled: boolean; onPress: () => void;
 }) {
+  const seasonal = useSeasonalTheme();
   const count = circle.members.length;
   const matching = journeys.filter(journey => journey.circle_id === circle.id);
   const updates = circle.members.flatMap(person => {
@@ -223,7 +226,7 @@ function CircleCard({ circle, journeys, me, now, room, expanded, disabled, onPre
     const name = person.name.trim().split(/\s/)[0];
     return [{
       id: person.user_id,
-      tint: journey.status === 'overdue' ? '#AD3446' : journey.status === 'arrived' ? '#168475' : color.violet,
+      tint: journey.status === 'overdue' ? '#AD3446' : journey.status === 'arrived' ? '#168475' : seasonal.accent,
       label: journey.status === 'overdue' ? `${name} is overdue`
         : journey.status === 'arrived' ? `${name} checked in safe`
           : journey.is_checkin ? `${name} has a check-in` : `${name} is on the way`,
@@ -248,12 +251,12 @@ function CircleCard({ circle, journeys, me, now, room, expanded, disabled, onPre
           <Strong style={styles.circleName}>{circle.name}</Strong>
           <Quiet style={styles.detailText}>{count} {count === 1 ? 'member' : 'members'}</Quiet>
         </View>
-        <View style={[styles.chevronPill, expanded && styles.chevronPillExpanded]}>
-          <Icon name={expanded ? 'chevron-down' : 'chevron-forward'} tint={expanded ? color.violet : color.muted} size={16} />
+        <View style={[styles.chevronPill, expanded && { backgroundColor: seasonal.accentSoft }]}>
+          <Icon name={expanded ? 'chevron-down' : 'chevron-forward'} tint={expanded ? seasonal.accent : color.muted} size={16} />
         </View>
       </View>
       <View style={styles.chips}>
-        <View style={styles.chip}><Icon name="arrow-forward" tint={color.violet} size={12} /><Strong style={styles.chipText}>Leave and arrive</Strong></View>
+        <View style={[styles.chip, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft, borderColor: seasonal.accentBorder }]}><Icon name="arrow-forward" tint={seasonal.accent} size={12} /><Strong style={seasonal.isChristmas ? { fontSize: 12, color: seasonal.accentText } : styles.chipText}>Leave and arrive</Strong></View>
         <View style={[styles.chip, styles.privacyChip]}><Icon name="lock-closed-outline" tint="#6A5B7A" size={12} /><Strong style={styles.privacyText}>Live location off</Strong></View>
       </View>
       <View style={[styles.updates, updates.length > 0 && styles.updatesActive]}>

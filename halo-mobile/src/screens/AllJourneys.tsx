@@ -8,6 +8,7 @@ import { Button, color, Icon, Notice, Quiet, Strong, Title, type IconName } from
 import { SessionNotice } from '../components/SessionNotice';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { journeyChipLabel } from '../saved-journeys';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { useSavedDeparture } from '../use-saved-departure';
 
 const AnimatedSheet = Animated.createAnimatedComponent(SafeAreaView);
@@ -153,7 +154,8 @@ export default function AllJourneys() {
 }
 
 function RowIcon({ name }: { name: IconName }) {
-  return <View style={styles.icon}><Icon name={name} size={17} tint={color.violet} /></View>;
+  const seasonal = useSeasonalTheme();
+  return <View style={[styles.icon, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}><Icon name={name} size={17} tint={seasonal.accent} /></View>;
 }
 
 function SheetLink({ label, accessibilityLabel, disabled, onPress }: { label: string; accessibilityLabel: string; disabled?: boolean; onPress: () => void }) {

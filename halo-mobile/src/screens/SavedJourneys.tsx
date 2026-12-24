@@ -9,6 +9,7 @@ import { directions, type Route } from '../directions';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Disclosure, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
 import { modes, type TravelMode } from '../saved-journeys';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { useAction, useSession } from '../session';
 
 const back = () => router.canGoBack() ? router.back() : router.replace('/');
@@ -63,11 +64,12 @@ export function SavedJourneys() {
 }
 
 export function SavedJourneyRow({ trip, editable = false, onDelete }: { trip: SavedTrip; editable?: boolean; onDelete?: () => void }) {
+  const seasonal = useSeasonalTheme();
   return (
     <View style={styles.listRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Plan ${trip.name}`} onPress={() => openJourneyPlan(trip)}
         style={({ pressed }) => [styles.listPress, pressed && styles.pressed]}>
-        <View style={styles.routeIcon}><Icon name={trip.is_pinned ? 'pin-outline' : 'arrow-forward'} tint={color.violet} size={17} /></View>
+        <View style={[styles.routeIcon, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}><Icon name={trip.is_pinned ? 'pin-outline' : 'arrow-forward'} tint={seasonal.accent} size={17} /></View>
         <View style={styles.rowText}>
           <Strong>{trip.name}</Strong>
           <Quiet style={styles.small}>{trip.origin_label} → {trip.destination_label}</Quiet>
@@ -80,7 +82,7 @@ export function SavedJourneyRow({ trip, editable = false, onDelete }: { trip: Sa
           <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${trip.name}`}
             onPress={() => router.push({ pathname: '/save-journey', params: { tripId: trip.id } })}
             style={({ pressed }) => [styles.editIcon, pressed && styles.pressed]}>
-            <Icon name="pencil-outline" tint={color.violet} size={18} />
+            <Icon name="pencil-outline" tint={seasonal.accent} size={18} />
           </Pressable>
           {onDelete ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${trip.name}`}
@@ -121,6 +123,7 @@ function splitJourneyName(trip?: SavedTrip): [string, string] {
 }
 
 function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] }) {
+  const seasonal = useSeasonalTheme();
   const { api, refresh } = useSession();
   const action = useAction();
   const [initialStart, initialEnd] = splitJourneyName(trip);
@@ -208,9 +211,9 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
       </View>
       <View style={styles.list}>
         <Row title="From" detail={from ? from.place?.address && from.place.address !== from.label ? `${from.label} · ${from.place.address}` : from.label : 'Choose a starting point'}
-          leading={<Icon name="radio-button-on" tint={color.violet} size={18} />} onPress={() => setPicker('from')} />
+          leading={<Icon name="radio-button-on" tint={seasonal.accent} size={18} />} onPress={() => setPicker('from')} />
         <Row title="To" detail={to ? to.place?.address && to.place.address !== to.label ? `${to.label} · ${to.place.address}` : to.label : 'Choose a destination'}
-          leading={<Icon name="locate-outline" tint={color.violet} size={18} />} onPress={() => setPicker('to')} />
+          leading={<Icon name="locate-outline" tint={seasonal.accent} size={18} />} onPress={() => setPicker('to')} />
       </View>
       {from?.place && to?.place ? <SavedRoutePreview from={from.place} to={to.place} walking={mode === 'walk'} onApplyMinutes={mins => setDuration(String(mins))} /> : null}
       <View style={styles.nameGroup}>
@@ -257,7 +260,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
         {duration && !durationValid ? <Quiet>Enter a duration from 1 to 1440 minutes.</Quiet> : null}
         {!graceValid ? <Quiet>Enter a grace time from 1 to 60 minutes.</Quiet> : null}
         <Row title="Default Circle" detail={circle?.name ?? 'Choose when planning'} expanded={circlePicker}
-          leading={<Icon name="people-outline" tint={color.violet} />} onPress={() => setCirclePicker(value => !value)} />
+          leading={<Icon name="people-outline" tint={seasonal.accent} />} onPress={() => setCirclePicker(value => !value)} />
         {circlePicker ? <View style={styles.list}>
           <Row title="Choose when planning" selected={!circle} onPress={() => { setCircleId(null); setCirclePicker(false); }} />
           {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}

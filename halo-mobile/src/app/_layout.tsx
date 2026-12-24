@@ -12,6 +12,7 @@ import { setAnalyticsUser, trackScreen } from '../analytics';
 import { color } from '../components/ui';
 import { betaAuthEnabled, demoAccounts } from '../api';
 import { PushNotifications } from '../push-notifications';
+import { SeasonalThemeProvider } from '../seasonal-theme';
 import { SessionProvider, useSession } from '../session';
 import { TravelModeProvider } from '../travel-mode';
 import { WorkModeProvider } from '../work-mode';
@@ -26,13 +27,15 @@ export default function Layout() {
       <StatusBar style="dark" />
       <View style={styles.app}>
         {loaded ? (
-          <SessionProvider>
-            <WorkModeProvider>
-              <TravelModeProvider>
-                <Navigator />
-              </TravelModeProvider>
-            </WorkModeProvider>
-          </SessionProvider>
+          <SeasonalThemeProvider>
+            <SessionProvider>
+              <WorkModeProvider>
+                <TravelModeProvider>
+                  <Navigator />
+                </TravelModeProvider>
+              </WorkModeProvider>
+            </SessionProvider>
+          </SeasonalThemeProvider>
         ) : null}
       </View>
     </View>

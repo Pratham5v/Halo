@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NativeModules, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { SavedTrip } from '../api';
 import { directions, type Coordinate } from '../directions';
+import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
 import { BreathingRing, useDaybookAmbientTint } from './Motion';
 import { RouteArt } from './RouteArt';
 import { Avatar, Icon, color } from './ui';
@@ -16,6 +19,73 @@ function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
 }
 const maps = loadMaps();
 if (maps && token) void maps.setAccessToken(token);
+
+const DAYBOOK_CHRISTMAS_MAP_STYLE = JSON.stringify({
+  version: 8,
+  glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
+  sources: { streets: { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' } },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': CHRISTMAS_PALETTE.mapBg } },
+    {
+      id: 'parks',
+      type: 'fill',
+      source: 'streets',
+      'source-layer': 'landuse',
+      filter: ['in', 'class', 'park', 'grass', 'wood'],
+      paint: { 'fill-color': CHRISTMAS_PALETTE.mapPark },
+    },
+    {
+      id: 'water',
+      type: 'fill',
+      source: 'streets',
+      'source-layer': 'water',
+      paint: { 'fill-color': CHRISTMAS_PALETTE.mapWater },
+    },
+    {
+      id: 'roads',
+      type: 'line',
+      source: 'streets',
+      'source-layer': 'road',
+      filter: ['!in', 'class', 'path', 'construction', 'rail', 'ferry'],
+      paint: {
+        'line-color': '#FFFFFF',
+        'line-opacity': 0.55,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 16, 3.2],
+      },
+    },
+    {
+      id: 'main',
+      type: 'line',
+      source: 'streets',
+      'source-layer': 'road',
+      filter: ['in', 'class', 'motorway', 'trunk', 'primary', 'secondary'],
+      paint: {
+        'line-color': '#FFFFFF',
+        'line-opacity': 0.96,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.0, 16, 8.2],
+      },
+    },
+    {
+      id: 'areas',
+      type: 'symbol',
+      source: 'streets',
+      'source-layer': 'place_label',
+      minzoom: 10,
+      layout: {
+        'text-field': ['coalesce', ['get', 'name_en'], ['get', 'name']],
+        'text-font': ['Open Sans Semibold'],
+        'text-size': 11,
+        'text-padding': 20,
+        'text-letter-spacing': 0.05,
+      },
+      paint: {
+        'text-color': CHRISTMAS_PALETTE.accentDark,
+        'text-halo-color': CHRISTMAS_PALETTE.paper,
+        'text-halo-width': 1.5,
+      },
+    },
+  ],
+});
 
 const DAYBOOK_MAP_STYLE = JSON.stringify({
   version: 8,
@@ -184,13 +254,28 @@ export function DaybookRealMap({
   }, [activeRoutePoints, destination, origin]);
 
   const lineShape = useMemo(() => {
-    const pts =
+    const raw =
       activeRoutePoints && activeRoutePoints.length >= 2
         ? activeRoutePoints
         : origin && destination
           ? [origin, destination]
           : null;
-    if (!pts) return null;
+    if (!raw) return null;
+    // Drop micro-kink vertices (< ~14m) near snap points so corners around the avatar stay smooth.
+    const minDist = 0.00013;
+    const pts: Coordinate[] = [raw[0]];
+    for (let i = 1; i < raw.length - 1; i += 1) {
+      const prev = pts[pts.length - 1];
+      if (Math.hypot(raw[i][0] - prev[0], raw[i][1] - prev[1]) >= minDist) {
+        pts.push(raw[i]);
+      }
+    }
+    const last = raw[raw.length - 1];
+    if (pts.length === 1 || Math.hypot(last[0] - pts[pts.length - 1][0], last[1] - pts[pts.length - 1][1]) >= minDist * 0.5) {
+      pts.push(last);
+    } else {
+      pts[pts.length - 1] = last;
+    }
     return {
       type: 'Feature' as const,
       properties: {},
@@ -199,8 +284,8 @@ export function DaybookRealMap({
   }, [activeRoutePoints, destination, origin]);
 
   const routePoints = lineShape?.geometry.coordinates ?? null;
-  const [pulsePhase, setPulsePhase] = useState(0);
   const ambient = useDaybookAmbientTint();
+  const seasonal = useSeasonalTheme();
 
   // Precompute cumulative arc length so the sheen glides at constant visual speed along curved roads.
   const arcData = useMemo(() => {
@@ -215,82 +300,6 @@ export function DaybookRealMap({
     }
     return total > 0 ? { pts: routePoints, cum, total } : null;
   }, [routePoints]);
-
-  // 3.2s smooth glide + 3.0s quiet rest gap at 60fps via requestAnimationFrame.
-  useEffect(() => {
-    if (!styleReady || !arcData) return;
-    let rafId = 0;
-    let cancelled = false;
-    const start = Date.now();
-    const glideMs = 3200;
-    const restMs = 3000;
-    const cycleMs = glideMs + restMs;
-    const step = () => {
-      if (cancelled) return;
-      const elapsed = (Date.now() - start) % cycleMs;
-      if (elapsed <= glideMs) {
-        const raw = elapsed / glideMs;
-        // Smooth ease-in-out cubic
-        const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
-        setPulsePhase(eased);
-      } else {
-        setPulsePhase(-1); // Resting quietly between glides
-      }
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(rafId);
-    };
-  }, [arcData, styleReady]);
-
-  const pulseShape = useMemo(() => {
-    if (!arcData || pulsePhase < 0) {
-      return {
-        type: 'FeatureCollection' as const,
-        features: [],
-      };
-    }
-    const { pts, cum, total } = arcData;
-    const headDist = pulsePhase * total;
-    const span = total * 0.08;
-    const tailDist = Math.max(0, headDist - span);
-    const pointAt = (dist: number): Coordinate => {
-      let lo = 0;
-      let hi = cum.length - 1;
-      while (lo < hi - 1) {
-        const mid = (lo + hi) >> 1;
-        if (cum[mid] <= dist) lo = mid;
-        else hi = mid;
-      }
-      const segLen = cum[hi] - cum[lo] || 1;
-      const f = Math.min(1, Math.max(0, (dist - cum[lo]) / segLen));
-      return [
-        pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f,
-        pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f,
-      ];
-    };
-    const seg: Coordinate[] = [pointAt(tailDist)];
-    for (let i = 1; i < cum.length - 1; i += 1) {
-      if (cum[i] > tailDist && cum[i] < headDist) seg.push(pts[i]);
-    }
-    seg.push(pointAt(headDist));
-    if (seg.length < 2) {
-      return {
-        type: 'FeatureCollection' as const,
-        features: [],
-      };
-    }
-    return {
-      type: 'FeatureCollection' as const,
-      features: [{
-        type: 'Feature' as const,
-        properties: {},
-        geometry: { type: 'LineString' as const, coordinates: seg },
-      }],
-    };
-  }, [arcData, pulsePhase]);
 
   if (!Mapbox || failed || !origin || !destination || pointsForBounds.length === 0) {
     return (
@@ -322,12 +331,12 @@ export function DaybookRealMap({
   };
 
   return (
-    <View style={[styles.hero, { minHeight: heroHeight }]}>
+    <View style={[styles.hero, { minHeight: heroHeight, backgroundColor: seasonal.isChristmas ? CHRISTMAS_PALETTE.mapBg : '#F1E8F5' }]}>
       {/* Real Mapbox Canvas */}
       <View style={StyleSheet.absoluteFill}>
         <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          styleJSON={DAYBOOK_MAP_STYLE}
+          styleJSON={seasonal.isChristmas ? DAYBOOK_CHRISTMAS_MAP_STYLE : DAYBOOK_MAP_STYLE}
           surfaceView={false}
           compassEnabled={false}
           scaleBarEnabled={false}
@@ -356,48 +365,94 @@ export function DaybookRealMap({
           {styleReady && lineShape ? (
             <Mapbox.ShapeSource id="daybook-route" shape={lineShape}>
               <Mapbox.LineLayer
+                id="daybook-route-glow"
+                style={{
+                  lineColor: '#FFBE62',
+                  lineWidth: 28,
+                  lineBlur: 10,
+                  lineOpacity: seasonal.isChristmas ? 0.52 : 0,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
+              />
+              <Mapbox.LineLayer
+                id="daybook-route-glow-inner"
+                style={{
+                  lineColor: '#FFD17A',
+                  lineWidth: 15,
+                  lineBlur: 4,
+                  lineOpacity: seasonal.isChristmas ? 0.6 : 0,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
+              />
+              <Mapbox.LineLayer
                 id="daybook-route-casing"
-                style={{ lineColor: '#FFFFFF', lineWidth: 10, lineCap: 'round', lineJoin: 'round' }}
+                style={{ lineColor: '#FFFFFF', lineWidth: 10.5, lineCap: 'round', lineJoin: 'round' }}
               />
               <Mapbox.LineLayer
                 id="daybook-route-line"
-                style={{ lineColor: color.violet, lineWidth: 5, lineCap: 'round', lineJoin: 'round' }}
-              />
-            </Mapbox.ShapeSource>
-          ) : null}
-          {styleReady && lineShape ? (
-            <Mapbox.ShapeSource id="daybook-route-pulse" shape={pulseShape}>
-              <Mapbox.LineLayer
-                id="daybook-route-pulse-glow"
                 style={{
-                  lineColor: '#FFFFFF',
-                  lineWidth: 3.5,
-                  lineOpacity: pulsePhase < 0 ? 0 : pulsePhase < 0.1 ? pulsePhase / 0.1 : pulsePhase > 0.88 ? (1 - pulsePhase) / 0.12 : 0.9,
+                  lineColor: seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet,
+                  lineWidth: 6,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
+              />
+              <Mapbox.LineLayer
+                id="daybook-route-dots"
+                style={{
+                  lineColor: '#FFF9DC',
+                  lineWidth: 3.6,
+                  lineBlur: 0.45,
+                  lineOpacity: seasonal.isChristmas ? 1 : 0,
+                  lineDasharray: [0.01, 2.4],
                   lineCap: 'round',
                   lineJoin: 'round',
                 }}
               />
             </Mapbox.ShapeSource>
           ) : null}
+          {styleReady && lineShape && arcData ? (
+            <DaybookRoutePulse
+              Mapbox={Mapbox}
+              arcData={arcData}
+              lineColor={seasonal.isChristmas ? '#F8DC94' : '#FFFFFF'}
+            />
+          ) : null}
 
           <Mapbox.MarkerView id="daybook-origin" coordinate={origin} allowOverlap>
-            <View collapsable={false} style={styles.originAvatarRing}>
-              {profileName ? (
-                <Avatar name={profileName} size={32} />
-              ) : (
-                <View style={styles.originDotInner} />
-              )}
+            <View collapsable={false} style={{ paddingTop: seasonal.isChristmas ? 14 : 0 }}>
+              <View style={styles.originAvatarRing}>
+                {profileName ? (
+                  <Avatar name={profileName} size={32} />
+                ) : (
+                  <View style={styles.originDotInner} />
+                )}
+              </View>
+              {seasonal.isChristmas ? (
+                <FestiveSantaHat
+                  size={25}
+                  style={{ position: 'absolute', top: 0, left: 6, transform: [{ rotate: '-10deg' }] }}
+                />
+              ) : null}
             </View>
           </Mapbox.MarkerView>
 
           <Mapbox.MarkerView id="daybook-dest" coordinate={destination} allowOverlap>
-            <View collapsable={false} style={styles.destHalo}>
-              <BreathingRing size={32} color="#825FFC" duration={2900} maxScale={1.95} peakOpacity={0.34} />
-              <View style={styles.destDot}>
+            <View collapsable={false} style={[styles.destHalo, seasonal.isChristmas && { backgroundColor: 'rgba(255, 190, 98, 0.28)' }]}>
+              <BreathingRing
+                size={42}
+                color={seasonal.isChristmas ? '#FFBE62' : '#825FFC'}
+                duration={2900}
+                maxScale={1.95}
+                peakOpacity={seasonal.isChristmas ? 0.48 : 0.34}
+              />
+              <View style={[styles.destDot, seasonal.isChristmas && { backgroundColor: CHRISTMAS_PALETTE.accent }]}>
                 <Icon
                   name={goingHome ? 'home-outline' : 'pin-outline'}
                   tint={color.white}
-                  size={14}
+                  size={17}
                 />
               </View>
             </View>
@@ -408,15 +463,16 @@ export function DaybookRealMap({
         <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none" aria-hidden>
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={color.paper} stopOpacity={0.96} />
-              <Stop offset="26%" stopColor={ambient.glow} stopOpacity={0.42} />
-              <Stop offset="50%" stopColor={color.paper} stopOpacity={0} />
-              <Stop offset="86%" stopColor={color.paper} stopOpacity={0} />
-              <Stop offset="100%" stopColor={color.paper} stopOpacity={0.28} />
+              <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.96} />
+              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : ambient.glow} stopOpacity={seasonal.isChristmas ? 0.3 : 0.42} />
+              <Stop offset="50%" stopColor={seasonal.paper} stopOpacity={0} />
+              <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
+              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.34} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#daybook-real-fade)" />
         </Svg>
+        {seasonal.isChristmas ? <FestiveSnow dense /> : null}
       </View>
 
       <View
@@ -433,6 +489,121 @@ export function DaybookRealMap({
     </View>
   );
 }
+
+type ArcData = { pts: Coordinate[]; cum: number[]; total: number };
+const EMPTY_FC = { type: 'FeatureCollection' as const, features: [] };
+
+// Isolated so the 30fps GeoJSON pulse NEVER re-renders Mapbox.MapView, markers, or snowfall.
+const DaybookRoutePulse = memo(function DaybookRoutePulse({
+  Mapbox,
+  arcData,
+  lineColor,
+}: {
+  Mapbox: typeof import('@rnmapbox/maps').default;
+  arcData: ArcData;
+  lineColor: string;
+}) {
+  const [focused, setFocused] = useState(true);
+  const [pulsePhase, setPulsePhase] = useState(-1);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    if (!focused) return;
+    let rafId = 0;
+    let cancelled = false;
+    let lastEmit = 0;
+    let wasResting = false;
+    const start = Date.now();
+    const glideMs = 3200;
+    const restMs = 3000;
+    const cycleMs = glideMs + restMs;
+    const frameInterval = 33; // ~30Hz GeoJSON updates — silky without flooding the Mapbox bridge
+
+    const step = (now: number) => {
+      if (cancelled) return;
+      const elapsed = (Date.now() - start) % cycleMs;
+      if (elapsed <= glideMs) {
+        wasResting = false;
+        if (now - lastEmit >= frameInterval) {
+          lastEmit = now;
+          const raw = elapsed / glideMs;
+          const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+          setPulsePhase(eased);
+        }
+      } else if (!wasResting) {
+        wasResting = true;
+        setPulsePhase(-1);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [arcData, focused]);
+
+  const pulseShape = useMemo(() => {
+    if (pulsePhase < 0) return EMPTY_FC;
+    const { pts, cum, total } = arcData;
+    const headDist = pulsePhase * total;
+    const span = total * 0.08;
+    const tailDist = Math.max(0, headDist - span);
+    const pointAt = (dist: number): Coordinate => {
+      let lo = 0;
+      let hi = cum.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (cum[mid] <= dist) lo = mid;
+        else hi = mid;
+      }
+      const segLen = cum[hi] - cum[lo] || 1;
+      const f = Math.min(1, Math.max(0, (dist - cum[lo]) / segLen));
+      return [
+        pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f,
+        pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f,
+      ];
+    };
+    const seg: Coordinate[] = [pointAt(tailDist)];
+    for (let i = 1; i < cum.length - 1; i += 1) {
+      if (cum[i] > tailDist && cum[i] < headDist) seg.push(pts[i]);
+    }
+    seg.push(pointAt(headDist));
+    if (seg.length < 2) return EMPTY_FC;
+    return {
+      type: 'FeatureCollection' as const,
+      features: [{
+        type: 'Feature' as const,
+        properties: {},
+        geometry: { type: 'LineString' as const, coordinates: seg },
+      }],
+    };
+  }, [arcData, pulsePhase]);
+
+  const opacity =
+    pulsePhase < 0 ? 0 : pulsePhase < 0.1 ? pulsePhase / 0.1 : pulsePhase > 0.88 ? (1 - pulsePhase) / 0.12 : 0.92;
+
+  return (
+    <Mapbox.ShapeSource id="daybook-route-pulse" shape={pulseShape}>
+      <Mapbox.LineLayer
+        id="daybook-route-pulse-glow"
+        style={{
+          lineColor,
+          lineWidth: 3.8,
+          lineOpacity: opacity,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }}
+      />
+    </Mapbox.ShapeSource>
+  );
+});
 
 const styles = StyleSheet.create({
   hero: { marginHorizontal: -22, overflow: 'hidden', backgroundColor: '#F1E8F5' },
@@ -459,19 +630,19 @@ const styles = StyleSheet.create({
     backgroundColor: color.violet,
   },
   destHalo: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: 'rgba(130, 95, 252, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   destDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: color.violet,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',

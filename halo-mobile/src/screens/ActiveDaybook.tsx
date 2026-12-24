@@ -7,6 +7,7 @@ import { BreathingDot, BreathingRing } from '../components/Motion';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime } from '../session';
 
 const tones = {
@@ -18,6 +19,7 @@ const tones = {
 export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing, children }: {
   journey: JourneySummary; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
 }) {
+  const seasonal = useSeasonalTheme();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (journey.status !== 'active') return;
@@ -29,7 +31,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
   const overdue = journey.status === 'overdue';
   const due = now >= Date.parse(journey.alert_at);
   const grace = now >= Date.parse(journey.expected_arrival_at);
-  const tone = overdue ? tones.overdue : grace ? tones.grace : tones.normal;
+  const tone = overdue ? tones.overdue : grace ? tones.grace : seasonal.isChristmas ? { surface: seasonal.accentSoft, ink: seasonal.accentText } : tones.normal;
   const route = quick ? null : journey.route;
   const headingHome = route?.destination_label.toLowerCase() === 'home';
   const expected = formatTime(journey.expected_arrival_at);
@@ -57,7 +59,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
       variant={variant}
       heightLimit={heroLimit}
       controls={<View style={styles.routeLabel}>
-        <Icon name="route-outline" size={16} tint={color.violet} />
+        <Icon name="route-outline" size={16} tint={seasonal.accent} />
         <Strong style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
       </View>}>
       {intro}
@@ -76,7 +78,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
           {grace || overdue ? <Timing label="Deadline" value={deadline} divider urgent={overdue} /> : null}
         </View>
         <View style={styles.sharing}>
-          <View style={styles.circleIcon}><Icon name="people-outline" size={19} tint={color.violet} /></View>
+          <View style={[styles.circleIcon, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}><Icon name="people-outline" size={19} tint={seasonal.accent} /></View>
           <View style={styles.circleText}>
             <Strong>{journey.circle_name}</Strong>
             {sharing ? <Quiet style={styles.small}>{sharing}</Quiet> : null}

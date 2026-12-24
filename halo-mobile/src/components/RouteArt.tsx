@@ -13,6 +13,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop, Text as MapText } from 'react-native-svg';
 
+import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
 import { AmbientBreath, useDaybookAmbientTint } from './Motion';
 import { Avatar, Quiet, Strong, color } from './ui';
 
@@ -61,6 +63,13 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
   const pulse = useSharedValue(0);
   const travel = useSharedValue(0);
   const ambient = useDaybookAmbientTint();
+  const seasonal = useSeasonalTheme();
+  const mapBase = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapBg : ambient.base;
+  const mapGlow = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : ambient.glow;
+  const routeInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet;
+  const sheenInk = seasonal.isChristmas ? '#F6D78E' : '#FFFFFF';
+  const pinInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.accent : color.violet;
+  const haloInk = seasonal.isChristmas ? CHRISTMAS_PALETTE.gold : '#825FFC';
   useEffect(() => {
     pulse.set(
       withRepeat(
@@ -113,8 +122,8 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
       }}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
-          <Rect y={drawingTop} width="390" height={drawingHeight} fill={ambient.base} />
-          <G fill="#E9E9D9">
+          <Rect y={drawingTop} width="390" height={drawingHeight} fill={mapBase} />
+          <G fill={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapPark : '#E9E9D9'}>
             <Path d="M19 98 Q43 88 62 94 L70 113 L55 135 L24 131 L13 116 Z" />
             <Path d="M274 19 L309 10 L324 18 L315 39 L285 41 Z" />
             <Path d="M285 161 L310 151 L326 164 L318 187 L290 187 L280 178 Z" />
@@ -132,8 +141,8 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
           <Svg width="100%" height="100%" aria-hidden>
             <Defs>
               <RadialGradient id="halo-ambient-glow" cx="68%" cy="46%" r="58%">
-                <Stop offset="0%" stopColor={ambient.glow} stopOpacity={0.9} />
-                <Stop offset="100%" stopColor={ambient.base} stopOpacity={0} />
+                <Stop offset="0%" stopColor={mapGlow} stopOpacity={0.9} />
+                <Stop offset="100%" stopColor={mapBase} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#halo-ambient-glow)" />
@@ -142,40 +151,50 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
         <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" aria-hidden>
           <Defs>
             <LinearGradient id="halo-map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={color.paper} stopOpacity={1} />
-              <Stop offset="28%" stopColor={color.paper} stopOpacity={0.68} />
-              <Stop offset="53%" stopColor={color.paper} stopOpacity={0} />
-              <Stop offset="100%" stopColor={color.paper} stopOpacity={0.12} />
+              <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={1} />
+              <Stop offset="28%" stopColor={seasonal.paper} stopOpacity={0.68} />
+              <Stop offset="53%" stopColor={seasonal.paper} stopOpacity={0} />
+              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.14} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#halo-map-fade)" />
         </Svg>
+        {seasonal.isChristmas ? <FestiveSnow dense /> : null}
       </View>
       <View style={styles.heading}>{children}</View>
       <View style={styles.routeStage} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label ? `Route illustration: ${label}` : undefined}
         onLayout={({ nativeEvent: { layout: stage } }) => setMapCenter(stage.y + stage.height / 2)} />
       {label ? <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
-          <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
-          <Path d={route.path} fill="none" stroke={color.violet} strokeWidth="5.5" strokeLinecap="round" />
+          {seasonal.isChristmas ? (
+            <>
+              <Path d={route.path} fill="none" stroke="#FFBE62" strokeOpacity={0.42} strokeWidth="28" strokeLinecap="round" strokeLinejoin="round" />
+              <Path d={route.path} fill="none" stroke="#FFD17A" strokeOpacity={0.55} strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ) : null}
+          <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={route.path} fill="none" stroke={routeInk} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          {seasonal.isChristmas ? (
+            <Path d={route.path} fill="none" stroke="#FFF9DC" strokeOpacity={1} strokeWidth="3.6" strokeLinecap="round" strokeDasharray="0.1 13" />
+          ) : null}
           <AnimatedPath
             d={route.path}
             fill="none"
-            stroke="#FFFFFF"
+            stroke={sheenInk}
             strokeWidth="4"
             strokeLinecap="round"
             strokeDasharray={`34 ${ROUTE_DASH_PERIOD}`}
             animatedProps={travelProps}
           />
-          <Circle cx={fromX} cy={fromY} r={profileName ? '19' : '8'} fill={profileName ? '#FFFFFF' : color.violet} stroke={profileName ? '#E2D8EE' : '#FFFFFF'} strokeWidth={profileName ? '2' : '2.5'} />
+          <Circle cx={fromX} cy={fromY} r={profileName ? '19' : '8'} fill={profileName ? '#FFFFFF' : routeInk} stroke={profileName ? '#E2D8EE' : '#FFFFFF'} strokeWidth={profileName ? '2' : '2.5'} />
           <G transform={`translate(${toX} ${toY})`}>
-            <AnimatedCircle fill="#825FFC" animatedProps={haloProps} />
-            <Circle r="20" fill="#825FFC" fillOpacity={0.18} />
-            <Circle r="14" fill={color.violet} />
+            <AnimatedCircle fill={haloInk} animatedProps={haloProps} />
+            <Circle r="26" fill={haloInk} fillOpacity={0.24} />
+            <Circle r="18" fill={pinInk} stroke="#FFFFFF" strokeWidth="2.2" />
             {destination?.toLowerCase() === 'home' ?
-              <Path d="M-7 0 0-6 7 0H5V6H2V2H-2V6H-5V0Z" fill="#FFFFFF" /> : <>
-                <Path d="M0 7C-2 4-5 1-5-2a5 5 0 0 1 10 0C5 1 2 4 0 7Z" fill="#FFFFFF" />
-                <Circle cy="-2" r="1.6" fill={color.violet} />
+              <Path d="M-8 0 0-7 8 0H6V7H2.5V2.5H-2.5V7H-6V0Z" fill="#FFFFFF" /> : <>
+                <Path d="M0 8.5C-2.5 5-6 1.5-6-2.5a6 6 0 0 1 12 0C6 1.5 2.5 5 0 8.5Z" fill="#FFFFFF" />
+                <Circle cy="-2.5" r="2" fill={pinInk} />
               </>}
           </G>
         </Svg>
@@ -187,11 +206,17 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
               top: ((fromY - drawingTop) / drawingHeight) * layout.height - 16,
               width: 32,
               height: 32,
-              borderRadius: 16,
-              overflow: 'hidden',
             }}
           >
-            <Avatar name={profileName} size={32} />
+            <View style={{ width: 32, height: 32, borderRadius: 16, overflow: 'hidden' }}>
+              <Avatar name={profileName} size={32} />
+            </View>
+            {seasonal.isChristmas ? (
+              <FestiveSantaHat
+                size={24}
+                style={{ position: 'absolute', top: -13, left: 3, transform: [{ rotate: '-10deg' }] }}
+              />
+            ) : null}
           </View>
         ) : null}
       </View> : null}

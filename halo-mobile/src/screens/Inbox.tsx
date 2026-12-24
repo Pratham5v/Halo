@@ -16,6 +16,7 @@ import {
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../inbox-unread';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useSession } from '../session';
 import { useWorkMode } from '../work-mode';
 import { InboxActivity, isActiveSOS } from './InboxActivity';
@@ -56,6 +57,7 @@ export default function Inbox() {
 }
 
 function InboxContent() {
+  const seasonal = useSeasonalTheme();
   const { api, data, isDemo, refresh, refreshing } = useSession();
   const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
   const [filter, setFilter] = useState<InboxFilter>('all');
@@ -197,7 +199,7 @@ function InboxContent() {
           ? <AvatarStack names={otherNames.slice(0, 2)} size={28} />
           : (
             <View style={styles.circleAvatar}>
-              <Icon name="people-outline" tint={color.violet} size={18} />
+              <Icon name="people-outline" tint={seasonal.accent} size={18} />
             </View>
           ),
       });
@@ -233,7 +235,7 @@ function InboxContent() {
     }
 
     return list.sort((a, b) => b.sortAt - a.sortAt);
-  }, [data, demoRead, isDemo, members, previewByThread, seenThreads]);
+  }, [data, demoRead, isDemo, members, previewByThread, seasonal.accent, seenThreads]);
 
   const unreadCount = useMemo(
     () => conversations.filter(item => item.unread).length,
@@ -438,7 +440,7 @@ function InboxContent() {
                         <View style={styles.avatarBox}>
                           {hit.kind === 'circle' ? (
                             <View style={styles.circleAvatar}>
-                              <Icon name="people-outline" tint={color.violet} size={18} />
+                              <Icon name="people-outline" tint={seasonal.accent} size={18} />
                             </View>
                           ) : (
                             <Avatar name={hit.title} size={42} />
@@ -549,7 +551,7 @@ function InboxContent() {
           ) : (
             <View style={styles.emptyHero}>
               <View style={styles.emptyIconCircle}>
-                <Icon name="message-outline" size={26} tint={color.violet} />
+                <Icon name="message-outline" size={26} tint={seasonal.accent} />
               </View>
               <Title compact>All quiet here.</Title>
               <Quiet style={styles.emptyHeroCopy}>
@@ -651,7 +653,7 @@ function InboxContent() {
                             ? <AvatarStack names={otherNames.slice(0, 2)} size={26} />
                             : (
                               <View style={styles.circleAvatarSmall}>
-                                <Icon name="people-outline" tint={color.violet} size={16} />
+                                <Icon name="people-outline" tint={seasonal.accent} size={16} />
                               </View>
                             )}
                           <View style={styles.sheetRowCopy}>
@@ -726,7 +728,7 @@ function InboxContent() {
                           <Strong style={styles.rowTitle}>{contact.name}</Strong>
                           <Quiet style={styles.rowSub}>{contact.phone_number}</Quiet>
                         </View>
-                        <Icon name="call-outline" size={18} tint={color.violet} />
+                        <Icon name="call-outline" size={18} tint={seasonal.accent} />
                       </Pressable>
                     )) : (
                       <View style={styles.sheetEmpty}>
