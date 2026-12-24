@@ -463,10 +463,10 @@ export function DaybookRealMap({
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.96} />
-              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : '#F1E8F5'} stopOpacity={seasonal.isChristmas ? 0.3 : 0.42} />
+              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA'} stopOpacity={seasonal.isChristmas ? 0.3 : 0.42} />
               <Stop offset="50%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
-              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.34} />
+              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.28} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#daybook-real-fade)" />
