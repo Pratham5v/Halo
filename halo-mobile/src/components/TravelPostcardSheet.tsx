@@ -322,10 +322,10 @@ export function TravelPostcardSheet({
         >
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>
+              <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>
                 {winterFrame ? "WINTER '26 POSTCARD" : 'DAILY POSTCARD'}
               </Text>
-              <Text style={styles.headline}>Send a moment.</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Send a moment.</Text>
             </View>
             <Pressable
               onPress={onClose}
@@ -360,7 +360,7 @@ export function TravelPostcardSheet({
                           style={styles.photoPill}
                         >
                           <TravelGlyph name="camera" tint={color.ink} size={13} />
-                          <Text style={styles.photoPillText}>Camera</Text>
+                          <Text maxFontSizeMultiplier={1.12} style={styles.photoPillText}>Camera</Text>
                         </Pressable>
                         <Pressable
                           onPress={() => void handlePickPhoto('library')}
@@ -368,7 +368,7 @@ export function TravelPostcardSheet({
                           style={styles.photoPill}
                         >
                           <Icon name="image-outline" tint={color.ink} size={13} />
-                          <Text style={styles.photoPillText}>Library</Text>
+                          <Text maxFontSizeMultiplier={1.12} style={styles.photoPillText}>Library</Text>
                         </Pressable>
                       </View>
                       <Pressable
@@ -407,10 +407,10 @@ export function TravelPostcardSheet({
                         />
                       </View>
                       <View style={styles.photoEmptyCopy}>
-                        <Text style={[styles.photoEmptyTitle, { color: color.ink }]}>
+                        <Text maxFontSizeMultiplier={1.1} style={[styles.photoEmptyTitle, { color: color.ink }]}>
                           Add a snapshot
                         </Text>
-                        <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
+                        <Text maxFontSizeMultiplier={1.2} style={styles.photoEmptySub}>Optional · one calm photo</Text>
                       </View>
                     </Pressable>
                     <View style={styles.photoSourceRow}>
@@ -428,12 +428,11 @@ export function TravelPostcardSheet({
                           tint={winterFrame ? '#9B7526' : palette.mistInk}
                           size={15}
                         />
-                        <Text
+                        <Text maxFontSizeMultiplier={1.2}
                           style={[
                             styles.photoSourceText,
                             { color: winterFrame ? '#7E5D1A' : palette.mistInk },
-                          ]}
-                        >
+                          ]}>
                           Take photo
                         </Text>
                       </Pressable>
@@ -451,12 +450,11 @@ export function TravelPostcardSheet({
                           tint={winterFrame ? '#9B7526' : palette.mistInk}
                           size={15}
                         />
-                        <Text
+                        <Text maxFontSizeMultiplier={1.2}
                           style={[
                             styles.photoSourceText,
                             { color: winterFrame ? '#7E5D1A' : palette.mistInk },
-                          ]}
-                        >
+                          ]}>
                           Library
                         </Text>
                       </Pressable>
@@ -468,7 +466,7 @@ export function TravelPostcardSheet({
                   {winterFrame ? (
                     <View style={styles.winterTopRow}>
                       <View style={styles.winterMetaCol}>
-                        <Text style={[styles.stampText, styles.stampTextWinter]} numberOfLines={1}>
+                        <Text maxFontSizeMultiplier={1.2} style={[styles.stampText, styles.stampTextWinter]} numberOfLines={1}>
                           {senderName.toUpperCase()} · {timeChip.toUpperCase()}
                         </Text>
                         {areaLabel ? (
@@ -487,13 +485,12 @@ export function TravelPostcardSheet({
                               tint={includeArea ? palette.mistInk : color.muted}
                               size={11}
                             />
-                            <Text
+                            <Text maxFontSizeMultiplier={1.12}
                               numberOfLines={1}
                               style={[
                                 styles.areaPillText,
                                 { color: includeArea ? palette.mistInk : color.muted },
-                              ]}
-                            >
+                              ]}>
                               {includeArea ? areaLabel : 'Area hidden'}
                             </Text>
                           </Pressable>
@@ -503,7 +500,7 @@ export function TravelPostcardSheet({
                     </View>
                   ) : (
                     <View style={styles.stampRow}>
-                      <Text style={styles.stampText} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.stampText} numberOfLines={1}>
                         {senderName.toUpperCase()} · {timeChip.toUpperCase()}
                       </Text>
                       {areaLabel ? (
@@ -521,13 +518,12 @@ export function TravelPostcardSheet({
                             tint={includeArea ? palette.mistInk : color.muted}
                             size={11}
                           />
-                          <Text
+                          <Text maxFontSizeMultiplier={1.12}
                             numberOfLines={1}
                             style={[
                               styles.areaPillText,
                               { color: includeArea ? palette.mistInk : color.muted },
-                            ]}
-                          >
+                            ]}>
                             {includeArea ? areaLabel : 'Area hidden'}
                           </Text>
                         </Pressable>
@@ -568,13 +564,13 @@ export function TravelPostcardSheet({
             {/* Quick Moments + Save custom */}
             <View style={styles.section}>
               <View style={styles.sectionHead}>
-                <Text style={styles.sectionLabel}>QUICK MOMENTS</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>QUICK MOMENTS</Text>
                 {canSaveCustomMoment ? (
                   <Pressable
                     onPress={() => void handleSaveCustomMoment()}
                     accessibilityRole="button"
                   >
-                    <Text style={[styles.saveLink, { color: palette.accent }]}>
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.saveLink, { color: palette.accent }]}>
                       + Save “{cleanMoment.slice(0, 18)}{cleanMoment.length > 18 ? '…' : ''}”
                     </Text>
                   </Pressable>
@@ -601,7 +597,7 @@ export function TravelPostcardSheet({
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                       >
-                        <Text style={[styles.chipText, active && { color: color.white }]}>
+                        <Text maxFontSizeMultiplier={1.12} style={[styles.chipText, active && { color: color.white }]}>
                           {item}
                         </Text>
                       </Pressable>
@@ -611,7 +607,7 @@ export function TravelPostcardSheet({
                           accessibilityLabel={`Remove saved moment ${item}`}
                           style={styles.chipRemove}
                         >
-                          <Text style={[styles.chipRemoveText, active && { color: color.white }]}>
+                          <Text maxFontSizeMultiplier={1.12} style={[styles.chipRemoveText, active && { color: color.white }]}>
                             ×
                           </Text>
                         </Pressable>
@@ -647,7 +643,7 @@ export function TravelPostcardSheet({
                 </Quiet>
               </View>
               <View style={[styles.editPill, { backgroundColor: palette.mist }]}>
-                <Text style={[styles.editText, { color: palette.mistInk }]}>EDIT</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.editText, { color: palette.mistInk }]}>EDIT</Text>
               </View>
             </Pressable>
 

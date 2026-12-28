@@ -172,14 +172,14 @@ export function DelhiMetroScreen() {
         >
           <Icon name="chevron-back" size={20} tint={color.ink} />
         </Pressable>
-        <Text style={styles.headerTag}>{isDubai ? 'DUBAI METRO' : 'DELHI METRO'}</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>{isDubai ? 'DUBAI METRO' : 'DELHI METRO'}</Text>
         <Pressable
           onPress={() => router.push('/sos')}
           accessibilityRole="button"
           accessibilityLabel="SOS"
           style={({ pressed }) => [styles.sosPill, pressed && { opacity: 0.8 }]}
         >
-          <Text style={styles.sosPillText}>SOS</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.sosPillText}>SOS</Text>
         </Pressable>
       </View>
 
@@ -191,7 +191,7 @@ export function DelhiMetroScreen() {
         {!active ? (
           <>
             <View style={styles.titleBlock}>
-              <Text style={styles.headline}>Plan your{'\n'}Metro ride.</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Plan your{'\n'}Metro ride.</Text>
               <Quiet style={styles.lede}>
                 Station updates, exit gates, and last-mile handoff—ready even underground.
               </Quiet>
@@ -212,7 +212,7 @@ export function DelhiMetroScreen() {
                   style={({ pressed }) => [styles.stationPickRow, pressed && { opacity: 0.7 }]}
                 >
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={styles.microLabel}>FROM</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>FROM</Text>
                     <Strong style={{ fontSize: 16.5 }}>{route?.origin.name ?? 'Select station'}</Strong>
                   </View>
                   <Icon name="chevron-forward" size={16} tint={color.muted} />
@@ -226,7 +226,7 @@ export function DelhiMetroScreen() {
                   style={({ pressed }) => [styles.stationPickRow, pressed && { opacity: 0.7 }]}
                 >
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={styles.microLabel}>TO</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>TO</Text>
                     <Strong style={{ fontSize: 16.5 }}>{route?.destination.name ?? 'Select station'}</Strong>
                   </View>
                   <Icon name="chevron-forward" size={16} tint={color.muted} />
@@ -239,13 +239,13 @@ export function DelhiMetroScreen() {
                 accessibilityLabel="Swap stations"
                 style={({ pressed }) => [styles.swapBtn, pressed && { opacity: 0.7 }]}
               >
-                <Text style={styles.swapGlyph}>⇅</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.swapGlyph}>⇅</Text>
               </Pressable>
             </View>
 
             {/* Quick Routes */}
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>Quick routes</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.sectionTitle}>Quick routes</Text>
               <View style={styles.presetWrap}>
                 {presets.map(preset => {
                   const selected = fromId === preset.fromId && toId === preset.toId;
@@ -262,7 +262,7 @@ export function DelhiMetroScreen() {
                         pressed && { opacity: 0.75 },
                       ]}
                     >
-                      <Text style={[styles.presetText, selected && styles.presetTextActive]}>
+                      <Text maxFontSizeMultiplier={1.2} style={[styles.presetText, selected && styles.presetTextActive]}>
                         {preset.label}
                       </Text>
                     </Pressable>
@@ -280,10 +280,10 @@ export function DelhiMetroScreen() {
                     <View style={styles.linePillsRow}>
                       {route.segments.map((seg, idx) => (
                         <View key={`${seg.lineId}-${idx}`} style={styles.segPillWrap}>
-                          {idx > 0 ? <Text style={styles.segArrow}>→</Text> : null}
+                          {idx > 0 ? <Text maxFontSizeMultiplier={1.2} style={styles.segArrow}>→</Text> : null}
                           <View style={[styles.linePill, { backgroundColor: seg.line.softBg }]}>
                             <View style={[styles.lineDot, { backgroundColor: seg.line.color }]} />
-                            <Text style={[styles.linePillText, { color: seg.line.textColor }]}>
+                            <Text maxFontSizeMultiplier={1.12} style={[styles.linePillText, { color: seg.line.textColor }]}>
                               {seg.line.shortName}
                             </Text>
                           </View>
@@ -297,11 +297,11 @@ export function DelhiMetroScreen() {
                       style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
                     >
                       <Icon name="locate-outline" size={13} tint={color.violet} />
-                      <Text style={styles.mapLinkText}>View map</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.mapLinkText}>View map</Text>
                     </Pressable>
                   </View>
 
-                  <Text style={styles.routeSummaryTitle}>
+                  <Text maxFontSizeMultiplier={1.1} style={styles.routeSummaryTitle}>
                     {route.totalStops} {route.totalStops === 1 ? 'stop' : 'stops'} · ~{route.estimatedMinutes} min
                   </Text>
 
@@ -313,19 +313,19 @@ export function DelhiMetroScreen() {
 
                   <View style={styles.metricsWell}>
                     <View style={styles.metricCell}>
-                      <Text style={styles.microLabel}>LAST TRAIN</Text>
+                      <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>LAST TRAIN</Text>
                       <Strong style={{ fontSize: 14 }}>{route.lastTrainSummary}</Strong>
                     </View>
                     <View style={styles.metricDivider} />
                     <View style={styles.metricCell}>
-                      <Text style={styles.microLabel}>WOMEN’S COACH</Text>
+                      <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>WOMEN’S COACH</Text>
                       <Strong style={{ fontSize: 14 }}>{coachLabel}</Strong>
                     </View>
                   </View>
 
                   <View style={styles.tipStrip}>
                     <Icon name="pin-outline" size={14} tint={color.violet} />
-                    <Text style={styles.tipText}>{route.exitTip}</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.tipText}>{route.exitTip}</Text>
                   </View>
                 </View>
               </View>
@@ -345,7 +345,7 @@ export function DelhiMetroScreen() {
                         { backgroundColor: arrived ? '#166D56' : startLineColor },
                       ]}
                     />
-                    <Text style={[styles.liveBadgeText, arrived && { color: '#166D56' }]}>
+                    <Text maxFontSizeMultiplier={1.12} style={[styles.liveBadgeText, arrived && { color: '#166D56' }]}>
                       {arrived ? 'AT DESTINATION' : `LAST PASSED · ${lastPassedAt}`}
                     </Text>
                   </View>
@@ -354,7 +354,7 @@ export function DelhiMetroScreen() {
                   </Strong>
                 </View>
 
-                <Text style={styles.liveStation}>{currentStation.name}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.liveStation}>{currentStation.name}</Text>
 
                 <Quiet style={{ fontSize: 13 }}>
                   {arrived
@@ -364,24 +364,24 @@ export function DelhiMetroScreen() {
 
                 <View style={styles.metricsWell}>
                   <View style={styles.metricCell}>
-                    <Text style={styles.microLabel}>EST. EXIT</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>EST. EXIT</Text>
                     <Strong style={{ fontSize: 14 }}>{arrived ? 'Now' : formatClockNow(remainingMinutes)}</Strong>
                   </View>
                   <View style={styles.metricDivider} />
                   <View style={styles.metricCell}>
-                    <Text style={styles.microLabel}>LAST TRAIN</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>LAST TRAIN</Text>
                     <Strong style={{ fontSize: 14 }}>{route.lastTrainSummary}</Strong>
                   </View>
                   <View style={styles.metricDivider} />
                   <View style={styles.metricCell}>
-                    <Text style={styles.microLabel}>COACH</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.microLabel}>COACH</Text>
                     <Strong style={{ fontSize: 14 }}>1st women’s</Strong>
                   </View>
                 </View>
 
                 <View style={styles.circleStrip}>
                   <Icon name="people-outline" size={14} tint={color.violet} />
-                  <Text style={styles.circleHint}>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.circleHint}>
                     {circleName} see “Last passed: {currentStation.name}”
                   </Text>
                 </View>
@@ -395,7 +395,7 @@ export function DelhiMetroScreen() {
                   <Strong style={{ fontSize: 15.5, color: '#144D3E' }}>
                     Stepped out at {route.destination.name}
                   </Strong>
-                  <Text style={styles.exitSubArrived}>{route.exitTip}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.exitSubArrived}>{route.exitTip}</Text>
                 </View>
                 <Pressable
                   onPress={() => router.push('/plan-journey')}
@@ -409,14 +409,14 @@ export function DelhiMetroScreen() {
             ) : nearExit ? (
               <View style={styles.exitCardSoon}>
                 <TravelGlyph name="check" tint="#8C5314" size={15} />
-                <Text style={styles.exitSubSoon}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.exitSubSoon}>
                   Exit in <Strong style={{ fontSize: 13.5, color: '#6E3E0B' }}>{remainingStops} {remainingStops === 1 ? 'stop' : 'stops'}</Strong>. {route.exitTip}
                 </Text>
               </View>
             ) : isInterchangeHere ? (
               <View style={styles.interchangeBanner}>
                 <View style={[styles.lineDot, { backgroundColor: isInterchangeHere.to.color }]} />
-                <Text style={styles.interchangeBannerText}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.interchangeBannerText}>
                   Interchange here · Switch to <Strong style={{ fontSize: 13 }}>{isInterchangeHere.to.name}</Strong>
                 </Text>
               </View>
@@ -426,7 +426,7 @@ export function DelhiMetroScreen() {
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeadRow}>
                 <View style={{ gap: 1 }}>
-                  <Text style={styles.sectionTitle}>Route &amp; interchanges</Text>
+                  <Text maxFontSizeMultiplier={1.1} style={styles.sectionTitle}>Route &amp; interchanges</Text>
                   <Quiet style={{ fontSize: 12 }}>
                     {route.totalStops} stops · ~{route.estimatedMinutes} min
                   </Quiet>
@@ -438,7 +438,7 @@ export function DelhiMetroScreen() {
                   style={({ pressed }) => [styles.mapLinkPill, pressed && { opacity: 0.72 }]}
                 >
                   <Icon name="locate-outline" size={13} tint={color.violet} />
-                  <Text style={styles.mapLinkText}>View map</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.mapLinkText}>View map</Text>
                 </Pressable>
               </View>
 
@@ -479,18 +479,17 @@ export function DelhiMetroScreen() {
                       </View>
                       <View style={[styles.railCopy, !last && { paddingBottom: 12 }]}>
                         <View style={styles.railNameRow}>
-                          <Text
+                          <Text maxFontSizeMultiplier={1.2}
                             style={[
                               styles.railName,
                               current && { fontFamily: 'DMSans_700Bold', color: color.ink },
                               passed && { color: color.muted },
-                            ]}
-                          >
+                            ]}>
                             {station.name}
                           </Text>
                           {interchange ? (
                             <View style={[styles.xferPill, { backgroundColor: interchange.to.softBg }]}>
-                              <Text style={[styles.xferText, { color: interchange.to.textColor }]}>
+                              <Text maxFontSizeMultiplier={1.2} style={[styles.xferText, { color: interchange.to.textColor }]}>
                                 Switch · {interchange.to.shortName}
                               </Text>
                             </View>
@@ -508,7 +507,7 @@ export function DelhiMetroScreen() {
 
         {/* Helplines Section (Halo-native panel) */}
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>Helplines &amp; safety</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.sectionTitle}>Helplines &amp; safety</Text>
           <View style={styles.panelCardTight}>
             {helplines.map((item, idx) => (
               <Pressable
@@ -526,7 +525,7 @@ export function DelhiMetroScreen() {
                 </View>
                 <View style={styles.callBadge}>
                   <Icon name="call-outline" size={13} tint={color.violet} />
-                  <Text style={styles.callBadgeText}>{item.number}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.callBadgeText}>{item.number}</Text>
                 </View>
               </Pressable>
             ))}

@@ -134,7 +134,7 @@ function TravelPhrasesContent({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.headline}>Say it for me.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Say it for me.</Text>
         </View>
 
         <ScrollView
@@ -159,7 +159,7 @@ function TravelPhrasesContent({
                   pressed && { opacity: 0.78 },
                 ]}
               >
-                <Text style={[styles.categoryText, active && { color: color.white }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.categoryText, active && { color: color.white }]}>
                   {cat.label}
                 </Text>
               </Pressable>
@@ -169,9 +169,9 @@ function TravelPhrasesContent({
 
         {featured ? (
           <View style={styles.heroCard}>
-            <Text style={styles.langTag}>{countryPack.languageName.toUpperCase()}</Text>
-            <Text style={styles.heroPhrase}>{featured.local}</Text>
-            <Text style={styles.heroEnglish}>{featured.english}</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.langTag}>{countryPack.languageName.toUpperCase()}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.heroPhrase}>{featured.local}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.heroEnglish}>{featured.english}</Text>
             <Quiet style={styles.heroPhonetic}>{featured.phonetic}</Quiet>
             <View style={styles.heroActions}>
               <Pressable
@@ -213,7 +213,7 @@ function TravelPhrasesContent({
 
         {secondary.length > 0 ? (
           <View style={styles.moreSection}>
-            <Text style={styles.sectionLabel}>
+            <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>
               ALSO FOR {availableCategories.find(c => c.id === activeCategory)?.label.toUpperCase()}
             </Text>
             <View style={styles.listPanel}>
@@ -253,7 +253,7 @@ function TravelPhrasesContent({
       >
         <SafeAreaView edges={['top', 'bottom']} style={styles.fullModal}>
           <View style={styles.fullTop}>
-            <Text style={styles.langTag}>{countryPack.languageName.toUpperCase()}</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.langTag}>{countryPack.languageName.toUpperCase()}</Text>
             <Pressable
               onPress={() => setFullScreenPhrase(null)}
               accessibilityRole="button"
@@ -265,9 +265,9 @@ function TravelPhrasesContent({
 
           {fullScreenPhrase ? (
             <View style={styles.fullBody}>
-              <Text style={styles.fullPhrase}>{fullScreenPhrase.local}</Text>
-              <Text style={styles.fullEnglish}>{fullScreenPhrase.english}</Text>
-              <Text style={styles.fullPhonetic}>{fullScreenPhrase.phonetic}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.fullPhrase}>{fullScreenPhrase.local}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.fullEnglish}>{fullScreenPhrase.english}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.fullPhonetic}>{fullScreenPhrase.phonetic}</Text>
               <View style={styles.fullAudioRow}>
                 <Pressable
                   onPress={() => {

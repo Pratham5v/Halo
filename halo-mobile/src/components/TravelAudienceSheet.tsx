@@ -127,8 +127,8 @@ export function TravelAudienceSheet({
 
           <View style={styles.headerRow}>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>TRIP UPDATES</Text>
-              <Text style={styles.title}>Who’s in the loop?</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>TRIP UPDATES</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.title}>Who’s in the loop?</Text>
               <Quiet style={styles.sub}>
                 Pick circles of care, individual contacts, or both.
               </Quiet>
@@ -151,7 +151,7 @@ export function TravelAudienceSheet({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.sectionLabel}>CIRCLES OF CARE</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>CIRCLES OF CARE</Text>
             {audience.availableCircles.length ? (
               <View style={styles.panel}>
                 {audience.availableCircles.map((circle, index) => {
@@ -206,7 +206,7 @@ export function TravelAudienceSheet({
             )}
 
             <View style={styles.contactsHeader}>
-              <Text style={styles.sectionLabel}>INDIVIDUAL CONTACTS</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>INDIVIDUAL CONTACTS</Text>
               <Pressable
                 onPress={() => {
                   setError(null);
@@ -224,7 +224,7 @@ export function TravelAudienceSheet({
                   size={14}
                   tint={palette.mistInk}
                 />
-                <Text style={[styles.addInlineText, { color: palette.mistInk }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.addInlineText, { color: palette.mistInk }]}>
                   {addingContact ? 'Cancel' : 'Add contact'}
                 </Text>
               </Pressable>

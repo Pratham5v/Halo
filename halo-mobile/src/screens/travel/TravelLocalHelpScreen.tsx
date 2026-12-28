@@ -112,7 +112,7 @@ export function TravelLocalHelpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.headline}>Help in {countryPack.name}.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Help in {countryPack.name}.</Text>
           {isOffline ? (
             <Quiet style={{ fontSize: 13 }}>
               Offline · Showing saved numbers and cached places.
@@ -121,7 +121,7 @@ export function TravelLocalHelpScreen() {
         </View>
 
         <View style={styles.emergencyCard}>
-          <Text style={styles.emergencyNumber}>{countryPack.emergencyNumber}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.emergencyNumber}>{countryPack.emergencyNumber}</Text>
           <Quiet style={styles.emergencySummary}>{countryPack.emergencySummary}</Quiet>
           <Pressable
             onPress={() => callNumber(countryPack.emergencyNumber)}
@@ -144,8 +144,8 @@ export function TravelLocalHelpScreen() {
             <TravelGlyph name="pin" tint={palette.mistInk} size={17} />
           </View>
           <View style={styles.spotCopy}>
-            <Text style={styles.spotEyebrow}>Your location, to read out</Text>
-            <Text style={styles.spotValue} numberOfLines={2}>
+            <Text maxFontSizeMultiplier={1.12} style={styles.spotEyebrow}>Your location, to read out</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.spotValue} numberOfLines={2}>
               {spotLabel}
             </Text>
           </View>
@@ -154,13 +154,13 @@ export function TravelLocalHelpScreen() {
             accessibilityRole="button"
             style={styles.copyBtn}
           >
-            <Text style={[styles.copyText, { color: palette.accent }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.copyText, { color: palette.accent }]}>
               {copied ? 'Copied' : 'Copy'}
             </Text>
           </Pressable>
         </View>
 
-        <Text style={styles.sectionLabel}>NEARBY</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>NEARBY</Text>
 
         <View style={styles.listPanel}>
           {countryPack.embassy ? (

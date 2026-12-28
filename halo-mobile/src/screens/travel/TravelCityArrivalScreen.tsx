@@ -80,13 +80,13 @@ export function TravelCityArrivalScreen() {
       >
         <View style={[styles.badge, { backgroundColor: palette.mist }]}>
           <TravelGlyph name="check" tint={palette.mistInk} size={13} />
-          <Text style={[styles.badgeText, { color: palette.mistInk }]}>
+          <Text maxFontSizeMultiplier={1.12} style={[styles.badgeText, { color: palette.mistInk }]}>
             {tripScope === 'abroad' ? `Welcome to ${countryPack.name}` : 'Reached destination'}
           </Text>
         </View>
 
         <View style={styles.titleBlock}>
-          <Text style={styles.headline}>Welcome to {destinationPlace.name}.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Welcome to {destinationPlace.name}.</Text>
           <Quiet style={styles.lede}>
             Your local essentials are ready. Let trusted people know you’ve landed safely whenever you’d like.
           </Quiet>
@@ -98,7 +98,7 @@ export function TravelCityArrivalScreen() {
               <TravelGlyph name="rest" tint={palette.mistInk} size={17} />
             </View>
             <View style={styles.factCopy}>
-              <Text style={styles.factLabel}>Local time</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.factLabel}>Local time</Text>
               <Strong style={styles.factValue}>{clocks.localTime}</Strong>
               {tripScope === 'abroad' ? (
                 <Quiet style={{ fontSize: 12.5 }}>
@@ -113,7 +113,7 @@ export function TravelCityArrivalScreen() {
               <TravelGlyph name="phone" tint={palette.mistInk} size={17} />
             </View>
             <View style={styles.factCopy}>
-              <Text style={styles.factLabel}>Emergency number</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.factLabel}>Emergency number</Text>
               <Strong style={styles.factValue}>{countryPack.emergencyNumber}</Strong>
               <Quiet style={{ fontSize: 12.5 }}>{countryPack.emergencySummary}</Quiet>
             </View>
@@ -124,9 +124,9 @@ export function TravelCityArrivalScreen() {
               <TravelGlyph name="home" tint={palette.mistInk} size={17} />
             </View>
             <View style={styles.factCopy}>
-              <Text style={styles.factLabel}>Saved stay</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.factLabel}>Saved stay</Text>
               <Strong style={styles.factValue}>{stayPlace.name}</Strong>
-              <Text style={styles.factSub} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.factSub} numberOfLines={1}>
                 {stayPlace.address}
               </Text>
             </View>
@@ -152,7 +152,7 @@ export function TravelCityArrivalScreen() {
         {audience.peopleCount > 0 ? (
           <Pressable accessibilityRole="button" disabled={busy}
             onPress={() => void handleArriveAndNotify()} style={styles.skipBtn}>
-            <Text style={[styles.skipText, { color: palette.accent }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.skipText, { color: palette.accent }]}>
               Send arrival update to {audience.shortTitle}
             </Text>
           </Pressable>
@@ -162,7 +162,7 @@ export function TravelCityArrivalScreen() {
             accessibilityRole="button"
             style={styles.skipBtn}
           >
-            <Text style={styles.skipText}>Open Daybook</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.skipText}>Open Daybook</Text>
           </Pressable>
         )}
       </View>

@@ -391,7 +391,7 @@ export function TravelDaybookScreen() {
           >
             <View style={styles.handle} />
             <View style={styles.handleCueRow}>
-              <Text style={styles.handleCueText}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.handleCueText}>
                 {expanded ? 'Show map' : isArrived ? 'Checklist & offline kit' : 'Stops & offline kit'}
               </Text>
               <View style={!expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
@@ -420,7 +420,7 @@ export function TravelDaybookScreen() {
                 }
               }}
             >
-              <Text accessibilityRole="header" style={styles.headline}>{dayHeadline}</Text>
+              <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={styles.headline}>{dayHeadline}</Text>
               {!(isArrived && isAbroad) ? (
                 <Quiet style={styles.stageSubtitle}>
                   {isArrived ? `Local time · ${clocks.localTime}`
@@ -431,9 +431,9 @@ export function TravelDaybookScreen() {
                 <Pressable accessibilityRole="button" accessibilityLabel="View local and home times"
                   onPress={() => setTimesOpen(true)} style={styles.stageClock}>
                   <View style={styles.stageClockTop}>
-                    <Text numberOfLines={1} style={styles.stageClockText}>{destLabel} · {clocks.localTime}</Text>
+                    <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.stageClockText}>{destLabel} · {clocks.localTime}</Text>
                     <View style={styles.stageClockSep} />
-                    <Text numberOfLines={1} style={styles.stageClockText}>Home · {clocks.homeTime}</Text>
+                    <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.stageClockText}>Home · {clocks.homeTime}</Text>
                     <Icon name="chevron-forward" tint={palette.mistInk} size={14} />
                   </View>
                   <View style={styles.stageClockStatus}>
@@ -443,13 +443,12 @@ export function TravelDaybookScreen() {
                         { backgroundColor: clocks.goodTime ? '#1F8A68' : '#B7A9BA' },
                       ]}
                     />
-                    <Text
+                    <Text maxFontSizeMultiplier={1.1}
                       numberOfLines={1}
                       style={[
                         styles.clockStatusText,
                         { color: clocks.goodTime ? '#1F6E56' : color.muted },
-                      ]}
-                    >
+                      ]}>
                       {clocks.statusLabel} · {clocks.homeWindowLabel} home
                     </Text>
                   </View>
@@ -459,7 +458,7 @@ export function TravelDaybookScreen() {
                 onPress={() => router.push(isArrived ? '/travel-stay' : '/travel-arrival')}
                 style={({ pressed }) => [styles.stagePrimary, { backgroundColor: palette.accent }, pressed && { opacity: 0.8 }]}>
                 <TravelGlyph name={isArrived ? 'home' : 'check'} tint={color.white} size={19} />
-                <Text style={styles.stagePrimaryText}>
+                <Text maxFontSizeMultiplier={1.12} style={styles.stagePrimaryText}>
                   {isArrived
                     ? eveningPromptActive
                       ? 'Get home safe'
@@ -576,12 +575,11 @@ export function TravelDaybookScreen() {
                           },
                         ]}
                       >
-                        <Text
+                        <Text maxFontSizeMultiplier={1.2}
                           style={[
                             styles.stepNumText,
                             { color: isCurrent ? color.white : palette.mistInk },
-                          ]}
-                        >
+                          ]}>
                           {idx + 1}
                         </Text>
                       </View>
@@ -589,12 +587,11 @@ export function TravelDaybookScreen() {
                         <Strong style={styles.stopRowTitle}>{stop.title}</Strong>
                         <Quiet style={styles.stopRowSub}>{stop.statusLine}</Quiet>
                       </View>
-                      <Text
+                      <Text maxFontSizeMultiplier={1.1}
                         style={[
                           styles.stopRowEta,
                           { color: stop.arrived_at ? '#16745D' : isCurrent ? palette.accent : color.muted },
-                        ]}
-                      >
+                        ]}>
                         {stop.arrived_at ? 'Arrived ✓' : stop.etaLabel}
                       </Text>
                     </Pressable>
@@ -604,7 +601,7 @@ export function TravelDaybookScreen() {
 
 
               <View style={styles.sectionDivider} />
-              <Text style={styles.essentialsHeading}>Trip essentials</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.essentialsHeading}>Trip essentials</Text>
               {([
                 { label: 'My places', detail: stayPlace.name, route: '/travel-places', glyph: 'home' },
                 { label: 'Trip docs', detail: 'Documents on this phone', route: '/travel-docs', glyph: 'lock' },
@@ -623,7 +620,7 @@ export function TravelDaybookScreen() {
                 </Pressable>
               ))}
               <View style={styles.sectionDivider} />
-              <Text style={styles.essentialsHeading}>Sharing &amp; reminders</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.essentialsHeading}>Sharing &amp; reminders</Text>
               {([
                 { label: 'Trip sharing', detail: audience.title, glyph: 'route', action: () => setAudienceOpen(true) },
                 { label: 'Calling & “I’m OK” times', detail: dailyCheckinEnabled ? `Reminder at ${formatClockLabel(dailyCheckinHour, 0)}` : 'Daily reminder off', glyph: 'rest', action: () => setTimesOpen(true) },

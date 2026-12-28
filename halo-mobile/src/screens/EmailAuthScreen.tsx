@@ -50,7 +50,7 @@ export function EmailAuthScreen() {
           >
             <Icon name="chevron-back" size={20} tint={color.ink} />
           </Pressable>
-          <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.brand}>halo<Text maxFontSizeMultiplier={1.2} style={{ color: color.violet }}>.</Text></Text>
           <View style={{ width: 38 }} />
         </View>
 

@@ -74,10 +74,10 @@ export function TravelTimesSheet({
       <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>
+            <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>
               {isAbroad ? 'CALLING & CHECK-IN' : 'DAILY CHECK-IN'}
             </Text>
-            <Text style={styles.headline}>
+            <Text maxFontSizeMultiplier={1.1} style={styles.headline}>
               {isAbroad ? 'Stay in touch.' : 'Daily “I’m OK”.'}
             </Text>
           </View>
@@ -104,14 +104,14 @@ export function TravelTimesSheet({
 
               <View style={styles.stepperGrid}>
                 <View style={styles.stepperBox}>
-                  <Text style={styles.stepLabel}>FROM (HOME)</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.stepLabel}>FROM (HOME)</Text>
                   <View style={styles.stepperRow}>
                     <Pressable
                       onPress={() => setStartHour(h => wrapHour(h - 1))}
                       accessibilityLabel="Earlier start hour"
                       style={styles.stepBtn}
                     >
-                      <Text style={styles.stepGlyph}>−</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>−</Text>
                     </Pressable>
                     <Strong style={styles.stepValue}>{formatCompactHour(startHour)}</Strong>
                     <Pressable
@@ -119,20 +119,20 @@ export function TravelTimesSheet({
                       accessibilityLabel="Later start hour"
                       style={styles.stepBtn}
                     >
-                      <Text style={styles.stepGlyph}>+</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>+</Text>
                     </Pressable>
                   </View>
                 </View>
 
                 <View style={styles.stepperBox}>
-                  <Text style={styles.stepLabel}>UNTIL (HOME)</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.stepLabel}>UNTIL (HOME)</Text>
                   <View style={styles.stepperRow}>
                     <Pressable
                       onPress={() => setEndHour(h => wrapHour(h - 1))}
                       accessibilityLabel="Earlier end hour"
                       style={styles.stepBtn}
                     >
-                      <Text style={styles.stepGlyph}>−</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>−</Text>
                     </Pressable>
                     <Strong style={styles.stepValue}>{formatCompactHour(endHour)}</Strong>
                     <Pressable
@@ -140,7 +140,7 @@ export function TravelTimesSheet({
                       accessibilityLabel="Later end hour"
                       style={styles.stepBtn}
                     >
-                      <Text style={styles.stepGlyph}>+</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>+</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -148,7 +148,7 @@ export function TravelTimesSheet({
 
               <View style={[styles.conversionStrip, { backgroundColor: palette.mist }]}>
                 <TravelGlyph name="rest" tint={palette.mistInk} size={15} />
-                <Text style={[styles.conversionText, { color: palette.mistInk }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.conversionText, { color: palette.mistInk }]}>
                   In {destinationPlace.name}, that’s{' '}
                   <Strong style={{ fontSize: 13, color: palette.mistInk }}>
                     {localStart} – {localEnd}
@@ -183,14 +183,14 @@ export function TravelTimesSheet({
 
             {reminderOn ? (
               <View style={styles.timePickerBox}>
-                <Text style={styles.stepLabel}>REMIND ME AT ({destinationPlace.name.toUpperCase()})</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.stepLabel}>REMIND ME AT ({destinationPlace.name.toUpperCase()})</Text>
                 <View style={styles.stepperRowWide}>
                   <Pressable
                     onPress={() => setReminderHour(h => Math.max(7, h - 1))}
                     accessibilityLabel="Earlier reminder time"
                     style={styles.stepBtn}
                   >
-                    <Text style={styles.stepGlyph}>−</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>−</Text>
                   </Pressable>
                   <Strong style={styles.reminderValue}>
                     {formatClockLabel(reminderHour, 0)}
@@ -200,7 +200,7 @@ export function TravelTimesSheet({
                     accessibilityLabel="Later reminder time"
                     style={styles.stepBtn}
                   >
-                    <Text style={styles.stepGlyph}>+</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>+</Text>
                   </Pressable>
                 </View>
               </View>

@@ -14,6 +14,7 @@ import {
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../../inbox-unread';
+import { FONT_SCALE } from '../../layout';
 import { useSeasonalTheme } from '../../seasonal-theme';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
@@ -162,7 +163,7 @@ function AnimatedTabBar({
         styles.customBar,
         {
           backgroundColor: barBg,
-          height: 68 + bottom + Math.max(0, fontScale - 1) * 18,
+          height: 64 + bottom + Math.max(0, Math.min(fontScale, FONT_SCALE.chrome) - 1) * 14,
           paddingBottom: Math.max(6, bottom),
         },
       ]}
@@ -204,7 +205,13 @@ function AnimatedTabBar({
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, { color: focused ? accent : color.muted }]}>
+            <Text
+              maxFontSizeMultiplier={FONT_SCALE.chrome}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+              style={[styles.label, { color: focused ? accent : color.muted }]}
+            >
               {tab.title}
             </Text>
           </Pressable>

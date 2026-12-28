@@ -103,7 +103,7 @@ export function ChatInfoView({
           ) : (
             <Avatar name={avatarName ?? title} size={78} />
           )}
-          <Text style={s.heroName}>{title}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={s.heroName}>{title}</Text>
           <Quiet style={s.heroSub}>
             {isGroup && circle
               ? `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'} · Halo Circle`

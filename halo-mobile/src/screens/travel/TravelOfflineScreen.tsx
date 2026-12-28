@@ -162,8 +162,8 @@ export function TravelOfflineScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>TRIP ESSENTIALS</Text>
-          <Text style={styles.headline}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>TRIP ESSENTIALS</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>
             {offlineSaved ? 'Ready offline.' : 'Save for offline.'}
           </Text>
           <Quiet style={styles.lede}>
@@ -210,12 +210,11 @@ export function TravelOfflineScreen() {
                       !offlineSaved && { backgroundColor: palette.mist },
                     ]}
                   >
-                    <Text
+                    <Text maxFontSizeMultiplier={1.2}
                       style={[
                         styles.savedText,
                         !offlineSaved && { color: palette.mistInk },
-                      ]}
-                    >
+                      ]}>
                       {item.status}
                     </Text>
                   </View>
@@ -251,7 +250,7 @@ export function TravelOfflineScreen() {
                           ]}
                         >
                           <TravelGlyph name="navigation" tint={palette.accent} size={14} />
-                          <Text style={[styles.miniActionText, { color: palette.accent }]}>
+                          <Text maxFontSizeMultiplier={1.2} style={[styles.miniActionText, { color: palette.accent }]}>
                             Maps
                           </Text>
                         </Pressable>
@@ -265,10 +264,10 @@ export function TravelOfflineScreen() {
                             accessibilityRole="button"
                             style={({ pressed }) => [styles.numberRow, pressed && { opacity: 0.72 }]}
                           >
-                            <Text style={styles.numberLabel}>{entry.label}</Text>
+                            <Text maxFontSizeMultiplier={1.12} style={styles.numberLabel}>{entry.label}</Text>
                             <View style={styles.numberPill}>
                               <TravelGlyph name="phone" tint={palette.accent} size={13} />
-                              <Text style={[styles.numberValue, { color: palette.accent }]}>
+                              <Text maxFontSizeMultiplier={1.2} style={[styles.numberValue, { color: palette.accent }]}>
                                 {entry.number}
                               </Text>
                             </View>
@@ -295,7 +294,7 @@ export function TravelOfflineScreen() {
                 <Quiet style={styles.kitSub}>{medicalIdSummaryLine(medicalId)}</Quiet>
               </View>
               <View style={[styles.savedPill, { backgroundColor: '#FAE9E5' }]}>
-                <Text style={[styles.savedText, { color: '#AE301D' }]}>View</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.savedText, { color: '#AE301D' }]}>View</Text>
               </View>
             </Pressable>
           </View>
@@ -316,7 +315,7 @@ export function TravelOfflineScreen() {
                 </Quiet>
               </View>
               <View style={[styles.savedPill, { backgroundColor: palette.mist }]}>
-                <Text style={[styles.savedText, { color: palette.mistInk }]}>Open</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.savedText, { color: palette.mistInk }]}>Open</Text>
               </View>
             </Pressable>
           </View>
@@ -339,7 +338,7 @@ export function TravelOfflineScreen() {
                 </Quiet>
               </View>
               <View style={[styles.savedPill, { backgroundColor: docsCount > 0 ? '#E4F2ED' : palette.mist }]}>
-                <Text style={[styles.savedText, { color: docsCount > 0 ? '#16745D' : palette.mistInk }]}>
+                <Text maxFontSizeMultiplier={1.12} style={[styles.savedText, { color: docsCount > 0 ? '#16745D' : palette.mistInk }]}>
                   {docsCount > 0 ? 'View' : 'Add'}
                 </Text>
               </View>
@@ -348,7 +347,7 @@ export function TravelOfflineScreen() {
         </View>
 
         <View style={styles.noteStrip}>
-          <Text style={styles.noteText}>
+          <Text maxFontSizeMultiplier={1.2} style={styles.noteText}>
             Live location updates and messages need a connection. Calls depend on cellular service.
           </Text>
         </View>

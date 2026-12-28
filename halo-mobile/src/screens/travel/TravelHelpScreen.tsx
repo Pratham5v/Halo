@@ -72,8 +72,8 @@ export function TravelHelpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>NEED A HAND?</Text>
-          <Text style={styles.headline}>What’s going on?</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>NEED A HAND?</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>What’s going on?</Text>
           <Quiet style={styles.lede}>Pick one. We’ll walk you through it.</Quiet>
         </View>
 
@@ -102,7 +102,7 @@ export function TravelHelpScreen() {
               <Icon name="people-outline" tint={palette.mistInk} size={17} />
             </View>
           )}
-          <Text style={styles.reassureText}>
+          <Text maxFontSizeMultiplier={1.2} style={styles.reassureText}>
             <Strong style={{ fontSize: 13.5 }}>
               {audience.peopleCount > 0 ? `${audience.title} hear first,` : 'You stay in control,'}
             </Strong>{' '}

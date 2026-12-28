@@ -5,6 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { NearbyTravelPlace } from '../api';
 import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
+import { useResponsiveLayout } from '../layout';
 import { TravelMapCanvas, hasTravelRealMaps } from './TravelRealMap';
 import { Icon, Strong, color } from './ui';
 
@@ -179,6 +180,7 @@ export function TravelHeader({
   onSos?: () => void;
   onModePress?: () => void;
 }) {
+  const { narrow } = useResponsiveLayout();
   const formatTag = (raw: string) =>
     raw
       .toLowerCase()
@@ -191,11 +193,11 @@ export function TravelHeader({
       hitSlop={8}
       style={({ pressed }) => [styles.modeLabelTap, pressed && { opacity: 0.65 }]}
     >
-      <Text style={styles.modeText}>{formatTag(modeTag)}</Text>
+      <Text maxFontSizeMultiplier={1.12} style={styles.modeText}>{formatTag(modeTag)}</Text>
       <Icon name="chevron-down" size={13} tint={color.muted} />
     </Pressable>
   ) : (
-    <Text style={styles.modeText}>{formatTag(modeTag)}</Text>
+    <Text maxFontSizeMultiplier={1.12} style={styles.modeText}>{formatTag(modeTag)}</Text>
   );
 
   return (
@@ -214,8 +216,8 @@ export function TravelHeader({
             {label}
           </>
         ) : (
-          <Text style={styles.brand}>
-            halo<Text style={{ color: palette.accent }}>.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={[styles.brand, narrow && { fontSize: 33, lineHeight: 40, letterSpacing: -1.6 }]}>
+            halo<Text maxFontSizeMultiplier={1.2} style={{ color: palette.accent }}>.</Text>
           </Text>
         )}
       </View>
@@ -226,9 +228,9 @@ export function TravelHeader({
             onPress={onSos}
             accessibilityRole="button"
             accessibilityLabel="SOS"
-            style={({ pressed }) => [styles.sosBtn, pressed && styles.sosPressed]}
+            style={({ pressed }) => [styles.sosBtn, narrow && { minWidth: 74, height: 42, paddingHorizontal: 14 }, pressed && styles.sosPressed]}
           >
-            <Text style={styles.sosLabel}>SOS</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.sosLabel, narrow && { fontSize: 15, lineHeight: 20, letterSpacing: 1.3 }]}>SOS</Text>
           </Pressable>
         ) : null}
       </View>
@@ -332,11 +334,11 @@ export const MiniTripMap = memo(function MiniTripMap({
       />
       {!destinationOnly && fromLabel ? (
         <View style={[styles.mapCornerLabel, { left: 8, bottom: 8 }]}>
-          <Text style={styles.mapCornerText}>{fromLabel.toUpperCase()}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.mapCornerText}>{fromLabel.toUpperCase()}</Text>
         </View>
       ) : null}
       <View style={[styles.mapCornerLabel, { right: 8, top: 8 }]}>
-        <Text style={styles.mapCornerText}>
+        <Text maxFontSizeMultiplier={1.2} style={styles.mapCornerText}>
           {destinationOnly ? `IN ${toLabel.toUpperCase()}` : toLabel.toUpperCase()}
         </Text>
       </View>
@@ -425,10 +427,10 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         <Path d="M323 51v18m-9-9h18" stroke="#705D73" strokeWidth={1.6} />
       </Svg>
 
-      <Text pointerEvents="none" style={[styles.streetLabel, { left: '6%', top: '41%' }]}>C-SCHEME</Text>
-      <Text pointerEvents="none" style={[styles.streetLabel, { left: '66%', top: '48%' }]}>MI ROAD</Text>
-      <Text pointerEvents="none" style={[styles.streetLabel, { left: '24%', top: '57%' }]}>AJMERI GATE</Text>
-      <Text pointerEvents="none" style={[styles.streetLabel, { left: '68%', top: '86%' }]}>OLD CITY</Text>
+      <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { left: '6%', top: '41%' }]}>C-SCHEME</Text>
+      <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { left: '66%', top: '48%' }]}>MI ROAD</Text>
+      <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { left: '24%', top: '57%' }]}>AJMERI GATE</Text>
+      <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { left: '68%', top: '86%' }]}>OLD CITY</Text>
 
       <View style={[styles.mapPinWrap, { left: pinCoords.left, top: pinCoords.top }]}>
         <View style={[styles.mapPinCircle, { borderColor: palette.accent }]}>
@@ -437,7 +439,7 @@ export const DaybookCityMap = memo(function DaybookCityMap({
       </View>
 
       <View style={[styles.mapLandmarkTag, { left: pinCoords.labelLeft, top: pinCoords.labelTop }]}>
-        <Text style={styles.mapLandmarkText}>{activeStopLabel}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.mapLandmarkText}>{activeStopLabel}</Text>
       </View>
     </>
   );
@@ -460,11 +462,11 @@ export const DaybookCityMap = memo(function DaybookCityMap({
       <View style={styles.tripMetaRow}>
         <View style={styles.tripMetaPill}>
           <View style={[styles.tripDot, { backgroundColor: palette.accent }]} />
-          <Text style={styles.tripMetaText}>{dayPill}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.tripMetaText}>{dayPill}</Text>
         </View>
         {!showSvgOverlays ? (
           <View style={styles.tripMetaPill}>
-            <Text numberOfLines={1} style={styles.tripMetaNextText}>
+            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.tripMetaNextText}>
               NEXT · {activeStopLabel}
             </Text>
           </View>
@@ -475,7 +477,7 @@ export const DaybookCityMap = memo(function DaybookCityMap({
         {offlineBadgeLabel ? (
           <View style={[styles.mapCaptionPill, styles.offlineCaptionPill]}>
             <View style={styles.offlineDot} />
-            <Text numberOfLines={1} style={[styles.mapCaptionText, styles.offlineCaptionText]}>
+            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.mapCaptionText, styles.offlineCaptionText]}>
               {offlineBadgeLabel}
             </Text>
           </View>
@@ -497,7 +499,7 @@ export const DaybookCityMap = memo(function DaybookCityMap({
             ]}
           >
             <TravelGlyph name="shield" tint={palette.mistInk} size={14} />
-            <Text style={[styles.needHandText, { color: palette.mistInk }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.needHandText, { color: palette.mistInk }]}>
               Need a hand?
             </Text>
           </Pressable>
@@ -558,10 +560,10 @@ export const DisruptionRouteMap = memo(function DisruptionRouteMap({
       </Svg>
       {showSvgText ? (
         <>
-          <Text pointerEvents="none" style={[styles.streetLabel, { left: 14, top: 14, color: color.muted }]}>
+          <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { left: 14, top: 14, color: color.muted }]}>
             {originLabel}
           </Text>
-          <Text pointerEvents="none" style={[styles.streetLabel, { right: 16, top: 72, color: color.muted }]}>
+          <Text maxFontSizeMultiplier={1.12} pointerEvents="none" style={[styles.streetLabel, { right: 16, top: 72, color: color.muted }]}>
             {aheadLabel}
           </Text>
         </>
@@ -582,7 +584,7 @@ export const DisruptionRouteMap = memo(function DisruptionRouteMap({
         fallback={svgFallback}
       />
       <View style={[styles.alongBadge, { borderColor: color.line }]}>
-        <Text style={styles.alongBadgeText}>{routeBadge}</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.alongBadgeText}>{routeBadge}</Text>
       </View>
     </View>
   );
@@ -732,7 +734,7 @@ export const NearbyPlacesMap = memo(function NearbyPlacesMap({
 
       <View style={styles.mapKeyPill}>
         <View style={[styles.mapKeyDot, { backgroundColor: palette.accent }]} />
-        <Text style={styles.mapKeyText}>Your location</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.mapKeyText}>Your location</Text>
       </View>
     </View>
   );
@@ -768,9 +770,9 @@ export const OfflineKitHero = memo(function OfflineKitHero({
           <Circle cx={159} cy={36} r={9} fill={palette.accent} stroke="#FFFFFF" strokeWidth={3} />
         </Svg>
       </View>
-      <Text style={styles.kitEyebrow}>DOWNLOADED</Text>
-      <Text style={styles.kitTitle}>{packTitle}</Text>
-      <Text style={styles.kitMeta}>{savedDetail}</Text>
+      <Text maxFontSizeMultiplier={1.12} style={styles.kitEyebrow}>DOWNLOADED</Text>
+      <Text maxFontSizeMultiplier={1.1} style={styles.kitTitle}>{packTitle}</Text>
+      <Text maxFontSizeMultiplier={1.1} style={styles.kitMeta}>{savedDetail}</Text>
     </View>
   );
 });

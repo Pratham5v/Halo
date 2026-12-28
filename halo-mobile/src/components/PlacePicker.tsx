@@ -276,7 +276,7 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
             editable={!lookup.busy} onSubmitEditing={search} returnKeyType="search" maxLength={160} placeholder="Place name, street or city" />
           <Button label="Search" onPress={search} disabled={lookup.busy || query.trim().length < 3} />
         </View>
-        {lookup.busy ? <Quiet><Text accessibilityLiveRegion="polite">Finding your place…</Text></Quiet> : null}
+        {lookup.busy ? <Quiet><Text maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite">Finding your place…</Text></Quiet> : null}
         <Notice text={lookup.error} />
         {settings && Platform.OS !== 'web' ? <Button label="Open location settings" variant="secondary" onPress={() => {
           void Linking.openSettings().catch(() => undefined);

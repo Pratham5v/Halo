@@ -319,7 +319,7 @@ export function HelpingHands({ onBack }: { onBack: () => void }) {
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#E4F2ED', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="people-outline" size={28} tint="#176C61" />
           </View>
-          <Text style={{ fontFamily: 'PlayfairDisplay_700Bold', fontSize: 30, lineHeight: 35, color: color.ink, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={1.1} style={{ fontFamily: 'PlayfairDisplay_700Bold', fontSize: 30, lineHeight: 35, color: color.ink, textAlign: 'center' }}>
             Helping hands.
           </Text>
           <Quiet style={{ textAlign: 'center', fontSize: 14.5, lineHeight: 21 }}>
@@ -432,7 +432,7 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
-      <View style={[styles.map, { height: Math.max(230, Math.min(390, height * 0.43)) }]}>
+      <View style={[styles.map, { height: Math.max(200, Math.min(380, height * (height < 760 ? 0.36 : 0.42))) }]}>
         <HelpingHandsMap center={center} markers={markers} onSelect={selectHelper} showUser={hasLocation} />
         <View style={styles.mapTop} pointerEvents="box-none">
           <Pressable accessibilityRole="button" accessibilityLabel="Back to SOS" onPress={onBack} style={styles.mapButton}>
@@ -445,7 +445,7 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
         </View>
         <View style={styles.mapLabel} pointerEvents="none">
           <View style={styles.liveDot} />
-          <Text style={styles.mapLabelText}>{locating ? 'Finding location' : hasLocation ? 'Around your location' : fallbackAreaLabel}</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.mapLabelText}>{locating ? 'Finding location' : hasLocation ? 'Around your location' : fallbackAreaLabel}</Text>
         </View>
       </View>
 
@@ -454,11 +454,11 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
           <View style={styles.heading}>
             <View style={styles.headingCopy}>
-              <Text style={styles.kicker}>NEARBY NETWORK</Text>
-              <Text style={styles.headline}>Helping hands.</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.kicker}>NEARBY NETWORK</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Helping hands.</Text>
               <Quiet style={styles.lede}>People and places that can help nearby.</Quiet>
             </View>
-            <View style={styles.count}><Text style={styles.countText}>{filtered.length}</Text></View>
+            <View style={styles.count}><Text maxFontSizeMultiplier={1.12} style={styles.countText}>{filtered.length}</Text></View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
@@ -466,7 +466,7 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
               const active = category === item.id;
               return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: active }}
                 onPress={() => changeCategory(item.id)} style={[styles.filter, active && styles.filterActive]}>
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
               </Pressable>;
             })}
           </ScrollView>
@@ -480,20 +480,20 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
                 <Quiet style={styles.requestSub}>Sample request only. No alert was sent.</Quiet>
               </View>
               <Pressable accessibilityRole="button" onPress={cancelRequest} style={styles.cancel}>
-                <Text style={styles.cancelText}>Cancel</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.cancelText}>Cancel</Text>
               </Pressable>
             </View>
           ) : null}
           <Notice text={notice} />
 
           <View style={styles.deckHead}>
-            <Text style={styles.deckLabel}>NEARBY OPTIONS</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.deckLabel}>NEARBY OPTIONS</Text>
             <View style={styles.pager}>
               <Pressable accessibilityRole="button" accessibilityLabel="Previous helper" disabled={selectedIndex === 0}
                 onPress={() => selectHelper(filtered[selectedIndex - 1].id)} style={[styles.pageBtn, selectedIndex === 0 && styles.disabled]}>
                 <Icon name="chevron-back" size={16} tint={color.ink} />
               </Pressable>
-              <Text style={styles.pageCount}>{selectedIndex + 1} / {filtered.length}</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.pageCount}>{selectedIndex + 1} / {filtered.length}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Next helper" disabled={selectedIndex === filtered.length - 1}
                 onPress={() => selectHelper(filtered[selectedIndex + 1].id)} style={[styles.pageBtn, selectedIndex === filtered.length - 1 && styles.disabled]}>
                 <Icon name="chevron-forward" size={16} tint={color.ink} />
@@ -520,36 +520,36 @@ function HelpingHandsSampleView({ onBack }: { onBack: () => void }) {
                       <Icon name={meta.icon} size={22} tint={color.white} />
                     </View>
                     <View style={styles.cardCopy}>
-                      <Text style={[styles.cardKicker, { color: meta.tint }]}>{CATEGORY_META[helper.category].label.toUpperCase()}</Text>
-                      <Text style={styles.cardName}>{helper.name}</Text>
+                      <Text maxFontSizeMultiplier={1.1} style={[styles.cardKicker, { color: meta.tint }]}>{CATEGORY_META[helper.category].label.toUpperCase()}</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.cardName}>{helper.name}</Text>
                     </View>
                   </View>
                   <Quiet style={styles.role}>{helper.role}</Quiet>
                   <View style={styles.facts}>
                     <View style={styles.fact}><Icon name="locate-outline" size={15} tint={meta.tint} /><Strong style={styles.factText}>{helper.distance} · {helper.eta}</Strong></View>
-                    <Text style={styles.languages}>{helper.languages}</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.languages}>{helper.languages}</Text>
                   </View>
                   <View style={styles.trustLine}>
                     <Icon name="checkmark-circle" size={14} tint={meta.tint} />
-                    <Text style={[styles.trustText, { color: meta.tint }]}>{helper.trustLine}</Text>
+                    <Text maxFontSizeMultiplier={1.1} style={[styles.trustText, { color: meta.tint }]}>{helper.trustLine}</Text>
                   </View>
                   <View style={styles.actions}>
                     <Pressable accessibilityRole="button" onPress={() => helper.isPlace ? handleDirections(helper) : isRequested ? cancelRequest() : requestHelp(helper.id)}
                       style={styles.primary}>
                       <Icon name={helper.isPlace ? 'route-outline' : 'people-outline'} size={17} tint={color.white} />
-                      <Text style={styles.primaryText}>{helper.isPlace ? 'Directions' : isRequested ? 'Cancel request' : 'Request help'}</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.primaryText}>{helper.isPlace ? 'Directions' : isRequested ? 'Cancel request' : 'Request help'}</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" onPress={() => setNotice('Sample contact only. No call was placed.')}
                       style={styles.secondary}>
                       <Icon name="call-outline" size={18} tint={color.ink} />
-                      <Text style={styles.secondaryText}>Call</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.secondaryText}>Call</Text>
                     </Pressable>
                   </View>
                 </View>
               );
             })}
           </ScrollView>
-          <Text style={styles.disclaimer}>Sample helpers and locations · Requests are simulated.</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.disclaimer}>Sample helpers and locations · Requests are simulated.</Text>
         </ScrollView>
       </View>
     </SafeAreaView>

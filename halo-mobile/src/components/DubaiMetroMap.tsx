@@ -268,7 +268,7 @@ export function DubaiMetroMapModal({
           </Pressable>
           <View style={{ alignItems: 'center' }}>
             <Strong style={{ fontSize: 15 }}>Dubai Metro network</Strong>
-            <Text style={styles.modalSub}>Offline schematic map</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.modalSub}>Offline schematic map</Text>
           </View>
           <View style={styles.iconSpacer} />
         </View>
@@ -294,7 +294,7 @@ export function DubaiMetroMapModal({
             {(Object.keys(DUBAI_METRO_LINES) as DubaiLineId[]).map(lineId => (
               <View key={lineId} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: DUBAI_METRO_LINES[lineId].color }]} />
-                <Text style={styles.legendText}>{DUBAI_METRO_LINES[lineId].name}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.legendText}>{DUBAI_METRO_LINES[lineId].name}</Text>
               </View>
             ))}
           </View>
@@ -304,21 +304,21 @@ export function DubaiMetroMapModal({
               accessibilityLabel="Zoom out"
               style={styles.zoomBtn}
             >
-              <Text style={styles.zoomGlyph}>−</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.zoomGlyph}>−</Text>
             </Pressable>
             <Pressable
               onPress={() => setZoom(1.25)}
               accessibilityLabel="Reset zoom"
               style={styles.fitBtn}
             >
-              <Text style={styles.fitText}>Fit</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.fitText}>Fit</Text>
             </Pressable>
             <Pressable
               onPress={() => setZoom(z => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
               accessibilityLabel="Zoom in"
               style={styles.zoomBtn}
             >
-              <Text style={styles.zoomGlyph}>+</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.zoomGlyph}>+</Text>
             </Pressable>
           </View>
         </View>

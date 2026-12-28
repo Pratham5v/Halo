@@ -44,20 +44,20 @@ export function Welcome() {
             </Svg>
           </View>
           <View style={[styles.gutter, styles.welcomeHeading]}>
-            <Text accessibilityRole="header" style={[styles.display, narrow && styles.displayNarrow]}>
+            <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={[styles.display, narrow && styles.displayNarrow]}>
               {work ? 'One team.\nEvery journey.' : 'Share the trip.\nGet home safe.'}
             </Text>
-            <Text style={styles.welcomeSubtitle}>{work ? 'Follow your team’s safe arrivals.' : 'No more "reached?" texts.'}</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.welcomeSubtitle}>{work ? 'Follow your team’s safe arrivals.' : 'No more "reached?" texts.'}</Text>
           </View>
           <View style={styles.mapSpace} />
           <View style={[styles.gutter, styles.welcomeCardWrap]}>
             <View style={styles.welcomeCard} >
               <Avatar name="Riya" size={48} />
               <View style={styles.welcomeCardCopy}>
-                <Text style={styles.cardTitle}>Riya is on her way</Text>
-                <Text style={styles.cardDetail}>{work ? 'Evening shift' : 'Flatmates · Live'}</Text>
+                <Text maxFontSizeMultiplier={1.1} style={styles.cardTitle}>Riya is on her way</Text>
+                <Text maxFontSizeMultiplier={1.1} style={styles.cardDetail}>{work ? 'Evening shift' : 'Flatmates · Live'}</Text>
               </View>
-              <Text style={styles.cardTime}>7:40 PM</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.cardTime}>7:40 PM</Text>
             </View>
           </View>
         </View>
@@ -67,7 +67,7 @@ export function Welcome() {
               accessibilityState={{checked: item === mode}} disabled={action.busy}
               onPress={() => { setMode(item); action.clear(); }} style={[styles.mode, mode === item && styles.selected]}>
               <Icon name={item === 'work' ? 'briefcase-outline' : 'people-outline'} size={18} tint={mode === item ? color.violet : muted}/>
-              <Text style={[styles.cardTitle,{color: mode === item ? color.violet : muted}]}>{item === 'work' ? 'Work' : 'Personal'}</Text>
+              <Text maxFontSizeMultiplier={1.1} style={[styles.cardTitle,{color: mode === item ? color.violet : muted}]}>{item === 'work' ? 'Work' : 'Personal'}</Text>
             </Pressable>)}
           </View>
           <Notice text={action.error} />
@@ -78,7 +78,7 @@ export function Welcome() {
             <Button label="Continue with email" icon="arrow-forward" onPress={() => router.push('/email-auth')} />
           ) : hasDemo ? (
             <Button label="Continue with phone" icon="arrow-forward" onPress={phoneSignIn} />
-          ) : <Text style={styles.intro}>Email sign-in is available in the configured Android app.</Text>}
+          ) : <Text maxFontSizeMultiplier={1.2} style={styles.intro}>Email sign-in is available in the configured Android app.</Text>}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -118,9 +118,9 @@ export function PhoneSignIn() {
 
   return (
     <SignInScreen title="Phone number" subtitle={mode === 'work' ? 'Work demo · Sign in as Prathmesh.' : 'Enter your mobile number to get started.'}>
-      <Text style={styles.label}>Mobile number</Text>
+      <Text maxFontSizeMultiplier={1.12} style={styles.label}>Mobile number</Text>
       <View style={[styles.field, focused && styles.focusedField]}>
-        <Text style={styles.country}>+91</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.country}>+91</Text>
         <TextInput accessibilityLabel="Mobile number" accessibilityHint="Country code plus 91"
           style={styles.phoneInput} value={phone} placeholder="Enter 10-digit number" placeholderTextColor={muted}
           keyboardType="phone-pad" autoComplete="tel-national" maxLength={10} returnKeyType="go" underlineColorAndroid="transparent"
@@ -167,7 +167,7 @@ export function VerifyCode() {
 
   return (
     <SignInScreen title="Enter your code" subtitle={`Verify +91 ${phone} to continue.`} backTo="/sign-in">
-      <Text style={styles.label}>Verification code</Text>
+      <Text maxFontSizeMultiplier={1.12} style={styles.label}>Verification code</Text>
       <View style={[styles.field, focused && styles.focusedField]}>
         <TextInput accessibilityLabel="Verification code" style={[styles.phoneInput, styles.codeInput]}
           value={code} placeholder="······" placeholderTextColor={muted} keyboardType="number-pad"
@@ -177,7 +177,7 @@ export function VerifyCode() {
           onChangeText={value => { setCode(value.replace(/\D/g, '')); action.clear(); }}
           onSubmitEditing={verify} />
       </View>
-      <Text style={styles.demoHint}>For this demo, enter <Text style={styles.digits}>{demoCode}</Text>.</Text>
+      <Text maxFontSizeMultiplier={1.2} style={styles.demoHint}>For this demo, enter <Text maxFontSizeMultiplier={1.12} style={styles.digits}>{demoCode}</Text>.</Text>
       <Notice text={action.error} />
       <View style={styles.formAction}>
         <Button label="Verify and continue" icon="arrow-forward" busy={action.busy} disabled={code.length !== 6} onPress={verify} />
@@ -208,8 +208,8 @@ function SignInScreen({ children, title, subtitle, backTo = '/welcome' }: {
           <Wordmark />
         </View>
         <View style={[styles.formIntro, height < 560 && styles.formIntroCompact]}>
-          <Text accessibilityRole="header" style={[styles.formTitle, width < 360 && styles.formTitleNarrow]}>{title}</Text>
-          <Text style={styles.intro}>{subtitle}</Text>
+          <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={[styles.formTitle, width < 360 && styles.formTitleNarrow]}>{title}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.intro}>{subtitle}</Text>
         </View>
         {children}
       </ScrollView>
@@ -218,7 +218,7 @@ function SignInScreen({ children, title, subtitle, backTo = '/welcome' }: {
 }
 
 function Wordmark() {
-  return <Text accessibilityLabel="Halo" style={styles.wordmark}>halo<Text style={styles.accent}>.</Text></Text>;
+  return <Text maxFontSizeMultiplier={1.1} accessibilityLabel="Halo" style={styles.wordmark}>halo<Text maxFontSizeMultiplier={1.2} style={styles.accent}>.</Text></Text>;
 }
 
 function WelcomeMap() {

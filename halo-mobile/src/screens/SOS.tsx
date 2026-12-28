@@ -366,7 +366,7 @@ export default function SOS() {
       {closing ? <Close dark onPress={() => { if (!action.busy) { setPanel(null); action.clear(); } }} /> : null}
       <View style={styles.sending}>
         <Strong style={styles.darkLabel}>{closing ? 'CLOSE SOS' : 'SENDING SOS'}</Strong>
-        {closing ? <Text accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text> :
+        {closing ? <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text> :
           <Countdown remaining={remaining} fraction={(deadline - clock) / (SECONDS * 1000)} busy={action.busy} failed={failed} />}
         <Copy style={styles.darkCopy}>{closing ? 'Confirm you’re safe to close this alert.' :
           manager ? manager+' and linked emergency contacts will be alerted.' : available.length ? 'Emergency contacts linked to Halo will get an in-app alert.' : 'Halo will record your SOS. No linked emergency contacts yet.'}</Copy>
@@ -621,7 +621,7 @@ function SOSPage({ dark = false, ready = false, compact = false, onReadyLayout, 
 
 function Close({ onPress, dark }: { onPress: () => void; dark?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onPress}
-    style={[styles.close, dark && styles.closeDark]}><Text style={dark ? styles.white : styles.closeText}>×</Text></Pressable>;
+    style={[styles.close, dark && styles.closeDark]}><Text maxFontSizeMultiplier={1.2} style={dark ? styles.white : styles.closeText}>×</Text></Pressable>;
 }
 
 function Tool({ label, icon, onPress, red, disabled }: {
@@ -642,7 +642,7 @@ function Countdown({ remaining, fraction, busy, failed }: { remaining: number; f
         strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.max(0, Math.min(1, fraction)))}
         transform="rotate(-90 66 66)" />
     </Svg>
-    {busy ? <ActivityIndicator color={CORAL} /> : <Text style={styles.countNumber}>{failed ? '!' : remaining}</Text>}
+    {busy ? <ActivityIndicator color={CORAL} /> : <Text maxFontSizeMultiplier={1.1} style={styles.countNumber}>{failed ? '!' : remaining}</Text>}
     <Quiet style={styles.darkCopy}>{busy ? 'Sending' : failed ? 'Try again' : 'seconds'}</Quiet>
   </View>;
 }
@@ -706,8 +706,8 @@ function Keypad({ digits, error, onDigit, prompt }: { digits: string; error: str
             </Svg>
           ) : (
             <>
-              <Text style={[styles.keyText, compact && { fontSize: 24, lineHeight: 28 }]}>{key}</Text>
-              {sub ? <Text style={styles.keySub}>{sub}</Text> : null}
+              <Text maxFontSizeMultiplier={1.12} style={[styles.keyText, compact && { fontSize: 24, lineHeight: 28 }]}>{key}</Text>
+              {sub ? <Text maxFontSizeMultiplier={1.12} style={styles.keySub}>{sub}</Text> : null}
             </>
           )}
         </Pressable>

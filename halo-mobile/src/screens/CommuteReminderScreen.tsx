@@ -105,7 +105,7 @@ export function CommuteReminderScreen() {
           >
             <Icon name="chevron-back" size={20} tint={color.ink} />
           </Pressable>
-          <Text style={styles.headerTag}>COMMUTE REMINDER</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>COMMUTE REMINDER</Text>
           <View style={styles.backSpacer} />
         </View>
 
@@ -116,7 +116,7 @@ export function CommuteReminderScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.titleBlock}>
-            <Text style={styles.headline}>Daily nudge{'\n'}before you leave.</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Daily nudge{'\n'}before you leave.</Text>
             <Quiet style={styles.lede}>
               A quiet heads-up right before your usual commute — never sent to your circle.
             </Quiet>
@@ -132,7 +132,7 @@ export function CommuteReminderScreen() {
                   size={13}
                   tint={prefs.enabled ? color.violet : color.muted}
                 />
-                <Text style={[styles.heroBadgeText, !prefs.enabled && { color: color.muted }]}>
+                <Text maxFontSizeMultiplier={1.12} style={[styles.heroBadgeText, !prefs.enabled && { color: color.muted }]}>
                   {prefs.enabled ? 'ACTIVE DAILY' : 'PAUSED'}
                 </Text>
               </View>
@@ -151,13 +151,13 @@ export function CommuteReminderScreen() {
             </View>
 
             <View style={styles.heroCenter}>
-              <Text style={[styles.heroCaption, !prefs.enabled && { color: color.muted }]}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.heroCaption, !prefs.enabled && { color: color.muted }]}>
                 {prefs.enabled ? 'Notifies you at' : 'Would notify you at'}
               </Text>
-              <Text style={[styles.heroTime, !prefs.enabled && { color: color.muted }]}>
+              <Text maxFontSizeMultiplier={1.12} style={[styles.heroTime, !prefs.enabled && { color: color.muted }]}>
                 {reminderFire.label}
               </Text>
-              <Text style={styles.heroRoute} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.heroRoute} numberOfLines={1}>
                 {routeName} · {prefs.leadMinutes} min before leaving
               </Text>
             </View>
@@ -167,7 +167,7 @@ export function CommuteReminderScreen() {
           <View style={styles.groupCard}>
             {/* Route */}
             <View style={styles.groupSection}>
-              <Text style={styles.sectionLabel}>ROUTE</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>ROUTE</Text>
               <TextInput
                 value={prefs.routeLabel}
                 onChangeText={val => {
@@ -196,7 +196,7 @@ export function CommuteReminderScreen() {
                           pressed && { opacity: 0.72 },
                         ]}
                       >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        <Text maxFontSizeMultiplier={1.12} style={[styles.chipText, active && styles.chipTextActive]}>
                           {route}
                         </Text>
                       </Pressable>
@@ -210,17 +210,17 @@ export function CommuteReminderScreen() {
 
             {/* Departure Time */}
             <View style={styles.groupSection}>
-              <Text style={styles.sectionLabel}>USUAL DEPARTURE</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>USUAL DEPARTURE</Text>
               <View style={styles.stepperBox}>
                 <Pressable
                   onPress={() => adjustMinutes(-5)}
                   accessibilityLabel="5 minutes earlier"
                   style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.stepGlyph}>−</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>−</Text>
                 </Pressable>
                 <View style={styles.timeCenter}>
-                  <Text style={styles.timeValue}>{formatTime12h(prefs.hour, prefs.minute)}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.timeValue}>{formatTime12h(prefs.hour, prefs.minute)}</Text>
                   <Quiet style={{ fontSize: 11.5 }}>Tap − or + in 5 min steps</Quiet>
                 </View>
                 <Pressable
@@ -228,7 +228,7 @@ export function CommuteReminderScreen() {
                   accessibilityLabel="5 minutes later"
                   style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.stepGlyph}>+</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.stepGlyph}>+</Text>
                 </Pressable>
               </View>
               <View style={styles.chipRow}>
@@ -247,7 +247,7 @@ export function CommuteReminderScreen() {
                         pressed && { opacity: 0.72 },
                       ]}
                     >
-                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      <Text maxFontSizeMultiplier={1.12} style={[styles.chipText, active && styles.chipTextActive]}>
                         {item.label}
                       </Text>
                     </Pressable>
@@ -260,7 +260,7 @@ export function CommuteReminderScreen() {
 
             {/* Lead Time Segmented Control */}
             <View style={styles.groupSection}>
-              <Text style={styles.sectionLabel}>HEADS-UP BEFORE</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>HEADS-UP BEFORE</Text>
               <View style={styles.segmented}>
                 {LEADS.map(min => {
                   const active = prefs.leadMinutes === min;
@@ -273,7 +273,7 @@ export function CommuteReminderScreen() {
                       }}
                       style={[styles.segBtn, active && styles.segBtnActive]}
                     >
-                      <Text style={[styles.segText, active && styles.segTextActive]}>
+                      <Text maxFontSizeMultiplier={1.2} style={[styles.segText, active && styles.segTextActive]}>
                         {min} min
                       </Text>
                     </Pressable>
@@ -286,17 +286,17 @@ export function CommuteReminderScreen() {
           {savedNotice ? (
             <View style={styles.savedBanner}>
               <TravelGlyph name="check" tint="#16745D" size={14} />
-              <Text style={styles.savedText}>{savedNotice}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.savedText}>{savedNotice}</Text>
             </View>
           ) : null}
 
           {useSampleData ? (
             <View style={styles.groupCard}>
               <View style={styles.groupSection}>
-                <Text style={styles.sectionLabel}>LOCK-SCREEN PREVIEW · DEV ONLY</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>LOCK-SCREEN PREVIEW · DEV ONLY</Text>
                 <View style={styles.notifPreview}>
                   <View style={styles.notifHeader}>
-                    <Text style={styles.notifApp}>halo. · now</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.notifApp}>halo. · now</Text>
                   </View>
                   <Strong style={{ fontSize: 14 }}>Time to start {routeName}</Strong>
                   <Quiet style={{ fontSize: 12.5 }}>
@@ -304,15 +304,15 @@ export function CommuteReminderScreen() {
                   </Quiet>
                   <View style={styles.notifActions}>
                     <View style={styles.notifActionPill}>
-                      <Text style={styles.notifActionPrimary}>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.notifActionPrimary}>
                         Start {routeName.length > 14 ? 'trip' : routeName}
                       </Text>
                     </View>
                     <View style={styles.notifActionPill}>
-                      <Text style={styles.notifActionText}>Snooze 15m</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.notifActionText}>Snooze 15m</Text>
                     </View>
                     <View style={styles.notifActionPill}>
-                      <Text style={styles.notifActionText}>Skip today</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.notifActionText}>Skip today</Text>
                     </View>
                   </View>
                 </View>

@@ -170,8 +170,8 @@ export function TravelNearbyScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>TRAVEL TOOLS</Text>
-          <Text style={styles.headline}>Nearby places.</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>TRAVEL TOOLS</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Nearby places.</Text>
           <Quiet style={styles.lede}>Find a useful stop near you or along your route.</Quiet>
         </View>
 
@@ -190,7 +190,7 @@ export function TravelNearbyScreen() {
                   pressed && { opacity: 0.78 },
                 ]}
               >
-                <Text style={[styles.filterText, active && styles.filterTextOn]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.filterText, active && styles.filterTextOn]}>
                   {item.label}
                 </Text>
               </Pressable>
@@ -251,7 +251,7 @@ export function TravelNearbyScreen() {
                   <Strong style={styles.placeTitle}>{place.name}</Strong>
                   <Quiet style={styles.placeSub}>{place.subtitle}</Quiet>
                   {selected ? (
-                    <Text style={[styles.placeAddress, { color: palette.mistInk }]} numberOfLines={2}>
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.placeAddress, { color: palette.mistInk }]} numberOfLines={2}>
                       {place.address}
                     </Text>
                   ) : null}

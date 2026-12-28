@@ -22,7 +22,7 @@ export function TripMemoryScreen() {
         >
           <Icon name="chevron-back" size={20} tint={color.ink} />
         </Pressable>
-        <Text style={styles.headerTag}>TRIP MEMORY</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>TRIP MEMORY</Text>
         <View style={styles.backSpacer} />
       </View>
 
@@ -34,10 +34,10 @@ export function TripMemoryScreen() {
         {/* Editorial Hero */}
         <View style={[styles.heroCard, { backgroundColor: chapter.bg }]}>
           <View style={styles.heroGlow} />
-          <Text style={styles.heroEyebrow}>{chapter.eyebrow}</Text>
-          <Text style={styles.heroTitle}>{chapter.title}</Text>
-          <Text style={styles.heroDate}>{chapter.dateRange}</Text>
-          <Text style={styles.heroSummary}>{chapter.summary}</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.heroEyebrow}>{chapter.eyebrow}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.heroTitle}>{chapter.title}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.heroDate}>{chapter.dateRange}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.heroSummary}>{chapter.summary}</Text>
         </View>
 
         {/* 3-Tile Compact Metrics */}
@@ -47,8 +47,8 @@ export function TripMemoryScreen() {
               key={metric.label}
               style={[styles.metricTile, { backgroundColor: chapter.softBg }]}
             >
-              <Text style={[styles.metricValue, { color: chapter.accent }]}>{metric.value}</Text>
-              <Text style={styles.metricLabel}>{metric.label}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.metricValue, { color: chapter.accent }]}>{metric.value}</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.metricLabel}>{metric.label}</Text>
             </View>
           ))}
         </View>
@@ -56,7 +56,7 @@ export function TripMemoryScreen() {
         {/* Route & Stops Timeline */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.sectionEyebrow}>ROUTE &amp; STOPS</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.sectionEyebrow}>ROUTE &amp; STOPS</Text>
             <Quiet style={{ fontSize: 12 }}>{chapter.routeLabel}</Quiet>
           </View>
           <View style={styles.timeline}>
@@ -91,16 +91,16 @@ export function TripMemoryScreen() {
 
         {/* Postcards & Check-ins */}
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionEyebrow}>MOMENTS &amp; POSTCARDS</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.sectionEyebrow}>MOMENTS &amp; POSTCARDS</Text>
           {chapter.postcards.map(card => (
             <View key={card.id} style={styles.postcard}>
               <View style={styles.postcardTop}>
-                <Text style={[styles.postcardMoment, { color: chapter.accent }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.postcardMoment, { color: chapter.accent }]}>
                   {card.moment.toUpperCase()}
                 </Text>
                 <Quiet style={{ fontSize: 11.5 }}>{card.time}</Quiet>
               </View>
-              <Text style={styles.postcardNote}>“{card.note}”</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.postcardNote}>“{card.note}”</Text>
               <View style={styles.postcardMeta}>
                 <Icon name="pin-outline" size={13} tint={color.muted} />
                 <Quiet style={{ fontSize: 12 }}>{card.area}</Quiet>
@@ -111,7 +111,7 @@ export function TripMemoryScreen() {
 
         {/* Who looked out for you */}
         <View style={styles.card}>
-          <Text style={styles.sectionEyebrow}>LOOKED OUT FOR YOU</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.sectionEyebrow}>LOOKED OUT FOR YOU</Text>
           <View style={styles.circleRow}>
             <AvatarStack names={[...chapter.circle.names]} size={36} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -126,32 +126,32 @@ export function TripMemoryScreen() {
           <View style={styles.receiptTop}>
             <View style={styles.receiptIdWrap}>
               <Icon name="lock-closed-outline" size={14} tint="#166D56" />
-              <Text style={styles.receiptEyebrow}>
+              <Text maxFontSizeMultiplier={1.12} style={styles.receiptEyebrow}>
                 PRIVACY RECEIPT · {chapter.privacyReceipt.receiptId}
               </Text>
             </View>
             <View style={styles.receiptBadge}>
               <TravelGlyph name="check" tint="#166D56" size={11} />
-              <Text style={styles.receiptBadgeText}>{chapter.privacyReceipt.badge}</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.receiptBadgeText}>{chapter.privacyReceipt.badge}</Text>
             </View>
           </View>
 
-          <Text style={styles.receiptHeadline}>{chapter.privacyReceipt.headline}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.receiptHeadline}>{chapter.privacyReceipt.headline}</Text>
 
           <View style={styles.dashedRule} />
 
           <View style={styles.receiptRows}>
             {chapter.privacyReceipt.rows.map(row => (
               <View key={row.label} style={styles.receiptRow}>
-                <Text style={styles.receiptRowLabel}>{row.label}</Text>
-                <Text style={styles.receiptRowValue}>{row.value}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.receiptRowLabel}>{row.label}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.receiptRowValue}>{row.value}</Text>
               </View>
             ))}
           </View>
 
           <View style={styles.dashedRule} />
 
-          <Text style={styles.receiptFooter}>{chapter.privacyReceipt.footer}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.receiptFooter}>{chapter.privacyReceipt.footer}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

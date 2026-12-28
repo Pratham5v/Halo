@@ -180,10 +180,10 @@ export function TravelWalkthroughScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>
             {doneCount} OF {steps.length} DONE
           </Text>
-          <Text style={styles.headline}>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>
             {kind === 'phone' ? 'Let’s secure your phone.' : 'Let’s sort your passport.'}
           </Text>
           <Quiet style={styles.lede}>
@@ -222,12 +222,11 @@ export function TravelWalkthroughScreen() {
                     {done ? (
                       <TravelGlyph name="check" tint={color.white} size={13} />
                     ) : (
-                      <Text
+                      <Text maxFontSizeMultiplier={1.2}
                         style={[
                           styles.stepNum,
                           { color: isCurrent ? color.white : palette.mistInk },
-                        ]}
-                      >
+                        ]}>
                         {index + 1}
                       </Text>
                     )}

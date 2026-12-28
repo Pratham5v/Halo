@@ -71,8 +71,8 @@ export function TravelArrivalScreen() {
             </View>
           </View>
 
-          <Text style={styles.eyebrow}>JOURNEY COMPLETE</Text>
-          <Text style={styles.headline}>Arrived safe.</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>JOURNEY COMPLETE</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Arrived safe.</Text>
           <Quiet style={styles.lede}>
             {stop.title} · {displayedClock}
           </Quiet>
@@ -116,17 +116,17 @@ export function TravelArrivalScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
             <Strong style={styles.statValue}>{stop.etaLabel}</Strong>
-            <Text style={styles.statLabel}>Trip time</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>Trip time</Text>
           </View>
           <View style={styles.statBox}>
             <Strong style={styles.statValue}>
               {arrivedIndex + 1}/{stops.length}
             </Strong>
-            <Text style={styles.statLabel}>Stops</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>Stops</Text>
           </View>
           <View style={styles.statBox}>
             <Strong style={styles.statValue}>{displayedClock}</Strong>
-            <Text style={styles.statLabel}>Arrived</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>Arrived</Text>
           </View>
         </View>
       </ScrollView>

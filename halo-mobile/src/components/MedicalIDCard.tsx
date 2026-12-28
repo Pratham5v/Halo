@@ -64,7 +64,7 @@ export function MedicalIDCard({
         </Pressable>
         <View style={styles.badge}>
           <View style={styles.badgeDot} />
-          <Text style={styles.badgeText}>MEDICAL ID</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.badgeText}>MEDICAL ID</Text>
         </View>
       </View>
 
@@ -76,7 +76,7 @@ export function MedicalIDCard({
         <View style={styles.identityCard}>
           <Avatar name={fullName} size={58} portrait={portrait} />
           <View style={styles.identityCopy}>
-            <Text style={styles.name}>{fullName || 'Halo user'}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.name}>{fullName || 'Halo user'}</Text>
             {phoneNumber ? <Quiet style={styles.phone}>{phoneNumber}</Quiet> : null}
           </View>
         </View>
@@ -85,8 +85,8 @@ export function MedicalIDCard({
           <>
             {medicalId.bloodType.trim() ? (
               <View style={styles.bloodHero}>
-                <Text style={styles.fieldEyebrow}>BLOOD GROUP</Text>
-                <Text style={styles.bloodValue}>{medicalId.bloodType.trim()}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldEyebrow}>BLOOD GROUP</Text>
+                <Text maxFontSizeMultiplier={1.1} style={styles.bloodValue}>{medicalId.bloodType.trim()}</Text>
               </View>
             ) : null}
 
@@ -94,30 +94,30 @@ export function MedicalIDCard({
               <View style={[styles.infoCard, styles.allergyCard]}>
                 <View style={styles.labelRow}>
                   <View style={styles.allergyDot} />
-                  <Text style={[styles.fieldEyebrow, { color: BRICK }]}>ALLERGIES</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={[styles.fieldEyebrow, { color: BRICK }]}>ALLERGIES</Text>
                 </View>
-                <Text style={styles.infoValue}>{medicalId.allergies.trim()}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.infoValue}>{medicalId.allergies.trim()}</Text>
               </View>
             ) : null}
 
             {medicalId.conditions.trim() ? (
               <View style={styles.infoCard}>
-                <Text style={styles.fieldEyebrow}>MEDICAL CONDITIONS</Text>
-                <Text style={styles.infoValue}>{medicalId.conditions.trim()}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldEyebrow}>MEDICAL CONDITIONS</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.infoValue}>{medicalId.conditions.trim()}</Text>
               </View>
             ) : null}
 
             {medicalId.medication.trim() ? (
               <View style={styles.infoCard}>
-                <Text style={styles.fieldEyebrow}>MEDICATION</Text>
-                <Text style={styles.infoValue}>{medicalId.medication.trim()}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldEyebrow}>MEDICATION</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.infoValue}>{medicalId.medication.trim()}</Text>
               </View>
             ) : null}
 
             {medicalId.emergencyNote.trim() ? (
               <View style={styles.infoCard}>
-                <Text style={styles.fieldEyebrow}>EMERGENCY NOTE</Text>
-                <Text style={styles.noteValue}>{medicalId.emergencyNote.trim()}</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldEyebrow}>EMERGENCY NOTE</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.noteValue}>{medicalId.emergencyNote.trim()}</Text>
               </View>
             ) : null}
           </>
@@ -136,7 +136,7 @@ export function MedicalIDCard({
 
         {contacts.length > 0 ? (
           <View style={styles.contactsSection}>
-            <Text style={styles.sectionLabel}>EMERGENCY CONTACTS</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>EMERGENCY CONTACTS</Text>
             <View style={styles.contactsPanel}>
               {contacts.map((contact, idx) => (
                 <View
@@ -160,7 +160,7 @@ export function MedicalIDCard({
                     style={({ pressed }) => [styles.callPill, pressed && { opacity: 0.72 }]}
                   >
                     <Icon name="call-outline" size={16} tint={BRICK} />
-                    <Text style={styles.callText}>Call</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={styles.callText}>Call</Text>
                   </Pressable>
                 </View>
               ))}

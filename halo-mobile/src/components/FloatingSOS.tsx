@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
 
+import { FONT_SCALE } from '../layout';
 import { color, Strong } from './ui';
 
 type Placement = { edge: 'left' | 'right'; vertical: number };
@@ -38,8 +39,9 @@ export function FloatingSOS({ mapHeight, bottomClearance, onPress, onEdgeChange,
   mapHeight: number; bottomClearance: number; onPress: () => void; onHoldChange: (held: boolean) => void;
 }) {
   const { fontScale } = useWindowDimensions();
-  const pillWidth = Math.max(82, 48 + Math.ceil(32 * fontScale));
-  const pillHeight = Math.max(46, 24 + Math.ceil(18 * fontScale));
+  const cappedScale = Math.min(fontScale || 1, FONT_SCALE.chrome);
+  const pillWidth = Math.max(80, 46 + Math.ceil(32 * cappedScale));
+  const pillHeight = Math.max(44, 24 + Math.ceil(18 * cappedScale));
   const [width, setWidth] = useState(0);
   const [placement, setPlacement] = useState(defaultPlacement);
   const [position] = useState(() => new Animated.ValueXY());

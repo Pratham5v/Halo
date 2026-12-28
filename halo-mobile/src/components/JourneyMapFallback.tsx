@@ -5,7 +5,7 @@ import { color, Icon, Quiet } from './ui';
 export function JourneyMapFallback({ trip, height, message }: { trip: Journey; height: number; message: string }) {
   return <View style={[styles.panel, { height }]}>
     <Icon name="route-outline" tint={color.violet} size={25} />
-    <Text numberOfLines={2} style={styles.destination}>{trip.saved_trip?.destination_label ?? 'Journey in progress'}</Text>
+    <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.destination}>{trip.saved_trip?.destination_label ?? 'Journey in progress'}</Text>
     <Quiet style={styles.note}>{message}</Quiet>
   </View>;
 }

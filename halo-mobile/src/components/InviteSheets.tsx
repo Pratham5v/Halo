@@ -149,7 +149,7 @@ export function InviteSheet({
                 <View style={styles.codeBox}>
                   <Quiet style={styles.codeCaption}>Invitation code · {expiryLabel(share.expiresAt)}</Quiet>
                   <View style={styles.codeRow}>
-                    <Text selectable style={styles.codeText}>{displayCode}</Text>
+                    <Text maxFontSizeMultiplier={1.1} selectable style={styles.codeText}>{displayCode}</Text>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={copiedCode ? 'Invitation code copied' : 'Copy invitation code'}

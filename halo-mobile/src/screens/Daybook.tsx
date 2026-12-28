@@ -8,6 +8,7 @@ import { CrossFadeSlot } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, Title, type IconName } from '../components/ui';
 import { eligibleCircles, estimateArrival, journeyChipLabel, journeyCircle } from '../saved-journeys';
+import { useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useAction, useSession } from '../session';
 import { useTravelMode } from '../travel-mode';
@@ -23,6 +24,7 @@ export default function Daybook() {
 function DaybookContent() {
   const { api, data, refresh, refreshing, employee, account } = useSession();
   const seasonal = useSeasonalTheme();
+  const { narrow, compact } = useResponsiveLayout();
   const [menu, setMenu] = useState<SavedTrip>();
   const [chipsSheetOpen, setChipsSheetOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
@@ -94,7 +96,7 @@ function DaybookContent() {
       style={({ pressed }) => [styles.modeSwitch, pressed && styles.pressed]}
     >
       <View style={styles.modeDivider} />
-      <Quiet style={styles.modeSwitchText}>Daily</Quiet>
+      <Quiet numberOfLines={1} style={narrow ? { ...styles.modeSwitchText, fontSize: 13 } : styles.modeSwitchText}>Daily</Quiet>
       <Icon name="chevron-down" size={13} tint={color.muted} />
     </Pressable>
   ) : undefined;
@@ -140,12 +142,16 @@ function DaybookContent() {
         </CrossFadeSlot>
       </DaybookRealMap>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
-        {trip ? <View style={[styles.sharing, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: seasonal.cardBorder }]}>
-          {names.length ? <AvatarStack names={names.slice(0, 2)} size={31} /> :
-            <Icon name="people-outline" tint={color.violet} size={22} />}
+        {trip ? <View style={[styles.sharing, compact && styles.sharingCompact, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: seasonal.cardBorder }]}>
+          {names.length ? <AvatarStack names={names.slice(0, 2)} size={narrow ? 28 : 31} /> :
+            <Icon name="people-outline" tint={color.violet} size={narrow ? 20 : 22} />}
           <View style={styles.sharingCopy}>
-            <Strong>{names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}</Strong>
-            <Quiet style={styles.sharingDetail}>{employee ? 'Shift manager · Updates only' : circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}</Quiet>
+            <Strong numberOfLines={1} ellipsizeMode="tail" style={narrow ? { fontSize: 14 } : undefined}>
+              {names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}
+            </Strong>
+            <Quiet numberOfLines={1} ellipsizeMode="tail" style={styles.sharingDetail}>
+              {employee ? 'Shift manager · Updates only' : circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}
+            </Quiet>
           </View>
           <Button label={employee?'Plan':'Edit'} variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, !employee)} />
         </View> : !employee ? (
@@ -353,7 +359,7 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
             seasonal.isChristmas && !current && { borderColor: seasonal.cardBorder, backgroundColor: CHRISTMAS_PALETTE.surface },
             current && (seasonal.isChristmas ? { backgroundColor: seasonal.accent, borderColor: seasonal.accent } : styles.selected),
           ]}>
-            <Strong style={current ? styles.selectedText : styles.chipText}>{label}</Strong>
+            <Strong numberOfLines={1} ellipsizeMode="tail" style={current ? styles.selectedText : styles.chipText}>{label}</Strong>
           </View>
         </Pressable>;
       })}
@@ -375,13 +381,23 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
 
 function Shortcut({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const seasonal = useSeasonalTheme();
+  const { narrow } = useResponsiveLayout();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={({ pressed }) => [
       styles.shortcut,
+      narrow && styles.shortcutNarrow,
       seasonal.isChristmas && { borderColor: seasonal.cardBorder, backgroundColor: '#FFFFFF' },
       pressed && styles.pressed,
     ]}>
-    <Icon name={icon} size={16} tint={seasonal.isChristmas ? seasonal.accent : color.lilacText} /><Strong style={styles.shortcutText}>{label}</Strong>
+    <Icon name={icon} size={narrow ? 14 : 15} tint={seasonal.isChristmas ? seasonal.accent : color.lilacText} />
+    <Strong
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}
+      style={narrow ? { ...styles.shortcutText, fontSize: 12 } : styles.shortcutText}
+    >
+      {label}
+    </Strong>
   </Pressable>;
 }
 
@@ -413,13 +429,15 @@ const styles = StyleSheet.create({
   },
   loadingCopy: { flex: 1, gap: 2 },
   loadingTitle: { fontSize: 15, color: color.ink },
-  sharing: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: 9, minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sharing: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: 10, paddingVertical: 6, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sharingCompact: { paddingHorizontal: 9, paddingVertical: 4, minHeight: 48, gap: 7 },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
-  sharingDetail: { fontSize: 11, lineHeight: 16 },
-  inlineAction: { minHeight: 44, minWidth: 44, paddingHorizontal: 3 },
+  sharingDetail: { fontSize: 11.5, lineHeight: 15 },
+  inlineAction: { minHeight: 42, minWidth: 42, paddingHorizontal: 4 },
   shortcuts: { flexDirection: 'row', gap: 7 },
-  shortcut: { flex: 1, minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 3, borderWidth: 1, borderColor: color.line, borderRadius: 12, backgroundColor: '#FFFCFA' },
-  shortcutText: { fontSize: 13, lineHeight: 17, textAlign: 'center' },
+  shortcut: { flex: 1, minWidth: 0, minHeight: 44, overflow: 'hidden', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 8, borderWidth: 1, borderColor: color.line, borderRadius: 12, backgroundColor: '#FFFCFA' },
+  shortcutNarrow: { paddingHorizontal: 6, gap: 4, minHeight: 42 },
+  shortcutText: { flexShrink: 1, fontSize: 13, lineHeight: 17, textAlign: 'center' },
   modeSwitch: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6, marginTop: 6, paddingVertical: 4, paddingRight: 4 },
   modeDivider: { width: 1, height: 18, backgroundColor: '#DCD0E2', marginRight: 5 },
   modeSwitchText: { fontFamily: 'DMSans_700Bold', fontSize: 14, lineHeight: 18, color: color.muted },

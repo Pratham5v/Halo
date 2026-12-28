@@ -441,7 +441,7 @@ export function TravelColorSettings({ onBack }: { onBack: () => void }) {
               <View style={styles.colorCopy}>
                 <View style={styles.colorTitleLine}>
                   <Strong>{option.label}</Strong>
-                  <Text style={styles.hexCode}>{option.hex}</Text>
+                  <Text maxFontSizeMultiplier={1.1} style={styles.hexCode}>{option.hex}</Text>
                 </View>
                 <Quiet>{option.note}</Quiet>
               </View>
@@ -458,11 +458,11 @@ export function TravelColorSettings({ onBack }: { onBack: () => void }) {
       <Section title="Live preview">
         <View style={styles.previewCard}>
           <View style={styles.previewHeader}>
-            <Text style={styles.previewBrand}>
-              halo<Text style={{ color: palette.accent }}>.</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.previewBrand}>
+              halo<Text maxFontSizeMultiplier={1.2} style={{ color: palette.accent }}>.</Text>
             </Text>
             <View style={[styles.previewModePill, { backgroundColor: palette.mist }]}>
-              <Text style={[styles.previewModeText, { color: palette.mistInk }]}>TRAVEL · JAIPUR</Text>
+              <Text maxFontSizeMultiplier={1.12} style={[styles.previewModeText, { color: palette.mistInk }]}>TRAVEL · JAIPUR</Text>
             </View>
           </View>
           <MiniTripMap

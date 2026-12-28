@@ -293,9 +293,9 @@ export function TravelStayScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>{isPrimaryStay ? 'GETTING BACK' : 'HEADING TO'}</Text>
-          <Text style={styles.headline}>{targetPlace.name}</Text>
-          <Text style={styles.addressLine} numberOfLines={2}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>{isPrimaryStay ? 'GETTING BACK' : 'HEADING TO'}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>{targetPlace.name}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.addressLine} numberOfLines={2}>
             {targetPlace.address}
           </Text>
         </View>
@@ -312,7 +312,7 @@ export function TravelStayScreen() {
           />
           <View style={styles.etaBadge}>
             <View style={[styles.etaDot, { backgroundColor: palette.accent }]} />
-            <Text style={styles.etaBadgeText}>
+            <Text maxFontSizeMultiplier={1.1} style={styles.etaBadgeText}>
               {!locationChecked ? 'Checking your location…'
                 : !originPlace ? 'Location unavailable · Showing saved stay'
                 : !localOrigin ? 'Stay preview · You’re outside the local area'
@@ -445,7 +445,7 @@ export function TravelStayScreen() {
       >
         <SafeAreaView edges={['top', 'bottom']} style={styles.driverModal}>
           <View style={styles.driverTop}>
-            <Text style={styles.eyebrow}>SHOW TO DRIVER</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>SHOW TO DRIVER</Text>
             <Pressable
               onPress={() => setDriverCardOpen(false)}
               accessibilityRole="button"
@@ -456,10 +456,10 @@ export function TravelStayScreen() {
           </View>
           <View style={styles.driverBody}>
             {localDriverNote ? (
-              <Text style={styles.driverPrompt}>{localDriverNote}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.driverPrompt}>{localDriverNote}</Text>
             ) : null}
-            <Text style={styles.driverPlaceName}>{targetPlace.name}</Text>
-            <Text style={styles.driverAddress}>{targetPlace.address}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.driverPlaceName}>{targetPlace.name}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.driverAddress}>{targetPlace.address}</Text>
             <View style={styles.driverActionRow}>
               <Pressable
                 onPress={() => void handleCopyDriverAddress()}

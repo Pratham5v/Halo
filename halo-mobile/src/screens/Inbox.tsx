@@ -448,7 +448,7 @@ function InboxContent() {
                         </View>
                         <View style={styles.threadCopy}>
                           <Strong style={styles.threadTitle}>{hit.title}</Strong>
-                          <Text numberOfLines={1} style={styles.threadDetail}>{hit.subtitle}</Text>
+                          <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.threadDetail}>{hit.subtitle}</Text>
                         </View>
                         <Icon name="chevron-forward" size={16} tint={color.muted} />
                       </Pressable>
@@ -578,7 +578,7 @@ function InboxContent() {
                         style={({ pressed }) => [styles.quickAvatarItem, pressed && styles.pressed]}
                       >
                         <Avatar name={name} size={42} />
-                        <Text style={styles.quickAvatarName} numberOfLines={1}>
+                        <Text maxFontSizeMultiplier={1.12} style={styles.quickAvatarName} numberOfLines={1}>
                           {name.split(' ')[0]}
                         </Text>
                       </Pressable>
@@ -786,10 +786,9 @@ function ConversationRow({
           ) : null}
         </View>
         <View style={styles.threadBottomRow}>
-          <Text
+          <Text maxFontSizeMultiplier={1.1}
             numberOfLines={1}
-            style={item.unread ? styles.threadDetailUnread : styles.threadDetail}
-          >
+            style={item.unread ? styles.threadDetailUnread : styles.threadDetail}>
             {item.detail}
           </Text>
           {item.unread ? <View style={styles.unreadDot} /> : null}

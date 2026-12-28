@@ -129,8 +129,8 @@ function ShareIntentHandlerNative() {
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <ActivityIndicator size="large" color={color.violet} />
-          <Text style={styles.title}>Setting up your trip…</Text>
-          <Text style={styles.subtitle}>Fetching details from {loadingSource}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.title}>Setting up your trip…</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.subtitle}>Fetching details from {loadingSource}</Text>
         </View>
       </View>
     </Modal>

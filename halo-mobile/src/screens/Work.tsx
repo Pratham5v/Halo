@@ -61,8 +61,8 @@ function Cluster({ names, onSelect, group }: { group: string[] | null; names: st
 
 const ShiftMap = memo(function ShiftMap({ compact, onSelect, group, mayaSafe }: { group: string[] | null; compact: boolean; onSelect: SelectCluster; mayaSafe: boolean }) {
   return <View style={[styles.markers, compact && { minHeight: 162 }]}>
-    <Text style={[styles.sector, { left: '41%', top: 5 }]}>SECTOR 47</Text>
-    <Text style={[styles.sector, { left: '9%', top: '58%' }]}>SECTOR 49</Text>
+    <Text maxFontSizeMultiplier={1.2} style={[styles.sector, { left: '41%', top: 5 }]}>SECTOR 47</Text>
+    <Text maxFontSizeMultiplier={1.2} style={[styles.sector, { left: '9%', top: '58%' }]}>SECTOR 49</Text>
     <View style={{ position: 'absolute', left: '9%', top: '15%' }}>
       <Cluster group={group} onSelect={onSelect} names={['Riya', 'Neha', 'Meera']} />
     </View>
@@ -85,8 +85,8 @@ const ShiftMap = memo(function ShiftMap({ compact, onSelect, group, mayaSafe }: 
 const JourneyMap = memo(function JourneyMap({ name, updated }: { name: string; updated: string }) {
   const route = 'M57 90C102 85 112 49 155 52S207 39 230 14';
   return <View style={styles.routeArea}>
-    <Text style={[styles.sector, { left: '8%', top: 12 }]}>SECTOR 47</Text>
-    <Text style={[styles.sector, { right: '7%', bottom: 27 }]}>SECTOR 49</Text>
+    <Text maxFontSizeMultiplier={1.2} style={[styles.sector, { left: '8%', top: 12 }]}>SECTOR 47</Text>
+    <Text maxFontSizeMultiplier={1.2} style={[styles.sector, { right: '7%', bottom: 27 }]}>SECTOR 49</Text>
     <View style={[styles.bubble, styles.last]}><Strong style={styles.caption}>Last known location · {updated}</Strong></View>
     <View style={styles.track}>
       <Svg width="100%" height="100%" viewBox="0 0 390 110" aria-hidden>
@@ -108,8 +108,8 @@ export function WorkHome() {
   const { complete, mayaSafe } = useWorkMode();
   const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState<string[] | null>(null);
-  const { width, height } = useWindowDimensions();
-  const compact = height < 735;
+  const { width, height, fontScale } = useWindowDimensions();
+  const compact = height < 765 || width < 375 || fontScale > 1.08;
   const [available, setAvailable] = useState(height - 72);
   const resting = Math.min(compact ? 296 : 354, Math.max(196, available - (compact ? 327 : 338)));
   const travel = Math.max(0, available - resting - 66);
@@ -156,13 +156,13 @@ export function WorkHome() {
   if (complete) return <SafeAreaView edges={['top']} style={styles.page}>
     <ScrollView contentContainerStyle={{ padding: 22, gap: 20 }}>
       <View style={styles.row}>
-        <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+        <Text maxFontSizeMultiplier={1.1} style={styles.brand}>halo<Text maxFontSizeMultiplier={1.2} style={{ color: color.violet }}>.</Text></Text>
       </View>
-      <Text style={styles.title}>Evening shift</Text>
+      <Text maxFontSizeMultiplier={1.1} style={styles.title}>Evening shift</Text>
       <View accessibilityLiveRegion="polite" style={{ padding: 20, borderRadius: 24, backgroundColor: '#F0EAFD', gap: 12 }}>
         <Icon name="checkmark-circle" size={40} tint={color.violet} />
         <Strong style={styles.link}>Shift complete · Demo</Strong>
-        <Text style={styles.headline}>Everyone’s home safe.</Text>
+        <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Everyone’s home safe.</Text>
         <Quiet>{stats(demoReport).summary}</Quiet>
         <Button label="View shift summary" onPress={() => router.push('/shift-report?id=demo')} />
       </View>
@@ -176,10 +176,10 @@ export function WorkHome() {
         <View style={styles.hero}>
           <MapBackground />
           <View style={styles.bar}>
-            <Text style={styles.brand}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.brand}>halo<Text maxFontSizeMultiplier={1.2} style={{ color: color.violet }}>.</Text></Text>
           </View>
           <View style={[styles.heading, compact && { marginTop: 5 }]}>
-            <Text style={styles.title}>Evening shift</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.title}>Evening shift</Text>
             <View style={styles.row}>
               <Quiet style={{ fontSize: 13 }}>10 journeys · Demo</Quiet>
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.push('/shift-report')}>
@@ -202,7 +202,7 @@ export function WorkHome() {
         <ScrollView scrollEnabled={expanded || !!group} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
           {!group && <>
           {mayaSafe ? <Strong style={{ color: '#216653' }}>Maya marked safe · Demo</Strong> : <Status>Overdue by 6 min</Status>}
-          <Text style={[styles.headline, { fontSize: Math.min(28, width * 0.073) }]}>{mayaSafe ? 'Maya is safe.' : 'Maya has not checked in.'}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={[styles.headline, { fontSize: Math.min(28, width * 0.073) }]}>{mayaSafe ? 'Maya is safe.' : 'Maya has not checked in.'}</Text>
           <Quiet>{mayaSafe ? 'Marked safe by you' : 'Last known location · 8:06 PM'}</Quiet>
           <Button label={mayaSafe ? 'View journey' : 'Check on Maya'} icon="arrow-forward" onPress={() => openJourney()} style={styles.primary} />
           <View style={[styles.divider, compact && { marginVertical: 9 }]} />
@@ -242,8 +242,8 @@ export function WorkJourney() {
   const { checking, acknowledge, mayaSafe, markMayaSafe, complete } = useWorkMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const escalated = !trip && !mayaSafe && !complete;
-  const { width, height } = useWindowDimensions();
-  const compact = height < 735;
+  const { width, height, fontScale } = useWindowDimensions();
+  const compact = height < 765 || width < 375 || fontScale > 1.08;
   return <SafeAreaView style={styles.page}>
     <ScrollView contentContainerStyle={styles.content} bounces={false}>
       <View style={styles.hero}>
@@ -286,7 +286,7 @@ export function WorkJourney() {
         <Pressable accessibilityRole="button" accessibilityLabel={'View profile for ' + name}
           style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 }}
           onPress={() => router.navigate(profileRoute(name))}>
-          <Text style={styles.title}>{name}</Text><Icon name="chevron-forward" tint={color.violet} />
+          <Text maxFontSizeMultiplier={1.1} style={styles.title}>{name}</Text><Icon name="chevron-forward" tint={color.violet} />
         </Pressable>
         <Quiet style={{ fontSize: width < 360 ? 13 : 15 }}>Office → Home{!trip && '  ·  Cab  ·  HR 26 AB 4217'}</Quiet>
         {trip || mayaSafe ? <Button label="Back to shift" style={styles.call} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : <>
@@ -307,7 +307,7 @@ export function WorkJourney() {
             <View key={label} style={styles.event}>
               {index < timeline.length - 1 && <View style={styles.connector} />}
               <View style={[styles.eventDot, !trip && index === 0 && styles.missed]} />
-              <Text style={[styles.eventText, !trip && index === 0 && styles.late]}>{label}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.eventText, !trip && index === 0 && styles.late]}>{label}</Text>
               <Quiet style={{ fontSize: 13 }}>{time}</Quiet>
             </View>)}
         </View>

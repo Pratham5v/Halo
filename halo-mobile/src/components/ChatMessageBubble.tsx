@@ -245,7 +245,7 @@ export function SwipeableMessageRow({
                   pressed && { opacity: 0.72 },
                 ]}
               >
-                <Text style={styles.reactionEmoji}>{item.display}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.reactionEmoji}>{item.display}</Text>
                 {item.count > 1 ? (
                   <Strong style={{ ...styles.reactionCount, color: item.mine ? color.violet : color.muted }}>
                     {item.count}
@@ -290,7 +290,7 @@ export function QuotedReply({
       ]}
     >
       <Strong style={styles.quoteSender}>{senderName}</Strong>
-      <Text numberOfLines={2} style={styles.quoteBody}>{preview}</Text>
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.quoteBody}>{preview}</Text>
     </Pressable>
   );
 }

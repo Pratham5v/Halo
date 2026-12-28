@@ -27,7 +27,7 @@ export default function MyShift() {
       <View style={s.summary}>
         <View style={s.line}><Strong style={s.eyebrow}>{shift.completed?'Shift complete':shift.duty==='travel'?'On the roster':shift.duty?.replace('_',' ')}</Strong>
           <Quiet style={s.small}>{new Date(shift.day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</Quiet></View>
-        <Text style={s.heading}>{account==='WorkMaya'?'Operations':shift.label}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={s.heading}>{account==='WorkMaya'?'Operations':shift.label}</Text>
         {account==='WorkMaya' && <Quiet>Evening shift · 6 PM – 10 PM · Demo</Quiet>}
         <View style={s.rule}/>
         {contact && <Pressable accessibilityRole="button" accessibilityLabel={'Message '+contact.name} style={s.line} onPress={()=>chat(contact.id)}>

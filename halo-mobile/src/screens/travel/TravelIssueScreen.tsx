@@ -268,7 +268,7 @@ export function TravelIssueScreen() {
         <View style={styles.spotBadgeWrap} pointerEvents="none">
           <View style={styles.spotBadge}>
             <TravelGlyph name="pin" tint={palette.accent} size={13} />
-            <Text style={styles.spotBadgeText}>Your spot</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.spotBadgeText}>Your spot</Text>
           </View>
         </View>
       </View>
@@ -280,7 +280,7 @@ export function TravelIssueScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.titleBlock}>
-            <Text style={styles.headline}>{copy.title}</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.headline}>{copy.title}</Text>
             <Quiet style={styles.lede}>{copy.subtitle}</Quiet>
           </View>
 
@@ -289,8 +289,8 @@ export function TravelIssueScreen() {
               <TravelGlyph name="pin" tint={palette.accent} size={18} />
             </View>
             <View style={styles.spotCopy}>
-              <Text style={styles.spotEyebrow}>Your spot, to read out</Text>
-              <Text style={styles.spotValue} numberOfLines={2}>
+              <Text maxFontSizeMultiplier={1.12} style={styles.spotEyebrow}>Your spot, to read out</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.spotValue} numberOfLines={2}>
                 {spotLabel}
               </Text>
             </View>
@@ -299,7 +299,7 @@ export function TravelIssueScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.copyBtn, pressed && { opacity: 0.7 }]}
             >
-              <Text style={[styles.copyText, { color: palette.accent }]}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.copyText, { color: palette.accent }]}>
                 {copied ? 'Copied' : 'Copy'}
               </Text>
             </Pressable>

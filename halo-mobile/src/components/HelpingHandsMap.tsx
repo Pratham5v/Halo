@@ -66,7 +66,7 @@ function StaticMap({ center, markers, onSelect, showUser }: {
           })}
           {showUser ? <View pointerEvents="none" style={[s.user, { left: size.width / 2 - 9, top: size.height / 2 - 9 }]} /> : null}
         </>
-      ) : <Text style={s.unavailable}>Map unavailable. Check your connection and map settings.</Text>}
+      ) : <Text maxFontSizeMultiplier={1.12} style={s.unavailable}>Map unavailable. Check your connection and map settings.</Text>}
     </View>
   );
 }

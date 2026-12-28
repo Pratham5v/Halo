@@ -167,7 +167,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
   const timeline = (all=false)=>events.slice(0,all?undefined:3).map((e,index)=>
     <View key={index} style={[s.line,{minHeight:33,alignItems:'flex-start',paddingVertical:6}]}>
       <View style={[s.dot,{backgroundColor:'raised' in e?red:color.violet}]}/>
-      <Text numberOfLines={all?undefined:2} style={s.event}>{e.text}</Text>
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={all?undefined:2} style={s.event}>{e.text}</Text>
       <Quiet style={{fontSize:12}}>{clock(e.time)}</Quiet>
     </View>);
   const open = async (url:string)=>{
@@ -189,7 +189,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
     </Pressable>;
   };
   if (i.status!=='active') return <View style={s.center}>
-    <Icon name="checkmark-circle" tint="#16735F" size={46}/><Text style={s.title}>SOS ended</Text>
+    <Icon name="checkmark-circle" tint="#16735F" size={46}/><Text maxFontSizeMultiplier={1.1} style={s.title}>SOS ended</Text>
     <Quiet>{name} ended the SOS {i.resolved_at && clock(i.resolved_at)}</Quiet>
     <Button label="Back to Inbox" onPress={()=>router.replace('/inbox')}/>
   </View>;
@@ -198,7 +198,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
       <Animated.View style={{height:mix(0,head+64+identityHeight),overflow:'hidden',opacity:progress}}>
         <View onLayout={e=>setIdentityHeight(e.nativeEvent.layout.height)} style={{position:'absolute',top:head+64,left:pad,right:pad,paddingBottom:16}}>
           <View style={s.line}><Avatar name={first} size={58}/><View style={{flex:1}}>
-            <Text style={[s.title,{fontSize:29}]}>{name}</Text><Quiet style={s.small}>{role}</Quiet>
+            <Text maxFontSizeMultiplier={1.1} style={[s.title,{fontSize:29}]}>{name}</Text><Quiet style={s.small}>{role}</Quiet>
           </View></View>
           <View style={[s.line,s.ack]}>
             <Icon name="person-circle-outline" tint={color.violet} size={19}/>
@@ -218,7 +218,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
             <Path d="M195 145 Q267 148 296 104L328 96" stroke="#9c84fc" strokeDasharray="1 10" strokeLinecap="round" strokeWidth={6} fill="none"/>
             {[36,24,10].map(r=><Circle key={r} cx={195} cy={145} r={r} fill={red} fillOpacity={r===10?1:.14} stroke={r===10?'white':'none'} strokeWidth={4}/>)}
           </Svg>
-          <Text style={s.sector}>SECTOR 49</Text>
+          <Text maxFontSizeMultiplier={1.2} style={s.sector}>SECTOR 49</Text>
           <Animated.View style={[s.marker,{opacity:mix(1,0)}]}><Avatar name={first} size={48}/></Animated.View>
         </> : point ? Platform.OS==='web' ? <Strong>{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Strong> :
           <View style={{width:'100%'}}><PreviewMap points={[[point.longitude,point.latitude]]}/></View>
@@ -246,7 +246,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
           <View style={s.between}><Strong style={{color:red,fontSize:14}}>SOS raised {ago}</Strong>
             {demo && <View style={s.line}><Icon name="battery-outline" size={18} tint={color.muted}/><Quiet style={s.small}>34%</Quiet></View>}
           </View>
-          <Text style={s.title}>{first} needs help.</Text><Quiet style={s.small}>{name} · {role}</Quiet>
+          <Text maxFontSizeMultiplier={1.1} style={s.title}>{first} needs help.</Text><Quiet style={s.small}>{name} · {role}</Quiet>
         </View>}
         <View style={[s.line,{marginTop:16,marginBottom:10,gap:8}]}>
           {contact('Call '+first,'call-outline',i.sender_phone?()=>open('tel:'+i.sender_phone):undefined,true)}
@@ -279,7 +279,7 @@ function Incident({id,storage}:{id:string;storage:string}) {
       <KeyboardAvoidingView behavior="padding" style={{flex:1,justifyContent:'flex-end'}}>
         <Pressable accessibilityLabel="Dismiss" style={[StyleSheet.absoluteFill,{backgroundColor:'#20102F66'}]} onPress={()=>show(undefined)}/>
         <View style={[s.panel,{paddingBottom:bottom+20}]}>
-          <View style={s.between}><Text style={[s.title,{fontSize:25}]}>{panel && titles[panel]}</Text>
+          <View style={s.between}><Text maxFontSizeMultiplier={1.1} style={[s.title,{fontSize:25}]}>{panel && titles[panel]}</Text>
             <Pressable accessibilityLabel="Close" style={s.round} onPress={()=>show(undefined)}><Strong>×</Strong></Pressable></View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10}}>
             {demo && <Quiet style={s.small}>Demo · Sector 49, Gurgaon</Quiet>}

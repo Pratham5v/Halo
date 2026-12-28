@@ -108,7 +108,7 @@ export function TravelPocketCheckScreen() {
         >
           <View style={styles.titleBlock}>
             <View style={styles.titleRow}>
-              <Text style={styles.headline}>Pocket check.</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Pocket check.</Text>
               <View style={styles.pillWrap}>
                 {doneCount > 0 ? (
                   <Pressable
@@ -116,11 +116,11 @@ export function TravelPocketCheckScreen() {
                     accessibilityRole="button"
                     style={styles.resetBtn}
                   >
-                    <Text style={[styles.resetText, { color: palette.accent }]}>Reset</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.resetText, { color: palette.accent }]}>Reset</Text>
                   </Pressable>
                 ) : null}
                 <View style={[styles.progressPill, { backgroundColor: palette.mist }]}>
-                  <Text style={[styles.progressText, { color: palette.mistInk }]}>
+                  <Text maxFontSizeMultiplier={1.2} style={[styles.progressText, { color: palette.mistInk }]}>
                     {doneCount} / {items.length}
                   </Text>
                 </View>
@@ -258,7 +258,7 @@ function PocketCheckRow({
         >
           {item.checked ? <TravelGlyph name="check" tint={color.white} size={13} /> : null}
         </Animated.View>
-        <Text style={[styles.itemLabel, item.checked && styles.itemChecked]}>{item.label}</Text>
+        <Text maxFontSizeMultiplier={1.12} style={[styles.itemLabel, item.checked && styles.itemChecked]}>{item.label}</Text>
       </Pressable>
       <Pressable
         onPress={onRemove}

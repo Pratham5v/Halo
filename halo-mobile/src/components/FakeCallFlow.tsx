@@ -171,18 +171,18 @@ export function FakeCallFlow({
           >
             <Icon name="chevron-back" size={20} tint={color.ink} />
           </Pressable>
-          <Text style={styles.setupTag}>FAKE CALL</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.setupTag}>FAKE CALL</Text>
           <View style={styles.backSpacer} />
         </View>
 
         <View style={styles.setupBody}>
-          <Text style={styles.setupTitle}>Set up a quick exit call.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.setupTitle}>Set up a quick exit call.</Text>
           <Quiet style={styles.setupSub}>
             Choose who appears on screen and when it starts ringing so you can slip your phone away.
           </Quiet>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>CALLER NAME</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.label}>CALLER NAME</Text>
             <TextInput
               value={callerName}
               onChangeText={setCallerName}
@@ -202,7 +202,7 @@ export function FakeCallFlow({
                     accessibilityState={{ selected }}
                     style={[styles.chip, selected && styles.chipSelected]}
                   >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    <Text maxFontSizeMultiplier={1.12} style={[styles.chipText, selected && styles.chipTextSelected]}>
                       {name}
                     </Text>
                   </Pressable>
@@ -212,7 +212,7 @@ export function FakeCallFlow({
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>RING IN</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.label}>RING IN</Text>
             <View style={styles.delayRow}>
               {DELAYS.map(option => {
                 const selected = delaySeconds === option.seconds;
@@ -260,9 +260,9 @@ export function FakeCallFlow({
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.callPage}>
         <View style={styles.waitingBody}>
-          <Text style={styles.callEyebrow}>GET READY</Text>
-          <Text style={styles.waitingCount}>{remaining}</Text>
-          <Text style={styles.waitingSub}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.callEyebrow}>GET READY</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.waitingCount}>{remaining}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.waitingSub}>
             Incoming call from {callerName.trim() || 'Mom'} in {remaining}s
           </Text>
           <Pressable
@@ -273,7 +273,7 @@ export function FakeCallFlow({
             accessibilityRole="button"
             style={styles.ringNowLink}
           >
-            <Text style={styles.ringNowText}>Ring now instead</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.ringNowText}>Ring now instead</Text>
           </Pressable>
         </View>
         <Pressable
@@ -294,11 +294,11 @@ export function FakeCallFlow({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.callPage}>
       <View style={styles.callHeader}>
-        <Text style={styles.callEyebrow}>
+        <Text maxFontSizeMultiplier={1.12} style={styles.callEyebrow}>
           {phase === 'ringing' ? 'INCOMING CALL' : formatCallDuration(callSeconds)}
         </Text>
-        <Text style={styles.callerTitle}>{displayName}</Text>
-        <Text style={styles.callerSub}>Mobile</Text>
+        <Text maxFontSizeMultiplier={1.1} style={styles.callerTitle}>{displayName}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.callerSub}>Mobile</Text>
       </View>
 
       <View style={styles.avatarStage}>
@@ -326,7 +326,7 @@ export function FakeCallFlow({
                 <Icon name="call-outline" size={26} tint={color.white} />
               </View>
             </Pressable>
-            <Text style={styles.actionLabel}>Decline</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.actionLabel}>Decline</Text>
           </View>
 
           <View style={styles.actionSlot}>
@@ -341,7 +341,7 @@ export function FakeCallFlow({
             >
               <Icon name="call-outline" size={26} tint={color.white} />
             </Pressable>
-            <Text style={styles.actionLabel}>Answer</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.actionLabel}>Answer</Text>
           </View>
         </View>
       ) : (

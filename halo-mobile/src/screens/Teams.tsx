@@ -139,11 +139,11 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
           <Rect width="100%" height="100%" fill="url(#teamFade)" />
         </Svg>
         <View style={styles.bar}>
-          <Text style={styles.brand}>halo<Text style={styles.violet}>.</Text></Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.brand}>halo<Text maxFontSizeMultiplier={1.2} style={styles.violet}>.</Text></Text>
 
         </View>
         <View style={styles.heading}>
-          <Text style={styles.title}>Teams</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.title}>Teams</Text>
           <Pressable accessibilityRole="button" onPress={() => open('invite')} style={styles.link}>
             <Icon name="add" size={18} tint={color.violet} /><Strong style={styles.violet}>Invite</Strong>
           </Pressable>
@@ -161,8 +161,8 @@ function TeamDirectory({ storageKey }: { storageKey: string }) {
               style={({ pressed }) => [styles.stat, wrap ? { width: '50%' } : { flex: label === 'Travelling' ? 1.19 : 1 },
                 selected && styles.selected, pressed && { opacity: 0.65 }]}>
               {!wrap && index > 0 && !selected && filters[index - 1] !== filter && <View style={styles.divider} />}
-              <Text style={[styles.count, { color: tone }]}>{counts[label]}</Text>
-              <Text style={[styles.caption, { color: selected ? tone : color.muted, fontSize: compact ? 12 : 13 },
+              <Text maxFontSizeMultiplier={1.12} style={[styles.count, { color: tone }]}>{counts[label]}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.caption, { color: selected ? tone : color.muted, fontSize: compact ? 12 : 13 },
                 selected && { fontFamily: 'DMSans_700Bold' }]}>{label === 'Safe' ? 'Reached' : label}</Text>
             </Pressable>;
           })}

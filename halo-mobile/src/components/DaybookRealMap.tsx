@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NativeModules, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { NativeModules, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { SavedTrip } from '../api';
 import { directions, type Coordinate } from '../directions';
+import { useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
 import { BreathingRing } from './Motion';
@@ -201,7 +202,7 @@ export function DaybookRealMap({
   heightLimit?: number;
 }) {
   const Mapbox = maps;
-  const { width, height } = useWindowDimensions();
+  const { height, short, compact, tight } = useResponsiveLayout();
   const [failed, setFailed] = useState(false);
   const [styleReady, setStyleReady] = useState(false);
   const [routeResult, setRouteResult] = useState<{ key: string; points: Coordinate[] } | null>(null);
@@ -315,8 +316,11 @@ export function DaybookRealMap({
     );
   }
 
-  const desiredHeight = Math.min(height * 0.595, height - (width < 360 ? 340 : 312));
-  const heroHeight = Math.max(292, Math.min(desiredHeight, heightLimit ?? desiredHeight));
+  const reserve = tight ? 356 : compact ? 334 : 312;
+  const maxFraction = short ? 0.52 : compact ? 0.56 : 0.595;
+  const desiredHeight = Math.min(height * maxFraction, height - reserve);
+  const minHero = short ? 248 : compact ? 268 : 292;
+  const heroHeight = Math.max(minHero, Math.min(desiredHeight, heightLimit ?? desiredHeight));
   const goingHome = trip?.destination_label.toLowerCase() === 'home';
 
   const camera = {

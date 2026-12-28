@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
-  type StyleProp, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle,
+  type StyleProp, type TextInputProps, type TextStyle, View, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import Svg, { Path, SvgXml } from 'react-native-svg';
 import { portraits } from '../avatars';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { hapticTap, hapticWarn } from '../haptics';
+import { FONT_SCALE, useResponsiveLayout } from '../layout';
 
 export const color = {
   paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
@@ -72,27 +73,52 @@ export function Icon({ name, size = 20, tint = color.ink }: { name: IconName; si
   );
 }
 
-export function Copy({ children, style }: { children: ReactNode; style?: TextStyle }) {
-  return <Text style={[styleSheet.copy, style]}>{children}</Text>;
+export function Copy({
+  children, style, numberOfLines, ellipsizeMode,
+}: {
+  children: ReactNode; style?: TextStyle; numberOfLines?: number; ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
+}) {
+  return <Text maxFontSizeMultiplier={FONT_SCALE.body} numberOfLines={numberOfLines} ellipsizeMode={ellipsizeMode} style={[styleSheet.copy, style]}>{children}</Text>;
 }
 
-export function Quiet({ children, style, selectable }: { children: ReactNode; style?: TextStyle; selectable?: boolean }) {
-  return <Text selectable={selectable} style={[styleSheet.quiet, style]}>{children}</Text>;
+export function Quiet({
+  children, style, selectable, numberOfLines, ellipsizeMode,
+}: {
+  children: ReactNode; style?: TextStyle; selectable?: boolean; numberOfLines?: number; ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
+}) {
+  return <Text maxFontSizeMultiplier={FONT_SCALE.body} selectable={selectable} numberOfLines={numberOfLines} ellipsizeMode={ellipsizeMode} style={[styleSheet.quiet, style]}>{children}</Text>;
 }
 
-export function Strong({ children, style }: { children: ReactNode; style?: TextStyle }) {
-  return <Text style={[styleSheet.strong, style]}>{children}</Text>;
+export function Strong({
+  children, style, numberOfLines, ellipsizeMode, adjustsFontSizeToFit, minimumFontScale,
+}: {
+  children: ReactNode; style?: TextStyle; numberOfLines?: number; ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
+  adjustsFontSizeToFit?: boolean; minimumFontScale?: number;
+}) {
+  return (
+    <Text
+      maxFontSizeMultiplier={FONT_SCALE.ui}
+      numberOfLines={numberOfLines}
+      ellipsizeMode={ellipsizeMode}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={minimumFontScale}
+      style={[styleSheet.strong, style]}
+    >
+      {children}
+    </Text>
+  );
 }
 
 export function Title({ children, compact = false, time, tint }: { children: ReactNode; compact?: boolean; time?: string; tint?: string }) {
-  const narrow = useWindowDimensions().width < 360;
+  const { narrow, tight } = useResponsiveLayout();
   const timeParts = time?.match(/^(.*?)\s*(AM|PM)$/i);
-  return <Text accessibilityRole="header" style={[
+  return <Text accessibilityRole="header" maxFontSizeMultiplier={FONT_SCALE.display} style={[
     styleSheet.title,
-    narrow && { fontSize: 40, lineHeight: 47 },
-    compact && { fontSize: narrow ? 34 : 37, lineHeight: narrow ? 40 : 44 },
+    narrow && { fontSize: 39, lineHeight: 45, letterSpacing: -1.6 },
+    tight && { fontSize: 35, lineHeight: 41, letterSpacing: -1.4 },
+    compact && { fontSize: tight ? 30 : narrow ? 33 : 37, lineHeight: tight ? 36 : narrow ? 39 : 44, letterSpacing: narrow ? -1.3 : -1.8 },
     tint && { color: tint },
-  ]}>{children}{timeParts ? <>{timeParts[1]}<Text style={styleSheet.meridiem}>{`\u00a0${timeParts[2]}.`}</Text></> : time ? `${time}.` : null}</Text>;
+  ]}>{children}{timeParts ? <>{timeParts[1]}<Text maxFontSizeMultiplier={FONT_SCALE.display} style={[styleSheet.meridiem, narrow && { fontSize: 16 }]}>{`\u00a0${timeParts[2]}.`}</Text></> : time ? `${time}.` : null}</Text>;
 }
 
 type ButtonProps = {
@@ -144,7 +170,7 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         ]}
       >
         {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
-        <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
+        <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>{label}</Strong>
         {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
       </Pressable>
     </Animated.View>
@@ -194,6 +220,7 @@ export function Page({
   headerTitle?: string;
 }) {
   const seasonal = useSeasonalTheme();
+  const { narrow, compact } = useResponsiveLayout();
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const scrollEnabled = !scrollOnlyWhenNeeded || viewportHeight === 0 || contentHeight > viewportHeight + 1;
@@ -202,7 +229,7 @@ export function Page({
   const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={[styleSheet.page, { backgroundColor: seasonal.paper }]}>
-      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact]}>
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, narrow && styleSheet.headerNarrow]}>
         <View style={styleSheet.brandGroup}>
           {onBack ? (
             <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
@@ -211,36 +238,36 @@ export function Page({
           ) : null}
           {showBrand ? (
             <>
-              <Text style={styleSheet.brand}>halo<Text style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text></Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={[styleSheet.brand, narrow && styleSheet.brandNarrow]}>halo<Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text></Text>
               {brandAccessory}
             </>
           ) : headerTitle ? (
-            <Text style={styleSheet.headerTitle} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={FONT_SCALE.display} style={[styleSheet.headerTitle, narrow && styleSheet.headerTitleNarrow]} numberOfLines={1}>
               {headerBase}
-              {hasTrailingDot ? <Text style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text> : null}
+              {hasTrailingDot ? <Text maxFontSizeMultiplier={FONT_SCALE.display} style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text> : null}
             </Text>
           ) : null}
         </View>
         {onSos ? (
           <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS"
-            style={({ pressed }) => [styleSheet.sos, pressed && styleSheet.sosPressed]}>
-            <Strong style={styleSheet.sosLabel}>SOS</Strong>
+            style={({ pressed }) => [styleSheet.sos, narrow && styleSheet.sosNarrow, pressed && styleSheet.sosPressed]}>
+            <Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={[styleSheet.sosLabel, narrow && styleSheet.sosLabelNarrow]}>SOS</Text>
           </Pressable>
         ) : profile ? (
           onProfilePress ? (
             <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
               hitSlop={8} style={({ pressed }) => [styleSheet.profile, pressed && { opacity: 0.65 }]}>
-              <Avatar name={profile} size={35} />
-              <Strong>{profile}</Strong>
+              <Avatar name={profile} size={narrow ? 32 : 35} />
+              <Strong numberOfLines={1}>{profile}</Strong>
             </Pressable>
           ) : (
-            <View style={styleSheet.profile}><Avatar name={profile} size={35} /><Strong>{profile}</Strong></View>
+            <View style={styleSheet.profile}><Avatar name={profile} size={narrow ? 32 : 35} /><Strong numberOfLines={1}>{profile}</Strong></View>
           )
         ) : null}
       </View>
       <ScrollView
         style={styleSheet.scroll}
-        contentContainerStyle={[styleSheet.body, contentStyle]}
+        contentContainerStyle={[styleSheet.body, narrow && styleSheet.bodyNarrow, compact && styleSheet.bodyCompact, contentStyle]}
         onLayout={scrollOnlyWhenNeeded || onViewportHeight ? event => {
           const height = event.nativeEvent.layout.height;
           if (scrollOnlyWhenNeeded) setViewportHeight(height);
@@ -264,7 +291,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
       <Strong>{label}</Strong>
-      <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} style={styleSheet.field} {...props} />
+      <TextInput maxFontSizeMultiplier={FONT_SCALE.ui} accessibilityLabel={label} placeholderTextColor={color.muted} style={styleSheet.field} {...props} />
     </View>
   );
 }
@@ -286,12 +313,25 @@ export function Loading() {
 
 export function Dock({ children, aboveTabs = false }: { children: ReactNode; aboveTabs?: boolean }) {
   const seasonal = useSeasonalTheme();
-  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={[styleSheet.dock, { backgroundColor: seasonal.paper, borderColor: seasonal.isChristmas ? seasonal.cardBorder : color.line }]}>{children}</SafeAreaView>;
+  const { narrow, compact } = useResponsiveLayout();
+  return (
+    <SafeAreaView
+      edges={aboveTabs ? [] : ['bottom']}
+      style={[
+        styleSheet.dock,
+        narrow && styleSheet.dockNarrow,
+        compact && styleSheet.dockCompact,
+        { backgroundColor: seasonal.paper, borderColor: seasonal.isChristmas ? seasonal.cardBorder : color.line },
+      ]}
+    >
+      {children}
+    </SafeAreaView>
+  );
 }
 
 export function Section({ title, children, panel = false }: { title: string; children: ReactNode; panel?: boolean }) {
   return <View style={styleSheet.section}>
-    <Text accessibilityRole="header" style={styleSheet.sectionTitle}>{title}</Text>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={FONT_SCALE.ui} style={styleSheet.sectionTitle}>{title}</Text>
     {panel ? <View style={styleSheet.panel}>{children}</View> : children}
   </View>;
 }
@@ -355,19 +395,28 @@ const styleSheet = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, position: 'relative', zIndex: 2 },
   headerCompact: { minHeight: 54 },
+  headerNarrow: { paddingHorizontal: 18, minHeight: 58, gap: 8 },
   brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 2 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
+  brandNarrow: { fontSize: 33, lineHeight: 40, letterSpacing: -1.6 },
   headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, lineHeight: 40, color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
+  headerTitleNarrow: { fontSize: 29, lineHeight: 35, letterSpacing: -1.2 },
   back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   sos: { minWidth: 84, minHeight: 44, paddingHorizontal: 18, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center', zIndex: 2,
     backgroundColor: '#B52E1C', boxShadow: '0 8px 17px rgba(181, 46, 28, 0.28)' },
+  sosNarrow: { minWidth: 74, minHeight: 42, paddingHorizontal: 14 },
   sosPressed: { backgroundColor: '#972717' },
-  sosLabel: { color: color.white, fontSize: 17, lineHeight: 22, letterSpacing: 1.6 },
+  sosLabel: { fontFamily: 'DMSans_700Bold', color: color.white, fontSize: 17, lineHeight: 22, letterSpacing: 1.6 },
+  sosLabelNarrow: { fontSize: 15, lineHeight: 20, letterSpacing: 1.3 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, paddingLeft: 12 },
   scroll: { flex: 1, minHeight: 0 },
   body: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 28, gap: 16 },
+  bodyNarrow: { paddingHorizontal: 18 },
+  bodyCompact: { paddingTop: 8, paddingBottom: 22, gap: 13 },
   dock: { flexShrink: 0, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderColor: color.line },
+  dockNarrow: { paddingHorizontal: 18 },
+  dockCompact: { paddingTop: 8, paddingBottom: 8 },
   button: { minHeight: 50, borderRadius: 13, paddingHorizontal: 15, paddingVertical: 9, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
   field: { fontFamily: 'DMSans_400Regular', minHeight: 48, fontSize: 16, color: color.ink, borderRadius: 10, borderColor: '#CBBACF', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
   notice: { padding: 12, borderRadius: 10, backgroundColor: color.rose },

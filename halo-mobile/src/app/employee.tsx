@@ -117,7 +117,7 @@ function Profile({ member, shift }: { member: Member; shift: Shift }) {
     <View style={[s.sheet, { paddingHorizontal: small ? 16 : 22 }]}>
       <View style={s.identity}>
         <View style={s.avatar}><Avatar name={name.split(' ')[0]} size={small ? 62 : 76}/></View>
-        <View style={s.flex}><Text style={s.name}>{name}</Text><Quiet style={{fontSize: 13}}>{role}{employeeId}</Quiet></View>
+        <View style={s.flex}><Text maxFontSizeMultiplier={1.2} style={s.name}>{name}</Text><Quiet style={{fontSize: 13}}>{role}{employeeId}</Quiet></View>
       </View>
       <Pressable disabled={!record} accessibilityRole={record ? 'button' : undefined}
         onPress={active ? openTrip : () => router.push('/shift-report?id=demo')}

@@ -81,7 +81,7 @@ export default function Reports() {
     <View style={s.center}>
       <Strong style={{ color: color.lilacText }}>{id === 'demo' ? 'Demo · ' : ''}{report.label}</Strong>
       <Confirmation />
-      <Text style={s.title}>Shift complete.</Text>
+      <Text maxFontSizeMultiplier={1.1} style={s.title}>Shift complete.</Text>
       <Strong>{records.length} of {records.length} travellers home safe</Strong>
       <Quiet>{report.day} · Times in IST</Quiet>
     </View>

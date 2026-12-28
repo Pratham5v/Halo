@@ -69,7 +69,7 @@ function WheelItem({
         },
       ]}
     >
-      <Text style={[styles.itemText, selected && styles.itemTextSelected]}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={[styles.itemText, selected && styles.itemTextSelected]}>{label}</Text>
     </Animated.View>
   );
 }

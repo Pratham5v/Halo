@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { requireOptionalNativeModule } from 'expo';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
 import { hapticSafe, hapticStart, hapticTap } from '../haptics';
+import { FONT_SCALE, useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useSession } from '../session';
 import { FloatingSOS } from '../components/FloatingSOS';
@@ -54,7 +55,7 @@ export function LiveJourney({
     return () => clearInterval(timer);
   }, [trip.status, simulated]);
   const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / 90_000, 1));
-  const { height } = useWindowDimensions();
+  const { height, narrow, compact, tight } = useResponsiveLayout();
   const [holdingSOS, setHoldingSOS] = useState(false);
   const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');
   const [battery, setBattery] = useState<number | null>(null);
@@ -74,8 +75,11 @@ export function LiveJourney({
     } catch {}
     return () => { active = false; sub?.remove(); };
   }, []);
-  const compact = height < 720;
-  const mapHeight = Math.min(432, Math.max(225, Math.round(height * (compact ? 0.39 : 0.47))));
+  const hasShareLink = Boolean(api && trip.status === 'active');
+  const mapShare = hasShareLink
+    ? (tight ? 0.31 : compact ? 0.35 : 0.40)
+    : (tight ? 0.34 : compact ? 0.39 : 0.45);
+  const mapHeight = Math.min(408, Math.max(200, Math.round(height * mapShare)));
   const due = Date.parse(trip.expected_arrival_at);
   const left = Date.parse(trip.started_at);
   const minutes = Math.max(0, Math.ceil((due - clock) / 60_000));
@@ -106,44 +110,53 @@ export function LiveJourney({
           <View style={styles.badges}>
             <View style={[styles.status, minutes === 0 && styles.grace]}>
               <BreathingDot size={7} color={minutes === 0 ? '#B9610A' : color.violet} duration={minutes === 0 ? 1500 : 2400} />
-              <Strong style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
+              <Strong numberOfLines={1} style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => { hapticTap(); onLate(); }} style={({ pressed }) => [styles.late, pressed && styles.pressed]}>
-              <Icon name="time-outline" size={15} tint={amber} /><Strong style={styles.lateText}>Running late?</Strong>
+            <Pressable accessibilityRole="button" onPress={() => { hapticTap(); onLate(); }} style={({ pressed }) => [styles.late, compact && styles.lateCompact, pressed && styles.pressed]}>
+              <Icon name="time-outline" size={15} tint={amber} /><Strong numberOfLines={1} style={styles.lateText}>Running late?</Strong>
             </Pressable>
           </View>
           <View style={styles.eta}>
-            <Text accessibilityRole="header" style={[styles.etaValue, compact && styles.etaCompact]}>{minutes ? `${minutes} min` : 'Check in now'}</Text>
-            {minutes ? <Quiet style={styles.destination}>{trip.uses_real_places ? 'to check-in' : goingHome ? 'to home' : `to ${destination}`}</Quiet> : null}
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={FONT_SCALE.display}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              style={[styles.etaValue, compact && styles.etaCompact, tight && styles.etaTight]}
+            >
+              {minutes ? `${minutes} min` : 'Check in now'}
+            </Text>
+            {minutes ? <Quiet numberOfLines={1} style={styles.destination}>{trip.uses_real_places ? 'to check-in' : goingHome ? 'to home' : `to ${destination}`}</Quiet> : null}
           </View>
 
           <JourneyTimeline started={trip.started_at} expected={trip.expected_arrival_at} alert={trip.alert_at} elapsed={elapsed} />
 
           <View style={styles.sharingCard}>
-            <View style={styles.sharingRow}>
-              <AvatarStack names={names} />
+            <View style={[styles.sharingRow, compact && styles.sharingRowCompact]}>
+              <AvatarStack names={names} size={narrow ? 32 : 36} />
               <View style={styles.sharingCopy}>
-                <Strong style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
+                <Strong numberOfLines={2} ellipsizeMode="tail" style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
                 <View style={styles.privacy}>
                   <Icon name={trip.live_recipients.length ? 'locate-outline' : 'lock-closed-outline'} size={13} tint={color.muted} />
-                  <Quiet style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
+                  <Quiet numberOfLines={1} ellipsizeMode="tail" style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
                 </View>
               </View>
             </View>
-            {api && trip.status === 'active' ? (
+            {hasShareLink ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Share expiring tracking link"
                 disabled={sharingLink}
                 onPress={shareTrackingLink}
-                style={({ pressed }) => [styles.shareLinkRow, (pressed || sharingLink) && styles.pressed]}
+                style={({ pressed }) => [styles.shareLinkRow, compact && styles.shareLinkRowCompact, (pressed || sharingLink) && styles.pressed]}
               >
                 <View style={[styles.shareLinkIcon, { backgroundColor: seasonal.accentSoft }]}>
                   <Icon name="copy-outline" size={16} tint={seasonal.accent} />
                 </View>
                 <View style={styles.sharingCopy}>
-                  <Strong style={styles.shareLinkTitle}>{sharingLink ? 'Creating link…' : 'Share tracking link'}</Strong>
-                  <Quiet style={styles.shareLinkSub}>Expiring web link · no app needed</Quiet>
+                  <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.shareLinkTitle}>{sharingLink ? 'Creating link…' : 'Share tracking link'}</Strong>
+                  <Quiet numberOfLines={1} ellipsizeMode="tail" style={styles.shareLinkSub}>Expiring web link · no app needed</Quiet>
                 </View>
                 {sharingLink
                   ? <ActivityIndicator size="small" color={seasonal.accent} />
@@ -222,36 +235,40 @@ const styles = StyleSheet.create({
   battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 10, borderRadius: 18, backgroundColor: color.white },
   batteryCompact: { top: 9, minHeight: 28 },
   batteryText: { color: ink, fontSize: 12 },
-  sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 17, paddingBottom: 16, gap: 13 },
-  sheetCompact: { paddingHorizontal: 18, paddingTop: 11, paddingBottom: 9, gap: 9 },
+  sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 15, paddingBottom: 14, gap: 11 },
+  sheetCompact: { paddingHorizontal: 18, paddingTop: 11, paddingBottom: 10, gap: 8 },
   badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   status: { minHeight: 32, paddingHorizontal: 11, borderRadius: 20, backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.violet },
   onTime: { color: '#4320BD', fontSize: 13 },
   grace: { backgroundColor: '#FFF0D7' },
   graceDot: { backgroundColor: '#B9610A' },
-  late: { minHeight: 44, paddingHorizontal: 11, borderRadius: 22, backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  late: { minHeight: 42, paddingHorizontal: 11, borderRadius: 21, backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lateCompact: { minHeight: 38, paddingHorizontal: 10 },
   lateText: { color: amber, fontSize: 13 },
   pressed: { opacity: 0.7 },
   eta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 9 },
-  etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 50, lineHeight: 56, letterSpacing: -1 },
-  etaCompact: { fontSize: 43, lineHeight: 49 },
+  etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 48, lineHeight: 54, letterSpacing: -1, flexShrink: 1 },
+  etaCompact: { fontSize: 40, lineHeight: 46 },
+  etaTight: { fontSize: 36, lineHeight: 42 },
   destination: { fontSize: 15, flexShrink: 1 },
-  timeline: { gap: 5 },
+  timeline: { gap: 4 },
   times: { flexDirection: 'row', paddingHorizontal: 1 },
   time: { flex: 1, gap: 1 },
   timeMiddle: { alignItems: 'center' },
   timeEnd: { alignItems: 'flex-end' },
-  timeLabel: { fontSize: 11, lineHeight: 16 },
-  timeValue: { color: ink, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
-  alertTime: { color: amber, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
+  timeLabel: { fontSize: 11, lineHeight: 15 },
+  timeValue: { color: ink, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  alertTime: { color: amber, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   sharingCard: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
-  sharingRow: { minHeight: 62, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sharingRow: { minHeight: 58, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sharingRowCompact: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 7, gap: 8 },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
-  sharingTitle: { color: ink, fontSize: 14 },
+  sharingTitle: { color: ink, fontSize: 13.5, lineHeight: 18 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  privacyText: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
-  shareLinkRow: { minHeight: 54, paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F0EAF6', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  privacyText: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
+  shareLinkRow: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F0EAF6', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shareLinkRowCompact: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 7, gap: 8 },
   shareLinkIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   shareLinkTitle: { color: ink, fontSize: 13.5 },
   shareLinkSub: { fontSize: 11.5, lineHeight: 16 },

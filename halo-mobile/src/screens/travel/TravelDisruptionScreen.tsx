@@ -134,7 +134,7 @@ export function TravelDisruptionScreen() {
             >
               <Icon name="chevron-back" size={18} tint={color.ink} />
             </Pressable>
-            <Text style={styles.headline}>{disruption?.title || 'Low on fuel?'}</Text>
+            <Text maxFontSizeMultiplier={1.1} style={styles.headline}>{disruption?.title || 'Low on fuel?'}</Text>
           </View>
           <Quiet style={styles.lede}>{disruption?.subtitle || 'Here’s the closest fuel stop along your route.'}</Quiet>
         </View>
@@ -176,7 +176,7 @@ export function TravelDisruptionScreen() {
           <View style={styles.resultTop}>
             <Strong style={styles.resultTitle}>{displayName}</Strong>
             <View style={[styles.aheadPill, { backgroundColor: palette.mist }]}>
-              <Text style={[styles.aheadText, { color: palette.mistInk }]}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.aheadText, { color: palette.mistInk }]}>
                 {displayDistance}
               </Text>
             </View>
@@ -251,12 +251,11 @@ export function TravelDisruptionScreen() {
               pressed && { opacity: 0.75 },
             ]}
           >
-            <Text
+            <Text maxFontSizeMultiplier={1.1}
               style={[
                 styles.updateText,
                 { color: etaNotified ? '#16745D' : palette.accent },
-              ]}
-            >
+              ]}>
               {etaNotified ? 'SENT ✓' : 'UPDATE'}
             </Text>
           </Pressable>
@@ -278,8 +277,8 @@ export function TravelDisruptionScreen() {
           accessibilityRole="button"
           style={styles.allHelpLink}
         >
-          <Text style={styles.allHelpText}>
-            For immediate danger, <Text style={styles.allHelpBold}>open SOS</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.allHelpText}>
+            For immediate danger, <Text maxFontSizeMultiplier={1.2} style={styles.allHelpBold}>open SOS</Text>
           </Text>
         </Pressable>
       </View>

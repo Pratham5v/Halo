@@ -36,7 +36,7 @@ export function HaloLogScreen() {
           >
             <Icon name="chevron-back" size={20} tint={color.ink} />
           </Pressable>
-          <Text style={styles.headerTag}>YOUR HALO LOG</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>YOUR HALO LOG</Text>
           <View style={styles.backSpacer} />
         </View>
 
@@ -47,22 +47,22 @@ export function HaloLogScreen() {
         >
           <View style={styles.heroCard}>
             <View style={styles.heroGlow} />
-            <Text style={styles.heroEyebrow}>
+            <Text maxFontSizeMultiplier={1.12} style={styles.heroEyebrow}>
               {data?.me.first_name ? `${data.me.first_name.toUpperCase()}’S HALO LOG` : 'YOUR HALO LOG'}
             </Text>
-            <Text style={styles.heroTitle}>
+            <Text maxFontSizeMultiplier={1.1} style={styles.heroTitle}>
               {hasHistory
                 ? `${arrivedCount} ${arrivedCount === 1 ? 'journey' : 'journeys'}.\nSafely home.`
                 : 'Your story\nstarts here.'}
             </Text>
-            <Text style={styles.heroSub}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.heroSub}>
               {hasHistory
                 ? 'Every ordinary commute, check-in, and trip away — quietly remembered.'
                 : 'Once you complete your first trip or check-in, Halo turns your quiet, safe days into a personal log.'}
             </Text>
             <View style={styles.heroBadge}>
               <TravelGlyph name="check" tint="#9AE3C8" size={13} />
-              <Text style={styles.heroBadgeText}>
+              <Text maxFontSizeMultiplier={1.12} style={styles.heroBadgeText}>
                 {hasHistory ? 'Memories kept · Live trail cleared' : 'Private to you · Zero tracking'}
               </Text>
             </View>
@@ -72,20 +72,20 @@ export function HaloLogScreen() {
             <>
               <View style={styles.statsGrid}>
                 <View style={[styles.statTile, { backgroundColor: '#F2ECFB' }]}>
-                  <Text style={[styles.statNumber, { color: color.violet }]}>{arrivedCount}</Text>
-                  <Text style={styles.statLabel}>safe arrivals</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: color.violet }]}>{arrivedCount}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>safe arrivals</Text>
                 </View>
                 <View style={[styles.statTile, { backgroundColor: '#E8F3EE' }]}>
-                  <Text style={[styles.statNumber, { color: '#166D56' }]}>{checkinCount}</Text>
-                  <Text style={styles.statLabel}>quick check-ins</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#166D56' }]}>{checkinCount}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>quick check-ins</Text>
                 </View>
                 <View style={[styles.statTile, { backgroundColor: '#FBF0E4' }]}>
-                  <Text style={[styles.statNumber, { color: '#8C4E19' }]}>{savedCount}</Text>
-                  <Text style={styles.statLabel}>saved routes</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#8C4E19' }]}>{savedCount}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>saved routes</Text>
                 </View>
                 <View style={[styles.statTile, { backgroundColor: '#EAEFF8' }]}>
-                  <Text style={[styles.statNumber, { color: '#273E6B' }]}>{data?.circles.length ?? 0}</Text>
-                  <Text style={styles.statLabel}>circles of care</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#273E6B' }]}>{data?.circles.length ?? 0}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>circles of care</Text>
                 </View>
               </View>
 
@@ -93,7 +93,7 @@ export function HaloLogScreen() {
                 <View style={styles.rhythmCard}>
                   <View style={styles.rhythmRow}>
                     <View style={styles.rhythmCopy}>
-                      <Text style={styles.rhythmLabel}>Who looked out for you</Text>
+                      <Text maxFontSizeMultiplier={1.12} style={styles.rhythmLabel}>Who looked out for you</Text>
                       <Strong style={styles.rhythmValue}>
                         {data?.circles[0]?.name} · {circleNames.slice(0, 3).join(', ')}
                       </Strong>
@@ -105,7 +105,7 @@ export function HaloLogScreen() {
             </>
           ) : (
             <View style={styles.closingCard}>
-              <Text style={styles.closingTitle}>Take your first calm trip</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.closingTitle}>Take your first calm trip</Text>
               <Quiet style={{ fontSize: 13.5, lineHeight: 20, textAlign: 'center' }}>
                 Save a regular route or send a quick check-in to start building your Halo log.
               </Quiet>
@@ -132,7 +132,7 @@ export function HaloLogScreen() {
         >
           <Icon name="chevron-back" size={20} tint={color.ink} />
         </Pressable>
-        <Text style={styles.headerTag}>YOUR HALO LOG</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>YOUR HALO LOG</Text>
         <View style={styles.backSpacer} />
       </View>
 
@@ -144,40 +144,40 @@ export function HaloLogScreen() {
         {/* Wrapped Hero Poster Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroGlow} />
-          <Text style={styles.heroEyebrow}>{firstName.toUpperCase()}’S 2026 IN HALO</Text>
-          <Text style={styles.heroTitle}>31 journeys.{'\n'}All safely home.</Text>
-          <Text style={styles.heroSub}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.heroEyebrow}>{firstName.toUpperCase()}’S 2026 IN HALO</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.heroTitle}>31 journeys.{'\n'}All safely home.</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.heroSub}>
             Every ordinary commute, late cab, and weekend away — quietly remembered.
           </Text>
           <View style={styles.heroBadge}>
             <TravelGlyph name="check" tint="#9AE3C8" size={13} />
-            <Text style={styles.heroBadgeText}>Zero emergencies · Quiet days count</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.heroBadgeText}>Zero emergencies · Quiet days count</Text>
           </View>
         </View>
 
         {/* Warm 2x2 Stats Grid */}
         <View style={styles.statsGrid}>
           <View style={[styles.statTile, { backgroundColor: '#F2ECFB' }]}>
-            <Text style={[styles.statNumber, { color: color.violet }]}>1,940</Text>
-            <Text style={styles.statLabel}>km travelled safely</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: color.violet }]}>1,940</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>km travelled safely</Text>
           </View>
           <View style={[styles.statTile, { backgroundColor: '#E8F3EE' }]}>
-            <Text style={[styles.statNumber, { color: '#166D56' }]}>19</Text>
-            <Text style={styles.statLabel}>check-ins &amp; postcards</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#166D56' }]}>19</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>check-ins &amp; postcards</Text>
           </View>
           <View style={[styles.statTile, { backgroundColor: '#FBF0E4' }]}>
-            <Text style={[styles.statNumber, { color: '#8C4E19' }]}>29</Text>
-            <Text style={styles.statLabel}>everyday commutes</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#8C4E19' }]}>29</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>everyday commutes</Text>
           </View>
           <View style={[styles.statTile, { backgroundColor: '#EAEFF8' }]}>
-            <Text style={[styles.statNumber, { color: '#273E6B' }]}>2</Text>
-            <Text style={styles.statLabel}>trips away from home</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.statNumber, { color: '#273E6B' }]}>2</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.statLabel}>trips away from home</Text>
           </View>
         </View>
 
         {/* Swipeable Wrapped Chapters */}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionEyebrow}>YOUR CHAPTERS</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.sectionEyebrow}>YOUR CHAPTERS</Text>
           <Quiet style={{ fontSize: 12 }}>Tap to open · Swipe →</Quiet>
         </View>
 
@@ -201,15 +201,15 @@ export function HaloLogScreen() {
                 pressed && { opacity: 0.88 },
               ]}
             >
-              <Text style={styles.chapterEyebrow}>{chapter.eyebrow}</Text>
-              <Text style={styles.chapterTitle}>{chapter.title}</Text>
-              <Text style={styles.chapterHighlight}>{chapter.highlight}</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.chapterEyebrow}>{chapter.eyebrow}</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.chapterTitle}>{chapter.title}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.chapterHighlight}>{chapter.highlight}</Text>
               <View style={styles.chapterFooter}>
                 <View style={[styles.chapterPill, { backgroundColor: chapter.pillBg }]}>
-                  <Text style={styles.chapterPillText}>{chapter.stat}</Text>
+                  <Text maxFontSizeMultiplier={1.12} style={styles.chapterPillText}>{chapter.stat}</Text>
                 </View>
                 <View style={styles.chapterAction}>
-                  <Text style={styles.chapterActionText}>Memory</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={styles.chapterActionText}>Memory</Text>
                   <Icon name="arrow-forward" size={13} tint="#FFF9F7" />
                 </View>
               </View>
@@ -219,17 +219,17 @@ export function HaloLogScreen() {
 
         {/* Your Rhythm */}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionEyebrow}>YOUR RHYTHM</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.sectionEyebrow}>YOUR RHYTHM</Text>
         </View>
 
         <View style={styles.rhythmCard}>
           <View style={styles.rhythmRow}>
             <View style={styles.rhythmCopy}>
-              <Text style={styles.rhythmLabel}>Most common route</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.rhythmLabel}>Most common route</Text>
               <Strong style={styles.rhythmValue}>Office → Home</Strong>
             </View>
             <View style={styles.rhythmTag}>
-              <Text style={styles.rhythmTagText}>18 times</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.rhythmTagText}>18 times</Text>
             </View>
           </View>
 
@@ -237,7 +237,7 @@ export function HaloLogScreen() {
 
           <View style={styles.rhythmRow}>
             <View style={styles.rhythmCopy}>
-              <Text style={styles.rhythmLabel}>Usual departure</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.rhythmLabel}>Usual departure</Text>
               <Strong style={styles.rhythmValue}>5:45 PM</Strong>
             </View>
             <Quiet style={{ fontSize: 12 }}>Weekdays</Quiet>
@@ -247,7 +247,7 @@ export function HaloLogScreen() {
 
           <View style={styles.rhythmRow}>
             <View style={styles.rhythmCopy}>
-              <Text style={styles.rhythmLabel}>Who looked out for you</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.rhythmLabel}>Who looked out for you</Text>
               <Strong style={styles.rhythmValue}>Flatmates · Riya, Dev &amp; Mum</Strong>
             </View>
             <AvatarStack names={['Riya', 'Dev', 'Mum']} size={30} />
@@ -256,7 +256,7 @@ export function HaloLogScreen() {
 
         {/* Warm Closing Note + Commute Reminder link */}
         <View style={styles.closingCard}>
-          <Text style={styles.closingTitle}>
+          <Text maxFontSizeMultiplier={1.1} style={styles.closingTitle}>
             Here’s to another year of ordinary, safe days.
           </Text>
           <Quiet style={{ fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
@@ -268,7 +268,7 @@ export function HaloLogScreen() {
             style={({ pressed }) => [styles.reminderLink, pressed && { opacity: 0.7 }]}
           >
             <Icon name="time-outline" size={16} tint={color.violet} />
-            <Text style={styles.reminderLinkText}>Set a daily commute reminder</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.reminderLinkText}>Set a daily commute reminder</Text>
           </Pressable>
         </View>
       </ScrollView>

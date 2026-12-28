@@ -117,8 +117,8 @@ export function TravelPlacesScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>PRIVATE TO THIS TRIP</Text>
-          <Text style={styles.headline}>My places.</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>PRIVATE TO THIS TRIP</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>My places.</Text>
           <Quiet style={styles.lede}>
             Your hotel, hostel or a relative’s place — saved offline and cleared when your trip ends.
           </Quiet>
@@ -147,15 +147,15 @@ export function TravelPlacesScreen() {
                     />
                   </View>
                   <View style={styles.copy}>
-                    <Text style={styles.kindTag}>{KIND_LABELS[place.kind]}</Text>
+                    <Text maxFontSizeMultiplier={1.12} style={styles.kindTag}>{KIND_LABELS[place.kind]}</Text>
                     <Strong style={styles.placeTitle}>{place.label}</Strong>
                     {place.address ? (
-                      <Text style={styles.placeAddress} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.placeAddress} numberOfLines={1}>
                         {place.address}
                       </Text>
                     ) : null}
                     {(place.phone || doorNote) ? (
-                      <Text style={[styles.metaLine, { color: palette.mistInk }]} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={1.1} style={[styles.metaLine, { color: palette.mistInk }]} numberOfLines={1}>
                         {[doorNote ? `Private: ${doorNote}` : null, place.phone || null]
                           .filter(Boolean)
                           .join(' · ')}
@@ -200,7 +200,7 @@ export function TravelPlacesScreen() {
           })}
         </View>
 
-        <Text style={styles.sectionLabel}>ADD A PRIVATE PLACE</Text>
+        <Text maxFontSizeMultiplier={1.12} style={styles.sectionLabel}>ADD A PRIVATE PLACE</Text>
         <View style={styles.addRow}>
           {([
             { kind: 'stay' as const, label: 'Hotel / hostel' },
@@ -228,7 +228,7 @@ export function TravelPlacesScreen() {
             <TravelGlyph name="map" tint={palette.mistInk} size={17} />
           </View>
           <View style={styles.copy}>
-            <Text style={styles.kindTag}>PUBLIC SPACES</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.kindTag}>PUBLIC SPACES</Text>
             <Strong style={styles.placeTitle}>Hospitals, pharmacies &amp; cafés</Strong>
             <Quiet style={{ fontSize: 12.5 }}>Shown separately from your private places</Quiet>
           </View>
@@ -247,7 +247,7 @@ export function TravelPlacesScreen() {
             behavior="padding"
           >
             <View style={styles.modalHead}>
-              <Text style={styles.headline}>Edit place.</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Edit place.</Text>
               <Pressable
                 onPress={() => setEditing(null)}
                 accessibilityLabel="Close editor"
@@ -262,7 +262,7 @@ export function TravelPlacesScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>NAME</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldLabel}>NAME</Text>
                 <TextInput
                   value={draftLabel}
                   onChangeText={setDraftLabel}
@@ -274,7 +274,7 @@ export function TravelPlacesScreen() {
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>RECEPTION / LOCAL PHONE</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldLabel}>RECEPTION / LOCAL PHONE</Text>
                 <TextInput
                   value={draftPhone}
                   onChangeText={setDraftPhone}
@@ -287,7 +287,7 @@ export function TravelPlacesScreen() {
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>NOTE FOR DRIVER (LOCAL SCRIPT)</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldLabel}>NOTE FOR DRIVER (LOCAL SCRIPT)</Text>
                 <TextInput
                   value={draftLocalNote}
                   onChangeText={setDraftLocalNote}
@@ -299,7 +299,7 @@ export function TravelPlacesScreen() {
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>ROOM / DOOR CODE · THIS PHONE ONLY</Text>
+                <Text maxFontSizeMultiplier={1.12} style={styles.fieldLabel}>ROOM / DOOR CODE · THIS PHONE ONLY</Text>
                 <TextInput
                   value={draftPrivateCode}
                   onChangeText={setDraftPrivateCode}

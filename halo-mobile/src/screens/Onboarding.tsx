@@ -88,7 +88,7 @@ export default function Onboarding() {
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
-            <Text accessibilityLabel="Halo" style={styles.wordmark}>halo<Text style={{ color: color.violet }}>.</Text></Text>
+            <Text maxFontSizeMultiplier={1.1} accessibilityLabel="Halo" style={styles.wordmark}>halo<Text maxFontSizeMultiplier={1.2} style={{ color: color.violet }}>.</Text></Text>
             <View style={styles.stepPill}>
               <Strong style={styles.stepText}>{step === 'circle' ? 'Step 1 of 2' : 'Step 2 of 2'}</Strong>
             </View>
@@ -220,7 +220,7 @@ export default function Onboarding() {
               </View>
 
               <View style={[styles.nameBox, nameFocused && styles.nameBoxFocused]}>
-                <Text style={[styles.nameLabel, nameFocused && styles.nameLabelFocused]}>First name</Text>
+                <Text maxFontSizeMultiplier={1.12} style={[styles.nameLabel, nameFocused && styles.nameLabelFocused]}>First name</Text>
                 <TextInput
                   accessibilityLabel="First name"
                   autoCapitalize="words"
@@ -244,12 +244,12 @@ export default function Onboarding() {
                     </Strong>
                   </View>
                   <View style={styles.previewCenter}>
-                    <Text style={styles.previewTitle} numberOfLines={1}>
+                    <Text maxFontSizeMultiplier={1.1} style={styles.previewTitle} numberOfLines={1}>
                       {firstName.trim() ? `${firstName.trim()} is` : 'You are'} 12 min away
                     </Text>
                     <View style={styles.previewMeta}>
                       <View style={styles.liveDot} />
-                      <Text style={styles.previewCircle} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={1.2} style={styles.previewCircle} numberOfLines={1}>
                         {circle ? circle.name : 'Your Circle'} · Live
                       </Text>
                     </View>

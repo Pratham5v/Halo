@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop, Text as MapText } from 'react-native-svg';
 
+import { useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSleigh, FestiveSnow } from './ChristmasDecor';
 import { AmbientBreath } from './Motion';
@@ -57,7 +58,7 @@ export const surroundingRoads = [
 export function RouteArt({ origin, destination, profileName, variant, children, controls, heightLimit }: {
   origin?: string; destination?: string; profileName?: string; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { height, short, compact, tight } = useResponsiveLayout();
   const [layout, setLayout] = useState({ width: 390, height: 440 });
   const [mapCenter, setMapCenter] = useState(240);
   const pulse = useSharedValue(0);
@@ -113,9 +114,12 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
   const [fromX, fromY] = route.from;
   const [toX, toY] = route.to;
   const label = origin && destination ? `${origin} → ${destination}` : undefined;
-  const desiredHeight = Math.min(height * 0.595, height - (width < 360 ? 340 : 312));
+  const reserve = tight ? 356 : compact ? 334 : 312;
+  const maxFraction = short ? 0.52 : compact ? 0.56 : 0.595;
+  const desiredHeight = Math.min(height * maxFraction, height - reserve);
+  const minHero = short ? 248 : compact ? 268 : 292;
   return (
-    <View style={[styles.hero, { minHeight: Math.max(292, Math.min(desiredHeight, heightLimit ?? desiredHeight)) }]}
+    <View style={[styles.hero, { minHeight: Math.max(minHero, Math.min(desiredHeight, heightLimit ?? desiredHeight)) }]}
       onLayout={({ nativeEvent: { layout: next } }) => {
         if (next.width > 0 && next.height > 0) setLayout({ width: next.width, height: next.height });
       }}>

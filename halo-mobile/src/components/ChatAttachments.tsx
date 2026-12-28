@@ -163,13 +163,13 @@ export function VoiceTranscript({
           style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.7 }]}
         >
           <Icon name="document-text-outline" size={14} tint={accent} />
-          <Text style={[styles.transcriptAction, { color: accent }]}>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.transcriptAction, { color: accent }]}>
             {expanded ? 'Hide transcript' : 'Show transcript'}
           </Text>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} tint={accent} />
         </Pressable>
         {expanded ? (
-          <Text selectable style={styles.transcriptBody}>
+          <Text maxFontSizeMultiplier={1.12} selectable style={styles.transcriptBody}>
             {text}
           </Text>
         ) : null}
@@ -183,7 +183,7 @@ export function VoiceTranscript({
         <View style={styles.transcriptSpinnerWrap}>
           <ActivityIndicator size="small" color={accent} style={{ transform: [{ scale: 0.7 }] }} />
         </View>
-        <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+        <Text maxFontSizeMultiplier={1.12} accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
           Transcribing…
         </Text>
       </View>
@@ -193,7 +193,7 @@ export function VoiceTranscript({
   if (status === 'no_speech') {
     return (
       <View style={[styles.transcriptSection, { borderTopColor: divider }]}>
-        <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+        <Text maxFontSizeMultiplier={1.12} accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
           No speech detected
         </Text>
       </View>
@@ -211,12 +211,12 @@ export function VoiceTranscript({
             style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.68 }]}
           >
             <Icon name="document-text-outline" size={14} tint={muted} />
-            <Text style={[styles.transcriptAction, { color: muted }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.transcriptAction, { color: muted }]}>
               Couldn’t transcribe · Retry
             </Text>
           </Pressable>
         ) : (
-          <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+          <Text maxFontSizeMultiplier={1.12} accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
             Transcript unavailable
           </Text>
         )}
@@ -235,7 +235,7 @@ export function VoiceTranscript({
           style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.68 }]}
         >
           <Icon name="document-text-outline" size={14} tint={accent} />
-          <Text style={[styles.transcriptAction, { color: accent }]}>Transcribe</Text>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.transcriptAction, { color: accent }]}>Transcribe</Text>
         </Pressable>
       </View>
     );
@@ -252,11 +252,11 @@ export function ChatVoiceRecorder({ onCancel, onReady }: {
     return (
       <View style={styles.recorder}>
         <View style={styles.copy}>
-          <Text style={styles.label}>Voice notes need an updated build</Text>
+          <Text maxFontSizeMultiplier={1.12} style={styles.label}>Voice notes need an updated build</Text>
           <Quiet>You can still send text or photos right now.</Quiet>
         </View>
         <Pressable accessibilityRole="button" onPress={onCancel} style={styles.action}>
-          <Text style={styles.link}>Close</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.link}>Close</Text>
         </Pressable>
       </View>
     );
@@ -341,17 +341,17 @@ function NativeVoiceRecorder({ audio, onCancel, onReady }: {
   return (
     <View style={styles.recorder}>
       <View style={styles.copy}>
-        <Text style={styles.label}>
+        <Text maxFontSizeMultiplier={1.12} style={styles.label}>
           {phase === 'recording' ? 'Recording - ' + clock(elapsed) : phase === 'error' ? 'Recording unavailable' : 'Preparing recording...'}
         </Text>
         <Quiet>{error || 'Voice message - up to 1 minute'}</Quiet>
       </View>
       <Pressable accessibilityRole="button" onPress={onCancel} style={styles.action}>
-        <Text style={styles.link}>Cancel</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.link}>Cancel</Text>
       </Pressable>
       {phase === 'recording' ? (
         <Pressable accessibilityRole="button" onPress={() => void finish()} style={styles.stop}>
-          <Text style={styles.stopText}>Stop</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.stopText}>Stop</Text>
         </Pressable>
       ) : null}
     </View>
@@ -477,12 +477,12 @@ function VoicePlayer({
             );
           })}
         </Pressable>
-        <Text style={[styles.voiceDurLabel, { color: durInk }]}>
+        <Text maxFontSizeMultiplier={1.12} style={[styles.voiceDurLabel, { color: durInk }]}>
           {clock(displayMs)}
         </Text>
       </View>
       <View style={styles.voiceMetaRail}>
-        <Text style={[styles.voiceTimestamp, { color: metaInk }]}>
+        <Text maxFontSizeMultiplier={1.1} style={[styles.voiceTimestamp, { color: metaInk }]}>
           {timestamp ?? ''}
         </Text>
         {mine ? (
@@ -499,7 +499,7 @@ function VoicePlayer({
               pressed && { opacity: 0.7 },
             ]}
           >
-            <Text style={[styles.speedPillText, { color: metaInk }]}>{playbackRate}×</Text>
+            <Text maxFontSizeMultiplier={1.1} style={[styles.speedPillText, { color: metaInk }]}>{playbackRate}×</Text>
           </Pressable>
         )}
       </View>
@@ -567,7 +567,7 @@ export function ChatVoiceMessage({
           <Quiet style={{ fontSize: 13, flex: 1 }}>
             Voice message ({clock(media.duration_ms ?? 0)}) · update app to play
           </Quiet>
-          {timestamp ? <Text style={styles.voiceTimestamp}>{timestamp}</Text> : null}
+          {timestamp ? <Text maxFontSizeMultiplier={1.12} style={styles.voiceTimestamp}>{timestamp}</Text> : null}
           {receiptTicks}
         </View>
         <VoiceTranscript

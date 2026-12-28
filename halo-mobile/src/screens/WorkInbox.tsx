@@ -191,7 +191,7 @@ export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
           {e.report ? <Icon name="book-outline" tint={color.violet} /> : avatar(e.name)}
           <View style={s.flex}>
             <Strong>{e.report?'Shift complete':e.name}</Strong>
-            <Text style={[s.preview,{color:tint},(urgent || safe) && {fontFamily:'DMSans_700Bold'}]}>
+            <Text maxFontSizeMultiplier={1.2} style={[s.preview,{color:tint},(urgent || safe) && {fontFamily:'DMSans_700Bold'}]}>
               {e.report?'View arrival report':eventNames[e.kind] ?? 'Journey update'}
             </Text>
           </View>
@@ -203,7 +203,7 @@ export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
       <Pressable accessibilityRole="button" onPress={() => chat(team)} style={[s.card,s.line]}>
         <Icon name="radio-wave" tint={color.violet} size={24}/>
         <View style={s.flex}><Strong>Team announcements</Strong>
-          <Text numberOfLines={1} style={s.preview}>{latest(team)?.body ?? (feed.manager?'Post to this shift':'Updates from your manager')}</Text>
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={s.preview}>{latest(team)?.body ?? (feed.manager?'Post to this shift':'Updates from your manager')}</Text>
         </View><Icon name="chevron-forward" size={16}/>
       </Pressable>
       <Strong>{feed.manager?'Team conversations':'Manager conversation'}</Strong>
@@ -213,7 +213,7 @@ export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
         const msg=latest(c.id);
         return <Pressable key={c.id} accessibilityRole="button" onPress={() => chat(c.id)} style={[s.line,s.person]}>
           {avatar(c.name)}<View style={s.flex}><Strong>{c.name}</Strong>
-            <Text numberOfLines={1} style={s.preview}>{msg ? (msg.mine?'You · ':'')+msg.body : 'Start conversation'}</Text>
+            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={s.preview}>{msg ? (msg.mine?'You · ':'')+msg.body : 'Start conversation'}</Text>
           </View>{msg ? <Quiet style={{fontSize:12}}>{clock(msg.at)}</Quiet>:<Icon name="chevron-forward" size={15} tint={color.muted}/>}
         </Pressable>;
       })}
@@ -259,7 +259,7 @@ function Conversation({feed,thread,close,reload,problem}:{problem:string;feed:Wo
       <ScrollView ref={scroll} contentContainerStyle={{gap:12,paddingVertical:10}} onContentSizeChange={() => scroll.current?.scrollToEnd({animated:false})}>
         {!messages.length && <Quiet>{broadcast?'No announcements yet.':'No messages yet.'}</Quiet>}
         {messages.map((m,i) => <View key={i} style={[s.bubble,m.mine && s.mine]}>
-          <Text style={[s.text,m.mine && {color:'white'}]}>{m.body}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={[s.text,m.mine && {color:'white'}]}>{m.body}</Text>
           <Quiet style={{color:m.mine?'#EEE8FF':color.muted,fontSize:11}}>{clock(m.at)}</Quiet>
         </View>)}
       </ScrollView>

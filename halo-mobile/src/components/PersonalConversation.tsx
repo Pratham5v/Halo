@@ -465,7 +465,7 @@ export function PersonalConversation({
               <View style={s.groupAvatar}><Icon name="people-outline" size={23} tint={color.violet} /></View>
             ) : <Avatar name={avatarName ?? title} size={42} />}
             <View style={s.flex}>
-              <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
+              <Text maxFontSizeMultiplier={1.1} style={s.headerTitle} numberOfLines={1}>{title}</Text>
               <Quiet style={s.headerSubtitle}>{subtitle}</Quiet>
             </View>
           </Pressable>
@@ -494,7 +494,7 @@ export function PersonalConversation({
             style={({ pressed }) => [s.pingBtn, (pressed || action.busy || pingCooldown) && { opacity: 0.65 }]}
           >
             <Icon name="radio-wave" size={18} tint={color.violet} />
-            <Text style={s.pingBtnText}>{pingCooldown ? 'Sent' : 'Ping'}</Text>
+            <Text maxFontSizeMultiplier={1.12} style={s.pingBtnText}>{pingCooldown ? 'Sent' : 'Ping'}</Text>
           </Pressable>
         </View>
         {searchOpen ? (
@@ -580,7 +580,7 @@ export function PersonalConversation({
               }}
             >
               {(index === 0 || messageDay(messages[index - 1].sent_at) !== messageDay(m.sent_at)) ? (
-                <View style={s.dayDivider}><Text style={s.dayText}>{messageDay(m.sent_at)}</Text></View>
+                <View style={s.dayDivider}><Text maxFontSizeMultiplier={1.2} style={s.dayText}>{messageDay(m.sent_at)}</Text></View>
               ) : null}
               {m.is_ping ? (
                 <View style={[s.pingEvent, m.mine && s.pingEventMine]}>
@@ -633,13 +633,13 @@ export function PersonalConversation({
                         />
                       )}
                       {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? (
-                        <Text style={s.text}>
+                        <Text maxFontSizeMultiplier={1.2} style={s.text}>
                           <HighlightedText text={m.body} query={searchOpen ? normalizedSearch : ''} />
                         </Text>
                       ) : null}
                       {m.media.kind !== 'voice' || Boolean(m.body && m.body !== 'Photo' && m.body !== 'Voice message') ? (
                         <View style={s.metaRow}>
-                          <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
+                          <Text maxFontSizeMultiplier={1.12} style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
                           <MessageTicks receipt={m.receipt} mine={m.mine} />
                         </View>
                       ) : null}
@@ -668,10 +668,9 @@ export function PersonalConversation({
                             {winterCard ? (
                               <WinterPostcardStamp size={44} style={s.winterStampChat} />
                             ) : null}
-                            <Text
+                            <Text maxFontSizeMultiplier={1.1}
                               style={[s.postcardMeta, winterCard && { color: '#9B7526', paddingRight: 52 }]}
-                              numberOfLines={1}
-                            >
+                              numberOfLines={1}>
                               {[
                                 m.mine ? 'You' : m.sender_name,
                                 m.postcard.area || null,
@@ -679,10 +678,10 @@ export function PersonalConversation({
                               ].filter(Boolean).join(' · ')}
                             </Text>
                             {m.postcard.moment ? (
-                              <Text style={[s.postcardMoment, winterCard && { paddingRight: 44 }]}>{m.postcard.moment}</Text>
+                              <Text maxFontSizeMultiplier={1.2} style={[s.postcardMoment, winterCard && { paddingRight: 44 }]}>{m.postcard.moment}</Text>
                             ) : null}
                             {m.postcard.note ? (
-                              <Text style={s.postcardNote}>{m.postcard.note}</Text>
+                              <Text maxFontSizeMultiplier={1.2} style={s.postcardNote}>{m.postcard.note}</Text>
                             ) : null}
                             <View style={[s.reactionRow, winterCard && { borderColor: 'rgba(223, 196, 135, 0.5)' }]}>
                               {POSTCARD_REACTIONS.map(opt => {
@@ -702,7 +701,7 @@ export function PersonalConversation({
                                       pressed && { opacity: 0.72 },
                                     ]}
                                   >
-                                    <Text style={[s.reactionText, active && s.reactionTextActive]}>
+                                    <Text maxFontSizeMultiplier={1.2} style={[s.reactionText, active && s.reactionTextActive]}>
                                       {opt.label}{count > 0 ? ` ${count}` : ''}
                                     </Text>
                                   </Pressable>
@@ -728,11 +727,11 @@ export function PersonalConversation({
                           onPress={() => jumpToMessage(m.reply_to!.id)}
                         />
                       ) : null}
-                      <Text style={s.text}>
+                      <Text maxFontSizeMultiplier={1.2} style={s.text}>
                         <HighlightedText text={m.body} query={searchOpen ? normalizedSearch : ''} />
                       </Text>
                       <View style={s.metaRow}>
-                        <Text style={[s.messageTime, m.mine && s.mineTime]}>
+                        <Text maxFontSizeMultiplier={1.12} style={[s.messageTime, m.mine && s.mineTime]}>
                           {m.receipt === 'failed' ? 'Not sent' : formatTime(m.sent_at)}
                         </Text>
                         <MessageTicks receipt={m.receipt} mine={m.mine} />
@@ -774,7 +773,7 @@ export function PersonalConversation({
                 <Strong style={s.replyBarSender}>
                   Replying to {replyTo.mine ? 'yourself' : replyTo.sender_name}
                 </Strong>
-                <Text numberOfLines={1} style={s.replyBarText}>
+                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={s.replyBarText}>
                   {replyTo.media?.kind === 'photo' && (!replyTo.body || replyTo.body === 'Photo')
                     ? 'Photo'
                     : replyTo.media?.kind === 'voice' && (!replyTo.body || replyTo.body === 'Voice message')
@@ -879,7 +878,7 @@ export function PersonalConversation({
                         pressed && { transform: [{ scale: 1.18 }] },
                       ]}
                     >
-                      <Text style={s.emojiOptionText}>{emoji}</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={s.emojiOptionText}>{emoji}</Text>
                     </Pressable>
                   );
                 })}
@@ -923,7 +922,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         part.hit ? (
-          <Text key={i} style={s.searchHit}>{part.text}</Text>
+          <Text maxFontSizeMultiplier={1.12} key={i} style={s.searchHit}>{part.text}</Text>
         ) : (
           part.text
         ),

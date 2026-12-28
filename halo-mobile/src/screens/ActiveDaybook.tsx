@@ -7,6 +7,7 @@ import { BreathingDot, BreathingRing } from '../components/Motion';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
+import { useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime } from '../session';
 
@@ -20,6 +21,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
   journey: JourneySummary; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
 }) {
   const seasonal = useSeasonalTheme();
+  const { short, compact } = useResponsiveLayout();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (journey.status !== 'active') return;
@@ -60,10 +62,10 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
       heightLimit={heroLimit}
       controls={<View style={styles.routeLabel}>
         <Icon name="route-outline" size={16} tint={seasonal.accent} />
-        <Strong style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
+        <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
       </View>}>
       {intro}
-    </RouteArt> : <View style={[styles.timerHero, { minHeight: Math.max(235, Math.min(390, (heroLimit ?? 320) - 4)) },
+    </RouteArt> : <View style={[styles.timerHero, { minHeight: Math.max(short ? 205 : compact ? 220 : 235, Math.min(390, (heroLimit ?? 320) - 4)) },
       overdue && styles.overdueHero]}>
       <View style={styles.timerIntro}>{intro}</View>
       <CheckInTimer start={Date.parse(grace ? journey.expected_arrival_at : journey.started_at)}

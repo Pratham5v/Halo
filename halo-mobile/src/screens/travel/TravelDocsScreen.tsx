@@ -76,10 +76,10 @@ export function TravelDocsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>
+          <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>
             {docs.length} OF {TRIP_DOC_SLOTS.length} SAVED
           </Text>
-          <Text style={styles.headline}>Trip docs.</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Trip docs.</Text>
           <Quiet style={styles.lede}>
             Keep key screenshots handy for immigration or check-in — stored only on this phone and cleared when your trip ends.
           </Quiet>
@@ -131,12 +131,11 @@ export function TravelDocsScreen() {
                       : { backgroundColor: palette.mist },
                   ]}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={1.2}
                     style={[
                       styles.actionText,
                       { color: saved ? '#16745D' : palette.mistInk },
-                    ]}
-                  >
+                    ]}>
                     {busy ? 'Saving…' : saved ? 'View' : 'Add'}
                   </Text>
                 </View>
@@ -161,8 +160,8 @@ export function TravelDocsScreen() {
         <SafeAreaView edges={['top', 'bottom']} style={styles.viewerPage}>
           <View style={styles.viewerTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>ON THIS PHONE ONLY</Text>
-              <Text style={styles.viewerTitle}>{viewingSlot?.title}</Text>
+              <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>ON THIS PHONE ONLY</Text>
+              <Text maxFontSizeMultiplier={1.1} style={styles.viewerTitle}>{viewingSlot?.title}</Text>
             </View>
             <Pressable
               onPress={() => setViewingId(null)}

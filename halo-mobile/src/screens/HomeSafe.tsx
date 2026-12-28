@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -16,6 +16,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
 import { hapticSafe } from '../haptics';
+import { useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSnow, FestiveStarSparkle } from '../components/ChristmasDecor';
 import { BreathingRing, StaggerIn } from '../components/Motion';
@@ -39,7 +40,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
   const [postcardOpen, setPostcardOpen] = useState(false);
   const [postcardSent, setPostcardSent] = useState(false);
   const autoSavedRef = useRef(false);
-  const { width, height } = useWindowDimensions();
+  const { width, height, compact: layoutCompact } = useResponsiveLayout();
 
   useEffect(() => {
     hapticSafe();
@@ -59,7 +60,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
         autoSavedRef.current = false;
       });
   }, [api, data, refresh, trip.id, trip.is_checkin, trip.saved_trip]);
-  const compact = height < 740;
+  const compact = layoutCompact || height < 740;
   const room = Math.min(1.1, Math.max(0, (height - 740) / 140));
   const size = Math.min(compact ? 142 : 186 + room * 16, width * 0.52);
   const detailSpacing = { minHeight: 54 + room * 10, paddingVertical: 10 + room * 3 };
@@ -88,8 +89,8 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
       ]}>
         <View style={[styles.hero, { gap: 4 }]}>
           <Celebration size={size} festive={seasonal.isChristmas} accent={seasonal.accent} accentSoft={seasonal.accentSoft} />
-          <Text accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>{heroTitle}</Text>
-          <Text style={styles.subtitle}>
+          <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={[styles.title, width < 350 && styles.titleNarrow]}>{heroTitle}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={styles.subtitle}>
             {dest && !isHome && !isQuick
               ? `You reached ${dest} at ${arrivedAt}, ${arrivalRemark}.`
               : `You arrived at ${arrivedAt}, ${arrivalRemark}.`}
@@ -108,7 +109,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
             ]}
           >
             <Icon name={postcardSent ? 'checkmark' : 'image-outline'} size={16} tint={postcardSent ? '#177365' : seasonal.isChristmas ? seasonal.accent : violet} />
-            <Text style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }, postcardSent && { color: '#177365' }]}>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }, postcardSent && { color: '#177365' }]}>
               {postcardSent ? 'Postcard sent' : 'Send postcard'}
             </Text>
           </Pressable>
@@ -123,7 +124,7 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
             ]}
           >
             <Icon name="checkmark-circle-outline" size={16} tint={seasonal.isChristmas ? seasonal.accent : violet} />
-            <Text style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }]}>Pocket check</Text>
+            <Text maxFontSizeMultiplier={1.12} style={[styles.actionPillText, seasonal.isChristmas && { color: seasonal.accent }]}>Pocket check</Text>
           </Pressable>
         </StaggerIn>
 
@@ -134,8 +135,8 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
                 <AvatarStack names={names.slice(0, 2)} size={28} />
               </View>
               <View style={styles.copy}>
-                <Text style={styles.cardTitle}>{sharedWith} {names.length === 1 ? 'was' : 'were'} told</Text>
-                <Text style={styles.cardBody}>Arrival update sent at {arrivedAt}</Text>
+                <Text maxFontSizeMultiplier={1.1} style={styles.cardTitle}>{sharedWith} {names.length === 1 ? 'was' : 'were'} told</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.cardBody}>Arrival update sent at {arrivedAt}</Text>
               </View>
               <View style={styles.receipt}><Icon name="checkmark" size={13} tint="#177365" /></View>
             </View>
@@ -146,8 +147,8 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
               <Icon name={routeShared ? 'checkmark' : 'lock-closed-outline'} size={17} tint={seasonal.isChristmas ? seasonal.accent : violet} />
             </View>
             <View style={styles.copy}>
-              <Text style={styles.cardTitle}>{trip.had_live_sharing ? 'Live sharing ended' : routeShared ? 'Demo route sharing ended' : 'Your live location stayed private'}</Text>
-              <Text style={styles.cardBody}>{trip.had_live_sharing ? 'Your contacts can no longer see your location.' : routeShared ? 'Your Circle can no longer view the demo route.'
+              <Text maxFontSizeMultiplier={1.1} style={styles.cardTitle}>{trip.had_live_sharing ? 'Live sharing ended' : routeShared ? 'Demo route sharing ended' : 'Your live location stayed private'}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.cardBody}>{trip.had_live_sharing ? 'Your contacts can no longer see your location.' : routeShared ? 'Your Circle can no longer view the demo route.'
                 : extraUpdates || !sharedWith ? 'Live location was off for the entire trip.' : 'Only your departure and arrival were shared.'}</Text>
             </View>
           </View>
@@ -179,8 +180,8 @@ function clockTime(iso: string) {
 function Stat({ value, label, divided }: { value: string; label: string; divided?: boolean }) {
   return (
     <View style={[styles.stat, divided && styles.statDivider]}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.cardBody}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.12} style={styles.statValue}>{value}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={styles.cardBody}>{label}</Text>
     </View>
   );
 }

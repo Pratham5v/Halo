@@ -359,24 +359,24 @@ function TravelPrepareForm() {
       >
         <View style={styles.titleBlock}>
           <View style={styles.eyebrowRow}>
-            <Text style={styles.eyebrow}>
+            <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>
               {scope === 'abroad' ? `ABROAD · ${selectedCountry.name.toUpperCase()}` : 'TRAVEL PLAN'}
             </Text>
             {scope === 'city' && destinationPlace.name !== 'Jaipur' ? (
               <Pressable onPress={handleLoadJaipurPreset} accessibilityRole="button">
-                <Text style={[styles.presetLink, { color: palette.accent }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.presetLink, { color: palette.accent }]}>
                   Use Jaipur sample
                 </Text>
               </Pressable>
             ) : scope === 'abroad' && destinationPlace.name !== 'Lisbon' ? (
               <Pressable onPress={handleLoadLisbonPreset} accessibilityRole="button">
-                <Text style={[styles.presetLink, { color: palette.accent }]}>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.presetLink, { color: palette.accent }]}>
                   Use Lisbon sample
                 </Text>
               </Pressable>
             ) : null}
           </View>
-          <Text style={styles.headline}>
+          <Text maxFontSizeMultiplier={1.1} style={styles.headline}>
             {scope === 'abroad' ? `${destinationPlace.name}, sorted.` : 'A few days away.'}
           </Text>
           <Quiet style={styles.lede}>
@@ -411,7 +411,7 @@ function TravelPrepareForm() {
                 >
                   {option.label}
                 </Strong>
-                <Text style={styles.scopeSub}>{option.sub}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.scopeSub}>{option.sub}</Text>
               </Pressable>
             );
           })}
@@ -445,16 +445,16 @@ function TravelPrepareForm() {
 
         <View style={styles.tripCard}>
           <View style={styles.routeTop}>
-            <Text style={styles.routeHeading} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.routeHeading} numberOfLines={1}>
               {alreadyThere ? (
                 <>
-                  <Text style={styles.routeConnector}>Staying in</Text>{' '}
+                  <Text maxFontSizeMultiplier={1.2} style={styles.routeConnector}>Staying in</Text>{' '}
                   {destinationPlace.name}
                 </>
               ) : (
                 <>
                   {originPlace.name}{' '}
-                  <Text style={styles.routeConnector}>to</Text>{' '}
+                  <Text maxFontSizeMultiplier={1.2} style={styles.routeConnector}>to</Text>{' '}
                   {destinationPlace.name}
                 </>
               )}
@@ -506,7 +506,7 @@ function TravelPrepareForm() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.78 }]}
           >
-            <Text style={styles.dateLabel}>LEAVING</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.dateLabel}>LEAVING</Text>
             <Strong style={styles.dateValue}>
               {formatDateBadge(leavingDate.toISOString(), true)}
             </Strong>
@@ -516,14 +516,14 @@ function TravelPrepareForm() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.dateBox, pressed && { opacity: 0.78 }]}
           >
-            <Text style={styles.dateLabel}>RETURNING</Text>
+            <Text maxFontSizeMultiplier={1.12} style={styles.dateLabel}>RETURNING</Text>
             <Strong style={styles.dateValue}>
               {formatDateBadge(returningDate.toISOString())}
             </Strong>
           </Pressable>
         </View>
 
-        <Text style={styles.tripMetaNote}>
+        <Text maxFontSizeMultiplier={1.1} style={styles.tripMetaNote}>
           {scope === 'abroad'
             ? `${nightsLabel} · ${abroadMeta.offsetLabel} · Emergency ${selectedCountry.emergencyNumber}`
             : nightsLabel}
@@ -541,14 +541,14 @@ function TravelPrepareForm() {
                 pressed && { opacity: 0.72 },
               ]}
             >
-              <Text style={[styles.editText, { color: palette.mistInk }]}>+ ADD STOP</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.editText, { color: palette.mistInk }]}>+ ADD STOP</Text>
             </Pressable>
           </View>
 
           {stops.map((stop, idx) => (
             <View key={stop.id} style={styles.stopChipRow}>
-              <Text style={styles.stopIndex}>{idx + 1}</Text>
-              <Text style={styles.stopName} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={1.12} style={styles.stopIndex}>{idx + 1}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.stopName} numberOfLines={1}>
                 {stop.title}
               </Text>
               {stops.length > 1 ? (
@@ -569,10 +569,10 @@ function TravelPrepareForm() {
             style={({ pressed }) => [styles.stayRow, pressed && { opacity: 0.75 }]}
           >
             <TravelGlyph name="home" tint={palette.mistInk} size={15} />
-            <Text style={styles.stayText} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.stayText} numberOfLines={1}>
               Safe base: <Strong style={{ fontSize: 12.5 }}>{stayPlace.name}</Strong>
             </Text>
-            <Text style={[styles.presetLink, { color: palette.accent }]}>Change</Text>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.presetLink, { color: palette.accent }]}>Change</Text>
           </Pressable>
         </View>
 
@@ -598,12 +598,12 @@ function TravelPrepareForm() {
               </Quiet>
             </View>
             <View style={[styles.editPill, { backgroundColor: palette.mist }]}>
-              <Text style={[styles.editText, { color: palette.mistInk }]}>EDIT</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.editText, { color: palette.mistInk }]}>EDIT</Text>
             </View>
           </Pressable>
           <View style={styles.privacyRow}>
             <TravelGlyph name="lock" tint={color.muted} size={15} />
-            <Text style={styles.privacyText}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.privacyText}>
               Live location stays off unless you share it. Temporary access ends {formatDateBadge(returningDate.toISOString())}.
             </Text>
           </View>
@@ -636,12 +636,11 @@ function TravelPrepareForm() {
                 : { backgroundColor: palette.softBg },
             ]}
           >
-            <Text
+            <Text maxFontSizeMultiplier={1.2}
               style={[
                 styles.downloadText,
                 { color: saveOffline ? '#16745D' : palette.accent },
-              ]}
-            >
+              ]}>
               {saveOffline ? 'Saved ✓' : 'Save'}
             </Text>
           </View>
@@ -666,13 +665,13 @@ function TravelPrepareForm() {
                 tint={allReady ? '#216653' : palette.accent}
                 size={16}
               />
-              <Text style={styles.readinessStripText}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.readinessStripText}>
                 {allReady
                   ? '3/3 ready · Stay, offline & sharing set'
                   : `${doneCount}/3 ready · Add ${missing.map(m => m.label).join(' & ')}`}
               </Text>
               {!allReady ? (
-                <Text style={[styles.readinessActionText, { color: palette.accent }]}>Set up</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.readinessActionText, { color: palette.accent }]}>Set up</Text>
               ) : null}
             </Pressable>
           );
@@ -686,7 +685,7 @@ function TravelPrepareForm() {
             accessibilityRole="button"
             style={styles.endTripLink}
           >
-            <Text style={styles.endTripText}>End &amp; expire active trip now</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.endTripText}>End &amp; expire active trip now</Text>
           </Pressable>
         ) : null}
       </ScrollView>
