@@ -1,14 +1,16 @@
 import { requireOptionalNativeModule } from 'expo';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 
-import type { ChatMedia } from '../api';
+import type { ChatMedia, CircleMessage } from '../api';
 import {
   compressImageWeb,
   isSupportedRasterDataUrl,
   normalizePostcardImage,
 } from '../postcard-image';
-import { color, Quiet } from './ui';
+import { useSeasonalTheme } from '../seasonal-theme';
+import { color, Icon, Quiet } from './ui';
 
 type ExpoAudioModule = typeof import('expo-audio');
 type ExpoFileSystemModule = typeof import('expo-file-system');
@@ -93,6 +95,153 @@ async function recordingData(uri: string): Promise<string> {
 function clock(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return String(Math.floor(seconds / 60)) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function buildWaveform(seed: string, count = 26): number[] {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const bars: number[] = [];
+  for (let i = 0; i < count; i++) {
+    hash ^= i + 1;
+    hash = Math.imul(hash, 16777619);
+    const norm = ((hash >>> 0) % 100) / 100;
+    const envelope = Math.sin(((i + 0.5) / count) * Math.PI);
+    bars.push(Math.round(5 + (norm * 0.65 + envelope * 0.35) * 20));
+  }
+  return bars;
+}
+
+const SPEED_OPTIONS: (1 | 1.5 | 2)[] = [1, 1.5, 2];
+
+function PlayGlyph({ color: tint = color.white }: { color?: string }) {
+  return (
+    <Svg width={15} height={15} viewBox="0 0 24 24" style={{ marginLeft: 2 }}>
+      <Path d="M6 4.5 19.5 12 6 19.5V4.5Z" fill={tint} />
+    </Svg>
+  );
+}
+
+function PauseGlyph({ color: tint = color.white }: { color?: string }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24">
+      <Rect x={5} y={4} width={5} height={16} rx={1.5} fill={tint} />
+      <Rect x={14} y={4} width={5} height={16} rx={1.5} fill={tint} />
+    </Svg>
+  );
+}
+
+export function VoiceTranscript({
+  transcript,
+  status,
+  canTranscribe = false,
+  mine = false,
+  onTranscribe,
+}: {
+  transcript?: string;
+  status?: CircleMessage['transcript_status'];
+  canTranscribe?: boolean;
+  mine?: boolean;
+  onTranscribe?: () => void;
+}) {
+  const seasonal = useSeasonalTheme();
+  const [expanded, setExpanded] = useState(false);
+  const text = transcript?.trim();
+  const divider = mine ? 'rgba(96, 72, 138, 0.2)' : '#E7DCE8';
+  const accent = seasonal.accent;
+  const muted = mine ? '#60488A' : color.muted;
+
+  if (status === 'completed' && text) {
+    return (
+      <View style={[styles.transcriptSection, { borderTopColor: divider }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(v => !v)}
+          style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="document-text-outline" size={14} tint={accent} />
+          <Text style={[styles.transcriptAction, { color: accent }]}>
+            {expanded ? 'Hide transcript' : 'Show transcript'}
+          </Text>
+          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} tint={accent} />
+        </Pressable>
+        {expanded ? (
+          <Text selectable style={styles.transcriptBody}>
+            {text}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
+
+  if (status === 'pending') {
+    return (
+      <View style={[styles.transcriptSection, styles.transcriptStatusRow, { borderTopColor: divider }]}>
+        <View style={styles.transcriptSpinnerWrap}>
+          <ActivityIndicator size="small" color={accent} style={{ transform: [{ scale: 0.7 }] }} />
+        </View>
+        <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+          Transcribing…
+        </Text>
+      </View>
+    );
+  }
+
+  if (status === 'no_speech') {
+    return (
+      <View style={[styles.transcriptSection, { borderTopColor: divider }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+          No speech detected
+        </Text>
+      </View>
+    );
+  }
+
+  if (status === 'failed') {
+    return (
+      <View style={[styles.transcriptSection, { borderTopColor: divider }]}>
+        {canTranscribe && onTranscribe ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onTranscribe}
+            hitSlop={4}
+            style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.68 }]}
+          >
+            <Icon name="document-text-outline" size={14} tint={muted} />
+            <Text style={[styles.transcriptAction, { color: muted }]}>
+              Couldn’t transcribe · Retry
+            </Text>
+          </Pressable>
+        ) : (
+          <Text accessibilityLiveRegion="polite" style={[styles.transcriptStatus, { color: muted }]}>
+            Transcript unavailable
+          </Text>
+        )}
+      </View>
+    );
+  }
+
+  if (canTranscribe && onTranscribe) {
+    return (
+      <View style={[styles.transcriptSection, { borderTopColor: divider }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Transcribe voice message"
+          onPress={onTranscribe}
+          hitSlop={4}
+          style={({ pressed }) => [styles.transcriptControl, pressed && { opacity: 0.68 }]}
+        >
+          <Icon name="document-text-outline" size={14} tint={accent} />
+          <Text style={[styles.transcriptAction, { color: accent }]}>Transcribe</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return null;
 }
 
 export function ChatVoiceRecorder({ onCancel, onReady }: {
@@ -209,39 +358,183 @@ function NativeVoiceRecorder({ audio, onCancel, onReady }: {
   );
 }
 
-function VoicePlayer({ audio, source, duration }: {
-  audio: ExpoAudioModule; source: string; duration: number;
+function VoicePlayer({
+  audio,
+  source,
+  duration,
+  id,
+  mine,
+  transcript,
+  transcriptStatus,
+  canTranscribe,
+  onTranscribe,
+  timestamp,
+  receiptTicks,
+}: {
+  audio: ExpoAudioModule;
+  source: string;
+  duration: number;
+  id: number;
+  mine: boolean;
+  transcript?: string;
+  transcriptStatus?: CircleMessage['transcript_status'];
+  canTranscribe?: boolean;
+  onTranscribe?: () => void;
+  timestamp?: string;
+  receiptTicks?: ReactNode;
 }) {
+  const seasonal = useSeasonalTheme();
   const player = audio.useAudioPlayer(source);
   const status = audio.useAudioPlayerStatus(player);
+  const [speedIdx, setSpeedIdx] = useState(0);
+  const [waveWidth, setWaveWidth] = useState(0);
+  const playbackRate = SPEED_OPTIONS[speedIdx];
+  const bars = useMemo(() => buildWaveform(String(id), 26), [id]);
+
   async function toggle() {
-    if (status.playing) player.pause();
-    else {
-      if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration - 0.1)) await player.seekTo(0);
+    if (status.playing) {
+      player.pause();
+    } else {
+      if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration - 0.1)) {
+        await player.seekTo(0);
+      }
+      if (typeof (player as { setPlaybackRate?: (r: number) => void }).setPlaybackRate === 'function') {
+        try {
+          (player as { setPlaybackRate: (r: number) => void }).setPlaybackRate(playbackRate);
+        } catch {
+          // Ignore on platforms that don't support playback rate changes.
+        }
+      }
       player.play();
     }
   }
+
+  function cycleSpeed() {
+    const nextIdx = (speedIdx + 1) % SPEED_OPTIONS.length;
+    const nextRate = SPEED_OPTIONS[nextIdx];
+    setSpeedIdx(nextIdx);
+    if (typeof (player as { setPlaybackRate?: (r: number) => void }).setPlaybackRate === 'function') {
+      try {
+        (player as { setPlaybackRate: (r: number) => void }).setPlaybackRate(nextRate);
+      } catch {
+        // Ignore on platforms that don't support playback rate changes.
+      }
+    }
+  }
+
   const total = status.duration > 0 ? status.duration : duration / 1000;
   const fraction = total ? Math.min(1, status.currentTime / total) : 0;
+  const hasProgress = status.playing || status.currentTime > 0;
+  const activeBars = hasProgress ? Math.max(1, Math.round(fraction * bars.length)) : 0;
+  const displayMs = hasProgress ? status.currentTime * 1000 : duration;
+
+  function seekToX(x: number) {
+    if (!waveWidth || !total) return;
+    const ratio = Math.max(0, Math.min(1, x / waveWidth));
+    void player.seekTo(ratio * total).catch(() => undefined);
+  }
+
+  const activeBarColor = seasonal.accent;
+  const idleBarColor = mine ? 'rgba(96, 72, 138, 0.28)' : '#D9CFE4';
+  const playBg = mine ? seasonal.accent : '#5D4B70';
+  const metaInk = mine ? '#5B4580' : color.muted;
+  const durInk = mine ? '#4E3A73' : color.muted;
+  const speedBorder = mine ? 'rgba(96, 72, 138, 0.26)' : '#DDD2E8';
+  const speedBg = mine ? 'rgba(255, 255, 255, 0.62)' : '#F5F0FA';
+
   return (
-    <View style={styles.voiceRow}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={status.playing ? 'Pause voice message' : 'Play voice message'}
-        onPress={() => void toggle()}
-        style={styles.play}
-      >
-        <Text style={styles.stopText}>{status.playing ? 'Pause' : 'Play'}</Text>
-      </Pressable>
-      <View style={styles.copy}>
-        <View style={styles.track}><View style={[styles.fill, { width: (fraction * 100) + '%' as `${number}%` }]} /></View>
-        <Quiet style={{ fontSize: 12 }}>{clock(status.currentTime > 0 ? status.currentTime * 1000 : duration)}</Quiet>
+    <View style={styles.voiceWrap}>
+      <View style={styles.voiceTopRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={status.playing ? 'Pause voice message' : 'Play voice message'}
+          onPress={() => void toggle()}
+          style={({ pressed }) => [
+            styles.voicePlayBtn,
+            { backgroundColor: playBg },
+            pressed && { opacity: 0.88, transform: [{ scale: 0.94 }] },
+          ]}
+        >
+          {status.playing ? <PauseGlyph /> : <PlayGlyph />}
+        </Pressable>
+        <Pressable
+          accessibilityRole="adjustable"
+          accessibilityLabel="Voice message waveform"
+          onLayout={e => setWaveWidth(e.nativeEvent.layout.width)}
+          onPress={e => seekToX(e.nativeEvent.locationX)}
+          style={styles.waveformRow}
+        >
+          {bars.map((height, barIdx) => {
+            const filled = mine ? (hasProgress ? barIdx < activeBars : true) : barIdx < activeBars;
+            return (
+              <View
+                key={barIdx}
+                style={[
+                  styles.waveBar,
+                  { height, backgroundColor: filled ? activeBarColor : idleBarColor },
+                ]}
+              />
+            );
+          })}
+        </Pressable>
+        <Text style={[styles.voiceDurLabel, { color: durInk }]}>
+          {clock(displayMs)}
+        </Text>
       </View>
+      <View style={styles.voiceMetaRail}>
+        <Text style={[styles.voiceTimestamp, { color: metaInk }]}>
+          {timestamp ?? ''}
+        </Text>
+        {mine ? (
+          <View style={styles.voiceMetaRight}>{receiptTicks}</View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Playback speed ${playbackRate}x`}
+            onPress={cycleSpeed}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.speedPill,
+              { borderColor: speedBorder, backgroundColor: speedBg },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <Text style={[styles.speedPillText, { color: metaInk }]}>{playbackRate}×</Text>
+          </Pressable>
+        )}
+      </View>
+      <VoiceTranscript
+        transcript={transcript}
+        status={transcriptStatus}
+        canTranscribe={canTranscribe}
+        mine={mine}
+        onTranscribe={onTranscribe}
+      />
     </View>
   );
 }
 
-export function ChatVoiceMessage({ media, id }: { media: ChatMedia; id: number }) {
+export function ChatVoiceMessage({
+  media,
+  id,
+  mine = false,
+  transcript,
+  transcriptStatus,
+  canTranscribe = false,
+  onTranscribe,
+  timestamp,
+  receiptTicks,
+}: {
+  media: ChatMedia;
+  id: number;
+  mine?: boolean;
+  transcript?: string;
+  transcriptStatus?: CircleMessage['transcript_status'];
+  canTranscribe?: boolean;
+  onTranscribe?: () => void;
+  timestamp?: string;
+  receiptTicks?: ReactNode;
+}) {
   const audio = loadAudioModule();
   const [source, setSource] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -269,13 +562,40 @@ export function ChatVoiceMessage({ media, id }: { media: ChatMedia; id: number }
 
   if (!audio) {
     return (
-      <Quiet style={{ fontSize: 13 }}>
-        Voice message ({clock(media.duration_ms ?? 0)}) · update app to play
-      </Quiet>
+      <View style={styles.voiceWrap}>
+        <View style={styles.voiceFallbackRow}>
+          <Quiet style={{ fontSize: 13, flex: 1 }}>
+            Voice message ({clock(media.duration_ms ?? 0)}) · update app to play
+          </Quiet>
+          {timestamp ? <Text style={styles.voiceTimestamp}>{timestamp}</Text> : null}
+          {receiptTicks}
+        </View>
+        <VoiceTranscript
+          transcript={transcript}
+          status={transcriptStatus}
+          canTranscribe={canTranscribe}
+          mine={mine}
+          onTranscribe={onTranscribe}
+        />
+      </View>
     );
   }
   if (failed) return <Quiet>Could not load voice message.</Quiet>;
-  return source ? <VoicePlayer audio={audio} source={source} duration={media.duration_ms ?? 0} /> : null;
+  return source ? (
+    <VoicePlayer
+      audio={audio}
+      source={source}
+      duration={media.duration_ms ?? 0}
+      id={id}
+      mine={mine}
+      transcript={transcript}
+      transcriptStatus={transcriptStatus}
+      canTranscribe={canTranscribe}
+      onTranscribe={onTranscribe}
+      timestamp={timestamp}
+      receiptTicks={receiptTicks}
+    />
+  ) : null;
 }
 
 export function ChatPhoto({ media }: { media: ChatMedia }) {
@@ -298,9 +618,24 @@ const styles = StyleSheet.create({
   link: { fontFamily: 'DMSans_700Bold', color: color.violet, fontSize: 13 },
   stop: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: color.red, borderRadius: 22 },
   stopText: { color: color.white, fontFamily: 'DMSans_700Bold' },
-  voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190 },
-  play: { minHeight: 40, paddingHorizontal: 10, borderRadius: 20, backgroundColor: color.violet, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 4, borderRadius: 2, backgroundColor: '#D4C5EA', overflow: 'hidden' },
-  fill: { height: 4, backgroundColor: color.violet },
+  voiceWrap: { width: '100%', gap: 6 },
+  voiceTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  voicePlayBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  waveformRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28, gap: 2 },
+  waveBar: { width: 2.5, borderRadius: 2 },
+  voiceDurLabel: { fontFamily: 'DMSans_700Bold', fontSize: 12, minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  voiceMetaRail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 48, minHeight: 18 },
+  voiceTimestamp: { fontFamily: 'DMSans_400Regular', fontSize: 11, color: color.muted },
+  voiceMetaRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  voiceFallbackRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  speedPill: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 },
+  speedPillText: { fontFamily: 'DMSans_700Bold', fontSize: 10.5, lineHeight: 14 },
+  transcriptSection: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
+  transcriptControl: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6, paddingBottom: 2 },
+  transcriptAction: { flex: 1, fontFamily: 'DMSans_700Bold', fontSize: 13 },
+  transcriptBody: { fontFamily: 'DMSans_400Regular', fontSize: 14, lineHeight: 21, color: color.ink, paddingTop: 2, paddingBottom: 6 },
+  transcriptSpinnerWrap: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center' },
+  transcriptStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 38, paddingTop: 5 },
+  transcriptStatus: { fontFamily: 'DMSans_400Regular', fontSize: 12, paddingVertical: 6 },
   photo: { width: '100%', height: 165, borderRadius: 11, backgroundColor: color.lilac },
 });

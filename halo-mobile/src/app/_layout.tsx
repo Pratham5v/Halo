@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { setAnalyticsUser, trackScreen } from '../analytics';
 import { color } from '../components/ui';
 import { betaAuthEnabled, demoAccounts } from '../api';
+import { ShareIntentHandler } from '../components/ShareIntentHandler';
 import { PushNotifications } from '../push-notifications';
 import { SeasonalThemeProvider } from '../seasonal-theme';
 import { SessionProvider, useSession } from '../session';
@@ -112,6 +113,7 @@ function Navigator() {
         </Stack.Protected>
       </Stack>
       {account ? <PushNotifications /> : null}
+      {account && !needsOnboarding ? <ShareIntentHandler /> : null}
     </>
   );
 }

@@ -45,6 +45,8 @@ class CircleMessage(models.Model):
     is_ping = models.BooleanField(default=False)
     postcard = models.JSONField(null=True, blank=True)
     media = models.JSONField(null=True, blank=True)
+    transcript = models.TextField(blank=True, default="")
+    transcript_status = models.CharField(max_length=16, blank=True, default="")
     reactions = models.JSONField(default=dict, blank=True)
     reply_to = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replies"

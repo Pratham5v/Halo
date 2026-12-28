@@ -23,6 +23,7 @@ from journeys.models import JourneyRecipient
 from journeys.services import idempotent
 
 from .models import Circle, CircleMessage, CircleThreadState, Invite, Membership
+from .stt import enqueue_voice_note_transcription, is_stt_enabled
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -441,6 +442,9 @@ class CircleMessageSerializer(serializers.Serializer):
     is_ping = serializers.BooleanField()
     postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
     media = CircleMessageMediaSerializer(required=False, allow_null=True)
+    transcript = serializers.CharField(required=False, allow_blank=True, default="")
+    transcript_status = serializers.CharField(required=False, allow_blank=True, default="")
+    can_transcribe = serializers.BooleanField(required=False, default=False)
     media_omitted = serializers.BooleanField(required=False, default=False)
     postcard_omitted = serializers.BooleanField(required=False, default=False)
     reactions = serializers.DictField(child=serializers.CharField(max_length=24), required=False, default=dict)
@@ -551,6 +555,9 @@ def serialize_circle_message(
         "is_ping": msg.is_ping,
         "postcard": None if (not include_attachments or omit_blob) else msg.postcard,
         "media": None if (not include_attachments or omit_blob) else msg.media,
+        "transcript": (msg.transcript or "") if include_attachments else "",
+        "transcript_status": (msg.transcript_status or "") if include_attachments else "",
+        "can_transcribe": bool(is_stt_enabled()) if include_attachments else False,
         "media_omitted": bool(include_attachments and omit_blob),
         "postcard_omitted": bool(include_attachments and omit_blob),
         "reactions": (msg.reactions or {}) if include_attachments else {},
@@ -595,6 +602,51 @@ class MessageReactView(APIView):
         msg.reactions = reactions
         msg.save(update_fields=["reactions"])
         return Response(CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=thread)).data)
+
+
+class MessageTranscribeView(APIView):
+    """Trigger on-demand transcription for a single voice note (flag-gated)."""
+
+    @extend_schema(responses={200: CircleMessageSerializer, 202: CircleMessageSerializer})
+    def post(self, request, message_id):
+        if not is_stt_enabled():
+            return Response({"detail": "Voice note transcription is disabled."}, status=503)
+
+        msg = get_object_or_404(
+            CircleMessage.objects.select_related("sender", "reply_to", "reply_to__sender"),
+            pk=message_id,
+        )
+        if msg.circle_id is not None:
+            allowed = Membership.objects.filter(
+                circle_id=msg.circle_id, user=request.user, active=True
+            ).exists()
+            thread = f"circle:{msg.circle_id}"
+        else:
+            allowed = request.user.id in (msg.sender_id, msg.recipient_id)
+            peer_id = msg.recipient_id if msg.sender_id == request.user.id else msg.sender_id
+            thread = f"dm:{peer_id}"
+        if not allowed:
+            raise PermissionDenied("You do not have access to this message.")
+
+        if not isinstance(msg.media, dict) or msg.media.get("kind") != "voice":
+            raise ValidationError("Only voice messages can be transcribed.")
+
+        if msg.transcript_status == "completed" and (msg.transcript or "").strip():
+            return Response(CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=thread)).data)
+
+        if msg.transcript_status != "pending":
+            msg.transcript_status = "pending"
+            msg.save(update_fields=["transcript_status"])
+            enqueue_voice_note_transcription(
+                msg.id,
+                msg.media.get("data_url", ""),
+                msg.media.get("duration_ms"),
+            )
+
+        return Response(
+            CircleMessageSerializer(serialize_circle_message(msg, request.user.id, thread=thread)).data,
+            status=202,
+        )
 
 
 class MessageOverviewView(APIView):

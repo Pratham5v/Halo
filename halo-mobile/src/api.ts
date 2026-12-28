@@ -35,6 +35,9 @@ export type MessageReplyPreview = {
 export type CircleMessage = Schema['CircleMessage'] & {
   postcard?: TravelPostcardPayload | null;
   media?: ChatMedia | null;
+  transcript?: string;
+  transcript_status?: '' | 'pending' | 'completed' | 'no_speech' | 'failed';
+  can_transcribe?: boolean;
   media_omitted?: boolean;
   postcard_omitted?: boolean;
   reactions?: Record<string, string>;
@@ -324,6 +327,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
       ),
     reactToMessage: (messageId: number, reaction: MessageReaction | '') =>
       request<CircleMessage>(`/messages/${messageId}/react/`, 'POST', { reaction }),
+    transcribeMessage: (messageId: number) =>
+      request<CircleMessage>(`/messages/${messageId}/transcribe/`, 'POST'),
     sharePhone: (circle: string, enabled: boolean) =>
       request<Schema['Member']>(`/circles/${circle}/membership/`, 'PATCH', { share_phone: enabled }),
     savedTrips: () => request<SavedTrip[]>('/saved-trips/'),
@@ -350,6 +355,12 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
         body,
       ),
     searchPlaces: (query: string) => request<Place[]>('/places/search/', 'POST', { query }),
+    resolveSharedLink: (url: string) =>
+      request<{ resolved_url: string; title: string | null; latitude: number | null; longitude: number | null }>(
+        '/places/resolve-link/',
+        'POST',
+        { url },
+      ),
     nearbyTravelPlaces: (body: {
       latitude: number;
       longitude: number;

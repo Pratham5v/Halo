@@ -8,7 +8,7 @@ from accounts.api import (
 from circles.api import (
     CircleDetailView, CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
     InvitePreviewView, InviteView, MemberRemovalView, MembershipView, MessageOverviewView,
-    MessageReactView, MessageThreadView, PendingInviteListView,
+    MessageReactView, MessageThreadView, MessageTranscribeView, PendingInviteListView,
 )
 from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
 from journeys.api import (
@@ -16,6 +16,7 @@ from journeys.api import (
     SavedTripDetailView, SavedTripView, SaveRecentJourneyView,
 )
 from journeys.places import NearbyPlacesView, PlaceSearchView
+from journeys.resolve_link import ResolveLinkView
 from journeys.share_links import JourneyShareLinkView, PublicShareStatusView, public_share_page
 from journeys.trips import TravelTripDetailView, TravelTripListCreateView, TravelTripUpdateView
 from journeys.models import Journey
@@ -59,6 +60,7 @@ api = [
     path("messages/", MessageOverviewView.as_view()),
     path("messages/thread/", MessageThreadView.as_view()),
     path("messages/<int:message_id>/react/", MessageReactView.as_view()),
+    path("messages/<int:message_id>/transcribe/", MessageTranscribeView.as_view()),
     path("saved-trips/", SavedTripView.as_view()),
     path("saved-trips/<uuid:pk>/", SavedTripDetailView.as_view()),
     path("trips/", TravelTripListCreateView.as_view()),
@@ -66,6 +68,7 @@ api = [
     path("trips/<uuid:trip_id>/update/", TravelTripUpdateView.as_view()),
     path("places/search/", PlaceSearchView.as_view()),
     path("places/nearby/", NearbyPlacesView.as_view()),
+    path("places/resolve-link/", ResolveLinkView.as_view()),
     path("journeys/", JourneyListView.as_view()),
     path("journeys/history/", JourneyHistoryView.as_view()),
     path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),

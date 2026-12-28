@@ -26,6 +26,8 @@ const paths = {
   'chevron-back': 'm15 5-7 7 7 7',
   'chevron-forward': 'm9 5 7 7-7 7',
   'chevron-down': 'm5 9 7 7 7-7',
+  'chevron-up': 'm5 15 7-7 7 7',
+  'document-text-outline': 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5M9 13h6M9 17h4',
   'home-outline': 'm3 10 9-7 9 7m-16-1v11h14V9m-9 11v-6h4v6',
   'locate-outline': 'M12 2v4m0 12v4M2 12h4m12 0h4m-2-0a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 10v4m-2-2h4',
   'directions-outline': 'm3 11 18-8-8 18-2.5-7.5L3 11Z',

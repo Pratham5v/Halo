@@ -25,7 +25,13 @@ type Editor = 'eta' | 'grace' | 'sharing';
 const alertOptions = [5, 10, 15, 20, 30, 45, 60];
 
 export default function PlanJourney() {
-  const { tripId, circleId, sharing } = useLocalSearchParams<{ tripId?: string; circleId?: string; sharing?: string }>();
+  const { tripId, circleId, sharing, imported, sourceLabel } = useLocalSearchParams<{
+    tripId?: string;
+    circleId?: string;
+    sharing?: string;
+    imported?: string;
+    sourceLabel?: string;
+  }>();
   const { data, account } = useSession();
   const trip = data?.trips.find(item => item.id === tripId);
   const circles = data ? eligibleCircles(data.circles, data.me.id) : [];
@@ -45,11 +51,13 @@ export default function PlanJourney() {
   };
 
   return <PlanForm key={draftKey} draftKey={draftKey} tripId={tripId} trip={trip} circles={circles} circleId={circleId}
-    ownerId={data.me.id} showSharing={sharing === 'open'} back={leaveBack} />;
+    ownerId={data.me.id} showSharing={sharing === 'open'}
+    importedLabel={imported === '1' ? (sourceLabel || 'Shared link') : undefined}
+    back={leaveBack} />;
 }
 
-function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showSharing, back }: {
-  draftKey: string; tripId?: string; trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; back: () => void;
+function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showSharing, importedLabel, back }: {
+  draftKey: string; tripId?: string; trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; importedLabel?: string; back: () => void;
 }) {
   const { api, isDemo, refresh, data } = useSession();
   const action = useAction();
@@ -175,30 +183,41 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         disabled={!circle || !ready || !validPlate || editor === 'eta'} />
     </Dock>}>
       <Title compact>Plan your journey</Title>
-      <View style={styles.route}>
-        {!trip || trip.origin_current ? (
-          <StopRow
-            title="From"
-            placeholder="Choose a starting point"
-            stop={from}
-            savedPlaces={savedPlaces}
-            onPress={() => setPicker('from')}
-            onSave={() => setSaveTarget('from')}
-          />
-        ) : <View style={styles.stop}>
-          <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
-        </View>}
-        {trip ? <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
-          : (
+      {importedLabel ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: color.lilac, borderWidth: 1, borderColor: '#DED1F2' }}>
+          <Icon name="checkmark-circle" size={16} tint={color.violet} />
+          <Quiet style={{ flex: 1, fontSize: 12.5, color: color.ink }}>
+            Imported from <Strong style={{ fontSize: 12.5, color: color.violet }}>{importedLabel}</Strong>. Check your details and start.
+          </Quiet>
+        </View>
+      ) : null}
+      <View style={styles.routeCard}>
+        <View style={styles.routeInner}>
+          {!trip || trip.origin_current ? (
             <StopRow
-              title="To"
-              placeholder="Choose a destination"
-              stop={to}
+              title="From"
+              placeholder="Choose a starting point"
+              stop={from}
               savedPlaces={savedPlaces}
-              onPress={() => setPicker('to')}
-              onSave={() => setSaveTarget('to')}
+              onPress={() => setPicker('from')}
+              onSave={() => setSaveTarget('from')}
             />
-          )}
+          ) : <View style={styles.stop}>
+            <Icon name="radio-button-on" size={17} tint={color.violet} /><Quiet>From</Quiet><Strong style={styles.place}>{trip.origin_label}</Strong>
+          </View>}
+          {trip ? <View style={[styles.stop, !trip.origin_current && styles.divider]}><Icon name="home-outline" size={17} tint={color.violet} /><Quiet>To</Quiet><Strong style={styles.place}>{trip.destination_label}</Strong></View>
+            : (
+              <StopRow
+                title="To"
+                placeholder="Choose a destination"
+                stop={to}
+                savedPlaces={savedPlaces}
+                onPress={() => setPicker('to')}
+                onSave={() => setSaveTarget('to')}
+                isLast
+              />
+            )}
+        </View>
       </View>
 
       <View style={styles.group}>
@@ -350,6 +369,7 @@ function StopRow({
   savedPlaces,
   onPress,
   onSave,
+  isLast,
 }: {
   title: string;
   placeholder: string;
@@ -357,30 +377,42 @@ function StopRow({
   savedPlaces: SavedPlace[];
   onPress: () => void;
   onSave: () => void;
+  isLast?: boolean;
 }) {
   const match = stop ? findMatchingSavedPlace(savedPlaces, stop) : undefined;
   const shortLabel = stop
-    ? stop.label.length > 24
-      ? `${stop.label.slice(0, 24).trim()}…`
+    ? stop.label.length > 26
+      ? `${stop.label.slice(0, 26).trim()}…`
       : stop.label
     : '';
   return (
     <View>
-      <Row
-        title={title}
-        detail={stop?.label ?? placeholder}
-        leading={<Icon name={match ? savedPlaceIcon(match.label) : 'locate-outline'} size={17} tint={color.violet} />}
-        onPress={onPress}
-      />
+      <View style={styles.stopRowPad}>
+        <Row
+          title={title}
+          detail={stop?.label ?? placeholder}
+          leading={<Icon name={match ? savedPlaceIcon(match.label) : 'locate-outline'} size={17} tint={color.violet} />}
+          onPress={onPress}
+        />
+      </View>
       {stop && !stop.current && !match ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Save ${stop.label} for future trips`}
           onPress={onSave}
-          style={({ pressed }) => [styles.inlineSaveChip, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => [
+            styles.saveStrip,
+            !isLast && styles.saveStripBorderBottom,
+            pressed && { opacity: 0.72 },
+          ]}
         >
-          <Icon name="bookmark-outline" size={13} tint={color.violet} />
-          <Strong style={styles.inlineSaveText}>Save “{shortLabel}”</Strong>
+          <View style={styles.saveStripLeft}>
+            <Icon name="bookmark-outline" size={15} tint={color.violet} />
+            <Quiet style={styles.saveStripLabel}>
+              Save “{shortLabel}”
+            </Quiet>
+          </View>
+          <Strong style={styles.saveStripAction}>Save</Strong>
         </Pressable>
       ) : null}
     </View>
@@ -403,7 +435,10 @@ function TimingField({ label, value, expanded, onPress }: { label: string; value
 const styles = StyleSheet.create({
   group: { gap: 6 },
   route: { borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingHorizontal: 12, backgroundColor: '#FFFCFA' },
-  stop: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  routeCard: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  routeInner: {},
+  stopRowPad: { paddingHorizontal: 12 },
+  stop: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12 },
   divider: { borderTopWidth: 1, borderColor: color.line },
   place: { flex: 1, textAlign: 'right', paddingVertical: 7 },
   modes: { backgroundColor: '#F0E9EF', borderRadius: 11, flexDirection: 'row', gap: 4, padding: 4 },
@@ -451,20 +486,20 @@ const styles = StyleSheet.create({
   sharing: { borderTopWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 9 },
   sharingText: { flex: 1, gap: 1 },
   change: { minHeight: 44, paddingHorizontal: 2 },
-  inlineSaveChip: {
-    alignSelf: 'flex-start',
+  saveStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginLeft: 28,
-    marginTop: -4,
-    marginBottom: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: color.lilac,
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 42,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    backgroundColor: '#F7F3FD',
   },
-  inlineSaveText: { fontSize: 12, lineHeight: 16, color: color.violet },
+  saveStripBorderBottom: { borderBottomWidth: 1, borderBottomColor: color.line },
+  saveStripLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  saveStripLabel: { flex: 1, fontSize: 13, lineHeight: 18, color: color.ink },
+  saveStripAction: { fontSize: 13, lineHeight: 18, color: color.violet },
 });
 
 function PlanPreview({ from, to, walking, setEta }: {

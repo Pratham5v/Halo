@@ -353,6 +353,51 @@ export function PersonalConversation({
       });
   }
 
+  const hasPendingTranscript = useMemo(
+    () => Boolean(messages?.some(m => m.transcript_status === 'pending')),
+    [messages],
+  );
+
+  useEffect(() => {
+    if (!hasPendingTranscript || !api) return;
+    const pollTimer = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      const skipIds = getCachedBlobIds(myUserId, thread);
+      void api.messageThread(thread, skipIds).then(items => {
+        applyIncoming(items);
+      }).catch(() => undefined);
+    }, 1500);
+    return () => clearInterval(pollTimer);
+  }, [api, applyIncoming, hasPendingTranscript, myUserId, thread]);
+
+  const requestTranscription = useCallback(async (message: CircleMessage) => {
+    if (!api || message.id < 0) return;
+    commitMessages(prev =>
+      prev ? prev.map(item => (item.id === message.id ? { ...item, transcript_status: 'pending' } : item)) : [],
+    );
+    try {
+      const updated = await api.transcribeMessage(message.id);
+      commitMessages(prev =>
+        prev
+          ? prev.map(item => (
+            item.id === updated.id
+              ? {
+                ...item,
+                transcript: updated.transcript,
+                transcript_status: updated.transcript_status,
+                can_transcribe: updated.can_transcribe,
+              }
+              : item
+          ))
+          : [],
+      );
+    } catch {
+      commitMessages(prev =>
+        prev ? prev.map(item => (item.id === message.id ? { ...item, transcript_status: 'failed' } : item)) : [],
+      );
+    }
+  }, [api, commitMessages]);
+
   async function toggleReaction(message: CircleMessage, reaction: MessageReaction) {
     if (!api || myUserId === undefined || message.id < 0) return;
     const myKey = String(myUserId);
@@ -554,7 +599,12 @@ export function PersonalConversation({
                   onToggleReaction={(msg, r) => void toggleReaction(msg, r)}
                 >
                   {m.media ? (
-                    <View style={[s.mediaBubble, m.media.kind === 'photo' && s.mediaPhotoBubble, m.mine && s.mediaMine]}>
+                    <View style={[
+                      s.mediaBubble,
+                      m.media.kind === 'photo' && s.mediaPhotoBubble,
+                      m.media.kind === 'voice' && s.mediaVoiceBubble,
+                      m.mine && s.mediaMine,
+                    ]}>
                       {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
                       {m.reply_to ? (
                         <QuotedReply
@@ -565,16 +615,34 @@ export function PersonalConversation({
                           onPress={() => jumpToMessage(m.reply_to!.id)}
                         />
                       ) : null}
-                      {m.media.kind === 'photo' ? <ChatPhoto media={m.media} /> : <ChatVoiceMessage media={m.media} id={m.id} />}
+                      {m.media.kind === 'photo' ? (
+                        <ChatPhoto media={m.media} />
+                      ) : (
+                        <ChatVoiceMessage
+                          media={m.media}
+                          id={m.id}
+                          mine={m.mine}
+                          transcript={m.transcript}
+                          transcriptStatus={m.transcript_status}
+                          canTranscribe={Boolean(m.can_transcribe && m.id > 0)}
+                          onTranscribe={() => void requestTranscription(m)}
+                          timestamp={!(m.body && m.body !== 'Photo' && m.body !== 'Voice message') ? formatTime(m.sent_at) : undefined}
+                          receiptTicks={!(m.body && m.body !== 'Photo' && m.body !== 'Voice message') ? (
+                            <MessageTicks receipt={m.receipt} mine={m.mine} />
+                          ) : undefined}
+                        />
+                      )}
                       {m.body && m.body !== 'Photo' && m.body !== 'Voice message' ? (
                         <Text style={s.text}>
                           <HighlightedText text={m.body} query={searchOpen ? normalizedSearch : ''} />
                         </Text>
                       ) : null}
-                      <View style={s.metaRow}>
-                        <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
-                        <MessageTicks receipt={m.receipt} mine={m.mine} />
-                      </View>
+                      {m.media.kind !== 'voice' || Boolean(m.body && m.body !== 'Photo' && m.body !== 'Voice message') ? (
+                        <View style={s.metaRow}>
+                          <Text style={[s.messageTime, m.mine && s.mineTime]}>{formatTime(m.sent_at)}</Text>
+                          <MessageTicks receipt={m.receipt} mine={m.mine} />
+                        </View>
+                      ) : null}
                     </View>
                   ) : m.postcard ? (() => {
                     const winterCard = isFestivePostcard(m.postcard, m.sent_at, seasonal.isChristmas);
@@ -1118,9 +1186,10 @@ const s = StyleSheet.create({
   },
   fieldAction: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   attachmentPreview: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: color.lilac },
-  mediaBubble: { alignSelf: 'flex-start', maxWidth: '83%', backgroundColor: '#FFFCFA', borderRadius: 17, padding: 8, gap: 4 },
-  mediaPhotoBubble: { width: 264 },
-  mediaMine: { alignSelf: 'flex-end', backgroundColor: '#E4D9FF' },
+  mediaBubble: { alignSelf: 'flex-start', maxWidth: '85%', backgroundColor: '#FFFCFA', borderRadius: 17, borderWidth: 1, borderColor: color.line, paddingHorizontal: 10, paddingTop: 9, paddingBottom: 6, gap: 4 },
+  mediaPhotoBubble: { width: 264, padding: 8 },
+  mediaVoiceBubble: { width: 268, maxWidth: '86%', paddingHorizontal: 11, paddingTop: 10, paddingBottom: 7 },
+  mediaMine: { alignSelf: 'flex-end', backgroundColor: '#E4D9FF', borderColor: '#D9C9F5' },
   sendButton: { width: 46, height: 46, borderRadius: 23, backgroundColor: color.violet, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { backgroundColor: color.lilac },
   quickSection: { gap: 6 },

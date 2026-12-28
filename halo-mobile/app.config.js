@@ -23,8 +23,8 @@ module.exports = {
     package: isBeta ? "app.halo.daybook.beta" : "app.halo.daybook",
     permissions: ["android.permission.VIBRATE"],
     adaptiveIcon: {
-      backgroundColor: "#1E1534",
-      foregroundImage: useChristmasIcon ? "./assets/icon-christmas.png" : "./assets/halo-foreground.png",
+      backgroundColor: useChristmasIcon ? "#18152A" : "#1E1534",
+      foregroundImage: useChristmasIcon ? "./assets/halo-foreground-christmas.png" : "./assets/halo-foreground.png",
     },
     // The existing Firebase file belongs to the development application ID.
     ...(isBeta ? {} : { googleServicesFile: "./google-services.json" }),

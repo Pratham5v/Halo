@@ -78,6 +78,9 @@ export function sameThreadSnapshot(
       a.id !== b.id ||
       a.receipt !== b.receipt ||
       a.body !== b.body ||
+      a.transcript !== b.transcript ||
+      a.transcript_status !== b.transcript_status ||
+      a.can_transcribe !== b.can_transcribe ||
       JSON.stringify(a.reactions ?? {}) !== JSON.stringify(b.reactions ?? {})
     ) {
       return false;

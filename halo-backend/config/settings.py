@@ -98,6 +98,12 @@ if not DEBUG and not all((COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_DOMAIN)):
 
 PUSH_ACCESS_TOKEN = os.getenv("HALO_PUSH_ACCESS_TOKEN", "")
 
+# Optional local voice-note STT microservice (disabled unless explicitly configured).
+STT_ENABLED = os.getenv("HALO_STT_ENABLED") == "1"
+STT_SERVICE_URL = os.getenv("HALO_STT_SERVICE_URL", "").strip().rstrip("/")
+STT_SERVICE_API_KEY = os.getenv("HALO_STT_SERVICE_API_KEY", "").strip()
+STT_SERVICE_TIMEOUT_SECS = float(os.getenv("HALO_STT_SERVICE_TIMEOUT_SECS", "45"))
+
 SENTRY_DSN = os.getenv("HALO_SENTRY_DSN", os.getenv("SENTRY_DSN", "")).strip()
 if SENTRY_DSN:
     import sentry_sdk
