@@ -227,28 +227,37 @@ def public_share_page(_request, token: str):
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#FFF9F7" />
-  <title>Halo — Link expired</title>
+  <title>halo. — Link closed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
   <style>
+    :root{--paper:#FFF9F7;--ink:#301333;--muted:#705D73;--line:#E7DCE8;--violet:#4720EA}
     *{box-sizing:border-box}
-    body{margin:0;background:#FFF9F7;color:#1C153A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
-    .card{max-width:420px;width:100%;background:#FFFFFF;border:1px solid #ECE3EE;border-radius:26px;padding:32px 26px;box-shadow:0 16px 40px rgba(28,21,58,0.07);text-align:center}
-    .brand{font-family:Georgia,'Iowan Old Style',serif;font-weight:800;font-size:30px;letter-spacing:-0.04em;margin-bottom:18px}
-    .dot{color:#4720EA}
-    .ring{width:56px;height:56px;border-radius:50%;background:#F3EEF7;color:#6E6582;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:22px}
-    h1{font-family:Georgia,'Iowan Old Style',serif;font-size:26px;letter-spacing:-0.02em;margin:0 0 8px}
-    p{color:#665D78;font-size:14.5px;line-height:1.5;margin:0}
+    html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+    body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:28px 24px 36px;max-width:540px;margin:0 auto}
+    .brand{font-family:'Playfair Display',Georgia,serif;font-weight:800;font-size:32px;letter-spacing:-0.045em;line-height:1;color:var(--ink)}
+    .brand span{color:var(--violet)}
+    main{padding:48px 0}
+    .mark{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);margin-bottom:24px}
+    h1{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(34px,7vw,46px);line-height:1.06;letter-spacing:-0.035em;margin:0 0 14px;text-wrap:balance}
+    p{color:var(--muted);font-size:15.5px;line-height:1.55;margin:0;max-width:40ch}
+    footer{border-top:1px solid var(--line);padding-top:16px;font-size:12.5px;color:var(--muted)}
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="brand">halo<span class="dot">.</span></div>
-    <div class="ring" aria-hidden="true">&#128274;</div>
-    <h1>This link has expired.</h1>
-    <p>For privacy, Halo tracking links close automatically once a trip ends or expires.</p>
-  </div>
+  <header class="brand">halo<span>.</span></header>
+  <main>
+    <div class="mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+    </div>
+    <h1>This link has closed.</h1>
+    <p>For privacy, Halo tracking links stop working automatically once a trip ends, is revoked, or expires.</p>
+  </main>
+  <footer>No location data is stored on this page.</footer>
 </body>
 </html>"""
         return _apply_privacy_headers(HttpResponse(body, status=404))
@@ -269,196 +278,690 @@ def public_share_page(_request, token: str):
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#FFF9F7" />
-  <meta property="og:title" content="Halo · {first_name}'s trip to {dest}" />
+  <meta property="og:title" content="halo. · {first_name}'s trip to {dest}" />
   <meta property="og:description" content="{og_desc}" />
   <meta property="og:type" content="website" />
-  <title>Halo — {first_name}'s trip to {dest}</title>
+  <title>halo. — {first_name}'s trip to {dest}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {{
       --paper: #FFF9F7;
-      --surface: #FFFFFF;
-      --surface-soft: #F7F3FA;
-      --ink: #1C153A;
-      --muted: #6A607D;
-      --line: #EBE2EE;
+      --surface: #FFFCFA;
+      --ink: #301333;
+      --muted: #705D73;
+      --line: #E7DCE8;
+      --line-soft: #EFE8F0;
       --violet: #4720EA;
-      --violet-soft: #EEE6FA;
+      --lilac: #EEE6FA;
+      --lilac-text: #532C73;
       --safe: #167262;
-      --safe-soft: #E3F4EE;
-      --amber: #8B4D09;
-      --amber-soft: #FFF1DC;
+      --safe-soft: #E5F4EE;
+      --amber: #8C4E0B;
+      --amber-soft: #FBF1E1;
+      --red: #972B33;
+      --rose: #F9E7E8;
     }}
     * {{ box-sizing: border-box; }}
-    html, body {{ margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; }}
-    body {{ min-height: 100vh; padding: 20px 16px 36px; display: flex; justify-content: center; }}
-    .wrap {{ width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; }}
+    html, body {{
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }}
+    body {{
+      min-height: 100svh;
+      padding: 20px 20px 36px;
+    }}
+    .shell {{
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+    }}
 
-    /* Top bar */
-    .topbar {{ display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; }}
-    .brand {{ font-family: Georgia, 'Iowan Old Style', serif; font-weight: 800; font-size: 31px; letter-spacing: -0.045em; line-height: 1; color: var(--ink); }}
+    /* Top bar — calm, editorial, zero clutter */
+    .topbar {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }}
+    .brand-group {{
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+    }}
+    .brand {{
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 800;
+      font-size: 32px;
+      letter-spacing: -0.048em;
+      line-height: 1;
+      color: var(--ink);
+      text-decoration: none;
+    }}
     .brand .dot {{ color: var(--violet); }}
-    .privacy-badge {{ display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--muted); }}
+    .brand-divider {{
+      width: 1px;
+      height: 16px;
+      background: var(--line);
+      align-self: center;
+    }}
+    .brand-tag {{
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+    }}
+    .topbar-right {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }}
+    .refresh-btn {{
+      appearance: none;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }}
+    .refresh-btn:hover {{ background: var(--surface); border-color: #D5C6DA; }}
+    .refresh-btn:active {{ opacity: 0.7; }}
+    .refresh-btn svg.spin {{ animation: spin 0.75s linear infinite; }}
+    @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
 
-    /* Hero Card */
-    .card {{ background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 22px; box-shadow: 0 14px 36px rgba(28, 21, 58, 0.06); }}
-    .status-row {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }}
-    .pill {{ display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.01em; background: var(--violet-soft); color: var(--violet); }}
-    .pill.safe {{ background: var(--safe-soft); color: var(--safe); }}
-    .pill.grace {{ background: var(--amber-soft); color: var(--amber); }}
-    .pill.expired {{ background: #F1EDF4; color: var(--muted); }}
-    .pdot {{ width: 8px; height: 8px; border-radius: 50%; background: currentColor; position: relative; }}
-    .pill.live .pdot::after {{ content: ''; position: absolute; inset: -4px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: pulse 2s ease-out infinite; }}
-    @keyframes pulse {{ 0% {{ transform: scale(0.7); opacity: 0.45; }} 100% {{ transform: scale(2.1); opacity: 0; }} }}
+    /* Main layout: single column on mobile, asymmetric editorial split on desktop */
+    .grid {{
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      padding-top: 28px;
+      align-items: start;
+    }}
+    @media (min-width: 840px) {{
+      body {{ padding: 28px 32px 48px; }}
+      .grid {{
+        grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
+        gap: 44px;
+        padding-top: 38px;
+      }}
+      .map-col {{ position: sticky; top: 28px; }}
+    }}
 
-    .refresh-btn {{ appearance: none; border: 1px solid var(--line); background: #FFFFFF; color: var(--muted); border-radius: 999px; padding: 6px 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: opacity 0.15s ease; }}
-    .refresh-btn:active {{ opacity: 0.65; }}
+    /* Left column — Halo Daybook editorial voice */
+    .status-line {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--violet);
+      margin-bottom: 14px;
+    }}
+    .status-line.safe {{ color: var(--safe); }}
+    .status-line.grace {{ color: var(--amber); }}
+    .status-line.overdue {{ color: var(--red); }}
+    .status-line.expired {{ color: var(--muted); }}
+    .sdot {{
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      position: relative;
+      flex-shrink: 0;
+    }}
+    .status-line.live .sdot::after {{
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.28;
+      animation: pulse 2.2s ease-out infinite;
+    }}
+    @keyframes pulse {{
+      0% {{ transform: scale(0.7); opacity: 0.4; }}
+      100% {{ transform: scale(2.15); opacity: 0; }}
+    }}
+    .status-sep {{
+      color: var(--line);
+      font-weight: 400;
+    }}
+    .route-eyebrow {{
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0;
+    }}
 
-    .eyebrow {{ font-size: 12.5px; font-weight: 700; color: var(--violet); margin: 0 0 4px; }}
-    .hero-eta {{ font-family: Georgia, 'Iowan Old Style', serif; font-size: 38px; line-height: 1.06; letter-spacing: -0.03em; margin: 0 0 6px; font-variant-numeric: tabular-nums; }}
-    .hero-sub {{ font-size: 14.5px; color: var(--muted); line-height: 1.45; margin: 0 0 18px; }}
+    .hero-title {{
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(36px, 6.2vw, 52px);
+      line-height: 1.05;
+      letter-spacing: -0.038em;
+      margin: 0 0 12px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      text-wrap: balance;
+    }}
+    .hero-sub {{
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 0;
+      max-width: 44ch;
+    }}
+    .hero-sub strong {{
+      color: var(--ink);
+      font-weight: 700;
+    }}
 
-    /* Safe Arrival Banner Ring */
-    .safe-hero {{ display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }}
-    .safe-ring {{ width: 52px; height: 52px; border-radius: 50%; background: var(--safe); color: #FFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 8px var(--safe-soft); font-size: 24px; font-weight: 700; }}
+    .safe-mark {{
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--safe);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }}
 
-    /* Route Progress Bar */
-    .progress-wrap {{ margin: 4px 0 18px; }}
-    .track {{ position: relative; height: 8px; border-radius: 999px; background: #EFE9F5; overflow: visible; }}
-    .fill {{ height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6E4EF2 0%, var(--violet) 100%); width: 0%; transition: width 0.55s ease; }}
-    .fill.safe {{ background: var(--safe); }}
-    .fill.grace {{ background: #D9822B; }}
-    .marker-dot {{ position: absolute; top: 50%; left: 0%; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; border: 3px solid var(--violet); transform: translate(-50%, -50%); box-shadow: 0 2px 8px rgba(71, 32, 234, 0.35); transition: left 0.55s ease; }}
-    .marker-dot.safe {{ border-color: var(--safe); box-shadow: 0 2px 8px rgba(22, 114, 98, 0.3); }}
-    .marker-dot.grace {{ border-color: #D9822B; box-shadow: 0 2px 8px rgba(217, 130, 43, 0.35); }}
-    .track-labels {{ display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 9px; gap: 8px; }}
-    .track-labels span {{ max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+    /* Route progress — crisp hairline rail, zero neon gradients */
+    .journey-rail {{
+      margin: 30px 0 26px;
+    }}
+    .rail-bar {{
+      position: relative;
+      height: 3px;
+      background: var(--line);
+      border-radius: 999px;
+    }}
+    .rail-fill {{
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      background: var(--violet);
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+    .rail-fill.safe {{ background: var(--safe); }}
+    .rail-fill.grace {{ background: var(--amber); }}
+    .rail-fill.overdue {{ background: var(--red); }}
+    .rail-knob {{
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 2.5px solid var(--violet);
+      transform: translate(-50%, -50%);
+      transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+    .rail-knob.safe {{ border-color: var(--safe); background: var(--safe); }}
+    .rail-knob.grace {{ border-color: var(--amber); }}
+    .rail-knob.overdue {{ border-color: var(--red); }}
+    .rail-endpoints {{
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      margin-top: 12px;
+      font-size: 13px;
+    }}
+    .rail-endpoints span {{
+      color: var(--ink);
+      font-weight: 500;
+      max-width: 48%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }}
+    .rail-endpoints small {{
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }}
+    .rail-endpoints .end-right {{ text-align: right; }}
 
-    /* 3-up stats */
-    .stats {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }}
-    .stat {{ background: var(--surface-soft); border: 1px solid #EFE8F3; border-radius: 14px; padding: 11px 10px; min-width: 0; }}
-    .stat-label {{ font-size: 11px; color: #7C728D; margin-bottom: 3px; }}
-    .stat-val {{ font-size: 14.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+    /* Ledger row — flat hairline typography, NO nested boxes */
+    .ledger {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 16px 0;
+      gap: 12px;
+    }}
+    .ledger-cell {{
+      min-width: 0;
+    }}
+    .ledger-cell + .ledger-cell {{
+      border-left: 1px solid var(--line-soft);
+      padding-left: 14px;
+    }}
+    .ledger-label {{
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }}
+    .ledger-val {{
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }}
 
-    /* Vehicle / Note */
-    .vehicle-row {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 13px; border-radius: 13px; background: #FAF7FC; border: 1px solid #EFE7F4; font-size: 13px; }}
-    .plate {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 7px; background: #FFFFFF; border: 1px solid #DFD5E8; color: var(--ink); font-size: 12.5px; }}
-    .note-box {{ margin-top: 12px; padding: 11px 13px; border-radius: 13px; background: #FFF8EE; border: 1px solid #F1DFC2; font-size: 13.5px; color: #4A3822; line-height: 1.42; }}
+    /* Optional metadata lines (plate & note) — integrated cleanly, no box soup */
+    .meta-line {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 13.5px;
+    }}
+    .meta-label {{
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }}
+    .plate {{
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 3px 9px;
+    }}
+    .note-quote {{
+      margin: 20px 0 0;
+      padding: 2px 0 2px 14px;
+      border-left: 2px solid var(--line);
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--ink);
+    }}
 
-    /* Map / Privacy Shield */
-    .map-card {{ overflow: hidden; padding: 0; }}
-    #map {{ width: 100%; height: 220px; background: #EAE4F1; }}
-    .map-footer {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }}
-    .map-meta strong {{ display: block; font-size: 13.5px; color: var(--ink); }}
-    .map-meta span {{ font-size: 12px; color: var(--muted); }}
-    .map-link {{ text-decoration: none; background: var(--violet); color: #FFFFFF; font-size: 12.5px; font-weight: 700; padding: 9px 14px; border-radius: 999px; white-space: nowrap; }}
-    .privacy-card {{ display: flex; align-items: center; gap: 13px; padding: 16px 18px; }}
-    .shield {{ width: 40px; height: 40px; border-radius: 14px; background: var(--violet-soft); color: var(--violet); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 18px; }}
-    .privacy-card strong {{ display: block; font-size: 14px; margin-bottom: 2px; }}
-    .privacy-card span {{ font-size: 12.5px; color: var(--muted); line-height: 1.4; }}
-
-    /* Timeline */
-    .section-title {{ font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 12px; }}
-    .timeline {{ display: flex; flex-direction: column; gap: 0; }}
-    .ev {{ display: flex; gap: 12px; position: relative; padding-bottom: 14px; }}
+    /* Timeline — clean editorial list */
+    .timeline-block {{
+      margin-top: 28px;
+    }}
+    .block-kicker {{
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }}
+    .timeline {{
+      display: flex;
+      flex-direction: column;
+    }}
+    .ev {{
+      display: grid;
+      grid-template-columns: 16px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: start;
+      padding-bottom: 16px;
+      position: relative;
+    }}
     .ev:last-child {{ padding-bottom: 0; }}
-    .ev-rail {{ display: flex; flex-direction: column; align-items: center; width: 14px; flex-shrink: 0; padding-top: 4px; }}
-    .ev-dot {{ width: 9px; height: 9px; border-radius: 50%; background: var(--violet); flex-shrink: 0; }}
+    .ev-rail {{
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      padding-top: 6px;
+    }}
+    .ev-dot {{
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--violet);
+      flex-shrink: 0;
+    }}
     .ev-dot.arrived {{ background: var(--safe); }}
-    .ev-dot.overdue {{ background: #B52E1C; }}
-    .ev-line {{ width: 2px; flex: 1; background: #EAE1F0; margin-top: 4px; }}
-    .ev:last-child .ev-line {{ display: none; }}
-    .ev-body {{ flex: 1; min-width: 0; }}
-    .ev-label {{ font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.3; }}
-    .ev-time {{ font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }}
+    .ev-dot.overdue {{ background: var(--red); }}
+    .ev-dot.neutral {{ background: var(--muted); }}
+    .ev-stem {{
+      position: absolute;
+      left: 7.5px;
+      top: 16px;
+      bottom: -2px;
+      width: 1px;
+      background: var(--line);
+    }}
+    .ev:last-child .ev-stem {{ display: none; }}
+    .ev-label {{
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.35;
+    }}
+    .ev-time {{
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-top: 1px;
+    }}
+
+    /* Right column — Map OR calm editorial privacy canvas */
+    .visual-frame {{
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      overflow: hidden;
+    }}
+    #map {{
+      width: 100%;
+      height: 290px;
+      background: #F1EAF5;
+    }}
+    @media (min-width: 840px) {{
+      #map {{ height: 420px; }}
+    }}
+    .map-bar {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }}
+    .map-bar-meta strong {{
+      display: block;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }}
+    .map-bar-meta span {{
+      font-size: 12px;
+      color: var(--muted);
+    }}
+    .map-open {{
+      text-decoration: none;
+      color: var(--violet);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--lilac);
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }}
+    .map-open:hover {{ opacity: 0.85; }}
+
+    /* Quiet privacy panel (when GPS is not shared or trip ended) */
+    .privacy-canvas {{
+      padding: 34px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 240px;
+      background: var(--surface);
+      background-image: radial-gradient(circle at 1px 1px, #EAE0EE 1px, transparent 0);
+      background-size: 22px 22px;
+    }}
+    @media (min-width: 840px) {{
+      .privacy-canvas {{ min-height: 360px; padding: 38px 30px; }}
+    }}
+    .privacy-icon {{
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }}
+    .route-sketch {{
+      margin: 10px 0 28px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }}
+    .sketch-node {{
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--violet);
+      flex-shrink: 0;
+    }}
+    .sketch-node.end {{
+      background: var(--paper);
+      border: 2.5px solid var(--safe);
+    }}
+    .sketch-line {{
+      flex: 1;
+      border-top: 1.5px dashed #CEBFDB;
+    }}
+    .privacy-copy strong {{
+      display: block;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }}
+    .privacy-copy span {{
+      display: block;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 34ch;
+    }}
 
     /* Footer */
-    .footer {{ text-align: center; font-size: 12px; color: #827892; line-height: 1.5; padding: 2px 10px; }}
-    .updated-row {{ font-size: 11.5px; color: #8A809A; text-align: center; }}
+    .footer {{
+      margin-top: 38px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px 20px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }}
     .hidden {{ display: none !important; }}
-    @media (max-width: 360px) {{
-      .hero-eta {{ font-size: 32px; }}
-      .stats {{ grid-template-columns: 1fr 1fr; }}
+
+    /* Keep Leaflet tiles slightly softened to harmonize with Halo paper */
+    .leaflet-tile-pane {{ filter: saturate(0.75) contrast(0.96) brightness(1.01); }}
+    .live-pin {{
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4720EA;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 10px rgba(71, 32, 234, 0.42);
+      position: relative;
+    }}
+    .live-pin::after {{
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 2px solid rgba(71, 32, 234, 0.35);
+      animation: pinPulse 2.2s ease-out infinite;
+    }}
+    @keyframes pinPulse {{
+      0% {{ transform: scale(0.75); opacity: 0.7; }}
+      100% {{ transform: scale(1.65); opacity: 0; }}
+    }}
+
+    @media (max-width: 400px) {{
+      .brand-divider, .brand-tag {{ display: none; }}
+      .ledger {{ gap: 8px; }}
+      .ledger-cell + .ledger-cell {{ padding-left: 10px; }}
+      .ledger-val {{ font-size: 14.5px; }}
     }}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="topbar">
-      <div class="brand">halo<span class="dot">.</span></div>
-      <div class="privacy-badge">&#128274; Private &middot; Auto-expires</div>
-    </div>
-
-    <div class="card">
-      <div class="status-row">
-        <div id="pill" class="pill live"><span class="pdot"></span><span id="status-text">On the way</span></div>
-        <button id="refresh-btn" class="refresh-btn" type="button">&#8635; Refresh</button>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand">halo<span class="dot">.</span></span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-tag">Live trip update</span>
       </div>
+      <div class="topbar-right">
+        <button id="refresh-btn" class="refresh-btn" type="button" aria-label="Refresh trip status">
+          <svg id="refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/>
+          </svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </header>
 
-      <div id="safe-wrap" class="safe-hero hidden">
-        <div class="safe-ring" aria-hidden="true">&#10003;</div>
-        <div>
-          <p class="eyebrow" style="color:var(--safe);margin-bottom:2px">Trip completed</p>
-          <h1 id="safe-headline" class="hero-eta" style="font-size:30px;margin:0">Arrived safe.</h1>
+    <main class="grid">
+      <section class="info-col">
+        <div id="status-line" class="status-line live">
+          <span class="sdot" aria-hidden="true"></span>
+          <span id="status-text">On the way</span>
+          <span class="status-sep" aria-hidden="true">/</span>
+          <span id="route-eyebrow" class="route-eyebrow">Trip</span>
         </div>
-      </div>
 
-      <div id="active-head">
-        <p id="eyebrow" class="eyebrow"></p>
-        <h1 id="headline" class="hero-eta">—</h1>
-      </div>
-      <p id="sub" class="hero-sub">Checking latest status…</p>
-
-      <div id="progress-wrap" class="progress-wrap">
-        <div class="track">
-          <div id="fill" class="fill"></div>
-          <div id="marker-dot" class="marker-dot"></div>
+        <div id="safe-mark" class="safe-mark hidden" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
         </div>
-        <div class="track-labels">
-          <span id="lbl-origin">Start</span>
-          <span id="lbl-dest">Destination</span>
+
+        <h1 id="headline" class="hero-title">—</h1>
+        <p id="sub" class="hero-sub">Checking the latest status…</p>
+
+        <div id="journey-rail" class="journey-rail">
+          <div class="rail-bar">
+            <div id="rail-fill" class="rail-fill"></div>
+            <div id="rail-knob" class="rail-knob"></div>
+          </div>
+          <div class="rail-endpoints">
+            <span><small>From</small><b id="lbl-origin">Start</b></span>
+            <span class="end-right"><small>To</small><b id="lbl-dest">Destination</b></span>
+          </div>
         </div>
-      </div>
 
-      <div class="stats">
-        <div class="stat"><div class="stat-label">Left at</div><div id="started" class="stat-val">—</div></div>
-        <div class="stat"><div class="stat-label">Expected by</div><div id="eta" class="stat-val">—</div></div>
-        <div class="stat"><div class="stat-label" id="third-label">Mode</div><div id="third-val" class="stat-val">—</div></div>
-      </div>
-
-      <div id="vehicle-row" class="vehicle-row hidden">
-        <span style="color:var(--muted);font-weight:600">Vehicle number</span>
-        <span id="plate-val" class="plate"></span>
-      </div>
-      <div id="note-box" class="note-box hidden"></div>
-    </div>
-
-    <div id="map-card" class="card map-card hidden">
-      <div id="map"></div>
-      <div class="map-footer">
-        <div class="map-meta">
-          <strong>Live location shared</strong>
-          <span id="map-updated">Updated just now</span>
+        <div class="ledger">
+          <div class="ledger-cell">
+            <div class="ledger-label">Departed</div>
+            <div id="started" class="ledger-val">—</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-label">Expected</div>
+            <div id="eta" class="ledger-val">—</div>
+          </div>
+          <div class="ledger-cell">
+            <div id="third-label" class="ledger-label">Mode</div>
+            <div id="third-val" class="ledger-val">—</div>
+          </div>
         </div>
-        <a id="map-link" class="map-link" href="#" target="_blank" rel="noopener noreferrer">Open maps &#8594;</a>
-      </div>
-    </div>
 
-    <div id="privacy-card" class="card privacy-card">
-      <div class="shield" aria-hidden="true">&#128737;</div>
-      <div>
-        <strong id="privacy-title">Updates only · Location stays private</strong>
-        <span id="privacy-sub">You’ll see live departure, ETA, and safe arrival updates here without tracking their GPS.</span>
-      </div>
-    </div>
+        <div id="vehicle-row" class="meta-line hidden">
+          <span class="meta-label">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M5 16v2m14-2v2M7 13.5h.01M17 13.5h.01"/></svg>
+            Vehicle
+          </span>
+          <span id="plate-val" class="plate"></span>
+        </div>
 
-    <div id="timeline-card" class="card hidden">
-      <h2 class="section-title">Trip timeline</h2>
-      <div id="timeline" class="timeline"></div>
-    </div>
+        <blockquote id="note-box" class="note-quote hidden"></blockquote>
 
-    <div id="updated-row" class="updated-row">Updates automatically &middot; No app required</div>
-    <p id="footer" class="footer">Shared privately with Halo. This link stops working automatically when the trip ends or expires.</p>
+        <div id="timeline-block" class="timeline-block hidden">
+          <h2 class="block-kicker">Activity</h2>
+          <div id="timeline" class="timeline"></div>
+        </div>
+      </section>
+
+      <aside class="map-col">
+        <div id="map-frame" class="visual-frame hidden">
+          <div id="map"></div>
+          <div class="map-bar">
+            <div class="map-bar-meta">
+              <strong>Live location</strong>
+              <span id="map-updated">Updated just now</span>
+            </div>
+            <a id="map-link" class="map-open" href="#" target="_blank" rel="noopener noreferrer">
+              <span>Maps</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div id="privacy-frame" class="visual-frame">
+          <div class="privacy-canvas">
+            <div>
+              <div class="privacy-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+              </div>
+              <div class="route-sketch" aria-hidden="true">
+                <span class="sketch-node"></span>
+                <span class="sketch-line"></span>
+                <span class="sketch-node end"></span>
+              </div>
+            </div>
+            <div class="privacy-copy">
+              <strong id="privacy-title">Updates only.</strong>
+              <span id="privacy-sub">Live GPS stays private on this link. You’ll still see departure, ETA, and safe arrival updates automatically.</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span id="updated-row">No app required · Auto-updates every 15s</span>
+      <span id="footer">Link expires automatically when the trip ends.</span>
+    </footer>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -493,16 +996,16 @@ def public_share_page(_request, token: str):
     }}
 
     function updateMap(data) {{
-      const mapCard = document.getElementById('map-card');
-      const privacyCard = document.getElementById('privacy-card');
+      const mapFrame = document.getElementById('map-frame');
+      const privacyFrame = document.getElementById('privacy-frame');
       const loc = data.location;
       if (!loc || typeof loc.latitude !== 'number' || typeof L === 'undefined') {{
-        mapCard.classList.add('hidden');
-        privacyCard.classList.remove('hidden');
+        mapFrame.classList.add('hidden');
+        privacyFrame.classList.remove('hidden');
         return;
       }}
-      mapCard.classList.remove('hidden');
-      privacyCard.classList.add('hidden');
+      mapFrame.classList.remove('hidden');
+      privacyFrame.classList.add('hidden');
 
       const lat = loc.latitude;
       const lng = loc.longitude;
@@ -519,12 +1022,13 @@ def public_share_page(_request, token: str):
       }}
 
       if (!liveMarker) {{
-        liveMarker = L.circleMarker([lat, lng], {{
-          radius: 9,
-          color: '#FFFFFF',
-          weight: 3,
-          fillColor: '#4720EA',
-          fillOpacity: 1,
+        liveMarker = L.marker([lat, lng], {{
+          icon: L.divIcon({{
+            className: '',
+            html: '<div class="live-pin"></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }}),
         }}).addTo(mapInstance);
       }} else {{
         liveMarker.setLatLng([lat, lng]);
@@ -535,44 +1039,45 @@ def public_share_page(_request, token: str):
         const o = [data.origin_coords.latitude, data.origin_coords.longitude];
         pts.push(o);
         if (!originMarker) {{
-          originMarker = L.circleMarker(o, {{ radius: 6, color: '#FFFFFF', weight: 2, fillColor: '#7C728D', fillOpacity: 1 }}).addTo(mapInstance);
+          originMarker = L.circleMarker(o, {{ radius: 5.5, color: '#FFFFFF', weight: 2, fillColor: '#705D73', fillOpacity: 1 }}).addTo(mapInstance);
         }}
       }}
       if (data.destination_coords) {{
         const d = [data.destination_coords.latitude, data.destination_coords.longitude];
         pts.push(d);
         if (!destMarker) {{
-          destMarker = L.circleMarker(d, {{ radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1 }}).addTo(mapInstance);
+          destMarker = L.circleMarker(d, {{ radius: 6.5, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1 }}).addTo(mapInstance);
         }}
       }}
       if (pts.length >= 2) {{
         if (!routeLine) {{
-          routeLine = L.polyline(pts, {{ color: '#4720EA', weight: 3.5, opacity: 0.7, dashArray: '6 6' }}).addTo(mapInstance);
+          routeLine = L.polyline(pts, {{ color: '#4720EA', weight: 3, opacity: 0.72 }}).addTo(mapInstance);
         }} else {{
           routeLine.setLatLngs(pts);
         }}
       }}
-      mapInstance.fitBounds(L.latLngBounds(pts).pad(0.28), {{ maxZoom: 15 }});
+      setTimeout(() => {{
+        mapInstance.invalidateSize();
+        mapInstance.fitBounds(L.latLngBounds(pts).pad(0.28), {{ maxZoom: 15 }});
+      }}, 30);
     }}
 
     function render(data) {{
-      const pill = document.getElementById('pill');
+      const statusLine = document.getElementById('status-line');
       const statusText = document.getElementById('status-text');
-      const safeWrap = document.getElementById('safe-wrap');
-      const safeHeadline = document.getElementById('safe-headline');
-      const activeHead = document.getElementById('active-head');
-      const eyebrow = document.getElementById('eyebrow');
+      const routeEyebrow = document.getElementById('route-eyebrow');
+      const safeMark = document.getElementById('safe-mark');
       const headline = document.getElementById('headline');
       const sub = document.getElementById('sub');
-      const fill = document.getElementById('fill');
-      const markerDot = document.getElementById('marker-dot');
+      const railFill = document.getElementById('rail-fill');
+      const railKnob = document.getElementById('rail-knob');
       const started = document.getElementById('started');
       const eta = document.getElementById('eta');
       const thirdLabel = document.getElementById('third-label');
       const thirdVal = document.getElementById('third-val');
       const vehicleRow = document.getElementById('vehicle-row');
       const noteBox = document.getElementById('note-box');
-      const timelineCard = document.getElementById('timeline-card');
+      const timelineBlock = document.getElementById('timeline-block');
       const timeline = document.getElementById('timeline');
       const privacyTitle = document.getElementById('privacy-title');
       const privacySub = document.getElementById('privacy-sub');
@@ -580,6 +1085,7 @@ def public_share_page(_request, token: str):
 
       document.getElementById('lbl-origin').textContent = data.origin_label;
       document.getElementById('lbl-dest').textContent = data.destination_label;
+      routeEyebrow.textContent = `${{data.origin_label}} to ${{data.destination_label}}`;
       started.textContent = fmtTime(data.started_at);
       eta.textContent = fmtTime(data.expected_arrival_at);
 
@@ -605,63 +1111,65 @@ def public_share_page(_request, token: str):
         noteBox.classList.add('hidden');
       }}
 
-      const pct = Math.max(4, Math.min(100, Math.round((data.progress || 0) * 100)));
-      fill.style.width = `${{pct}}%`;
-      markerDot.style.left = `${{pct}}%`;
+      const pct = Math.max(3, Math.min(100, Math.round((data.progress || 0) * 100)));
+      railFill.style.width = `${{pct}}%`;
+      railKnob.style.left = `${{pct}}%`;
 
       if (data.status === 'arrived') {{
-        pill.className = 'pill safe';
+        statusLine.className = 'status-line safe';
         statusText.textContent = 'Arrived safe';
-        safeWrap.classList.remove('hidden');
-        activeHead.classList.add('hidden');
-        safeHeadline.textContent = `${{data.first_name}} arrived safe.`;
-        sub.textContent = `Checked in at ${{fmtTime(data.closed_at || data.expected_arrival_at)}} at ${{data.destination_label}}.`;
-        fill.className = 'fill safe';
-        fill.style.width = '100%';
-        markerDot.className = 'marker-dot safe';
-        markerDot.style.left = '100%';
-        privacyTitle.textContent = 'Sharing ended automatically';
-        privacySub.textContent = 'Location and live updates stopped the moment they arrived safe.';
-        footer.textContent = 'This Halo tracking link is now closed.';
+        safeMark.classList.remove('hidden');
+        headline.textContent = `${{data.first_name}} arrived safe.`;
+        sub.innerHTML = `Checked in at <strong>${{fmtTime(data.closed_at || data.expected_arrival_at)}}</strong> at ${{esc(data.destination_label)}}.`;
+        railFill.className = 'rail-fill safe';
+        railFill.style.width = '100%';
+        railKnob.className = 'rail-knob safe';
+        railKnob.style.left = '100%';
+        privacyTitle.textContent = 'Sharing ended.';
+        privacySub.textContent = 'Live updates and location closed automatically the moment they arrived safe.';
+        footer.textContent = 'This Halo link is now closed.';
         document.getElementById('refresh-btn').classList.add('hidden');
         if (pollTimer) {{ clearInterval(pollTimer); pollTimer = null; }}
       }} else if (data.expired || data.status === 'cancelled' || data.status === 'expired') {{
-        pill.className = 'pill expired';
-        statusText.textContent = 'Link expired';
-        safeWrap.classList.add('hidden');
-        activeHead.classList.remove('hidden');
-        eyebrow.textContent = 'Tracking closed';
-        eyebrow.style.color = 'var(--muted)';
-        headline.textContent = 'Link expired.';
-        sub.textContent = 'For privacy, no further updates or location data are available.';
-        privacyTitle.textContent = 'Location cleared';
-        privacySub.textContent = 'Halo tracking links expire automatically when a trip ends.';
+        statusLine.className = 'status-line expired';
+        statusText.textContent = 'Closed';
+        safeMark.classList.add('hidden');
+        headline.textContent = 'This link has closed.';
+        sub.textContent = 'For privacy, live updates and location data are no longer available.';
+        privacyTitle.textContent = 'Location cleared.';
+        privacySub.textContent = 'Halo tracking links close automatically once a trip ends.';
+        footer.textContent = 'No location data is stored on this page.';
         document.getElementById('refresh-btn').classList.add('hidden');
         if (pollTimer) {{ clearInterval(pollTimer); pollTimer = null; }}
       }} else {{
-        safeWrap.classList.add('hidden');
-        activeHead.classList.remove('hidden');
+        safeMark.classList.add('hidden');
         const dueMs = Date.parse(data.expected_arrival_at);
         const minsLeft = Math.max(0, Math.ceil((dueMs - Date.now()) / 60000));
-        eyebrow.textContent = `${{data.origin_label}} \u2192 ${{data.destination_label}}`;
-        eyebrow.style.color = 'var(--violet)';
+        const etaClock = fmtTime(data.expected_arrival_at);
 
-        if (data.status === 'overdue' || Date.now() >= dueMs) {{
-          pill.className = 'pill grace live';
-          statusText.textContent = data.status === 'overdue' ? 'Check-in overdue' : 'Grace period';
-          headline.textContent = data.status === 'overdue' ? 'Check-in overdue' : 'Arriving shortly';
-          sub.textContent = data.status === 'overdue'
-            ? `${{data.first_name}} hasn’t checked in yet. Expected arrival was ${{fmtTime(data.expected_arrival_at)}}.`
-            : `Expected arrival just passed. Waiting for ${{data.first_name}} to check in.`;
-          fill.className = 'fill grace';
-          markerDot.className = 'marker-dot grace';
+        if (data.status === 'overdue') {{
+          statusLine.className = 'status-line overdue live';
+          statusText.textContent = 'Overdue';
+          headline.innerHTML = `Check-in<br>overdue.`;
+          sub.innerHTML = `${{esc(data.first_name)}} hasn’t checked in yet. Expected arrival was <strong>${{etaClock}}</strong>.`;
+          railFill.className = 'rail-fill overdue';
+          railKnob.className = 'rail-knob overdue';
+        }} else if (Date.now() >= dueMs) {{
+          statusLine.className = 'status-line grace live';
+          statusText.textContent = 'Grace period';
+          headline.innerHTML = `Arriving<br>shortly.`;
+          sub.innerHTML = `Expected at <strong>${{etaClock}}</strong>. Waiting for ${{esc(data.first_name)}} to check in.`;
+          railFill.className = 'rail-fill grace';
+          railKnob.className = 'rail-knob grace';
         }} else {{
-          pill.className = 'pill live';
+          statusLine.className = 'status-line live';
           statusText.textContent = 'Live';
-          headline.textContent = minsLeft > 0 ? `${{minsLeft}} min left` : 'Arriving now';
-          sub.textContent = `${{data.first_name}} is on the way to ${{data.destination_label}}.`;
-          fill.className = 'fill';
-          markerDot.className = 'marker-dot';
+          headline.innerHTML = `${{esc(data.destination_label)}}<br>by ${{etaClock}}.`;
+          sub.innerHTML = minsLeft > 0
+            ? `<strong>${{esc(data.first_name)}}</strong> is on the way · about <strong>${{minsLeft}} min</strong> remaining.`
+            : `<strong>${{esc(data.first_name)}}</strong> is arriving now.`;
+          railFill.className = 'rail-fill';
+          railKnob.className = 'rail-knob';
         }}
       }}
 
@@ -669,19 +1177,25 @@ def public_share_page(_request, token: str):
 
       const events = Array.isArray(data.events) ? data.events : [];
       if (events.length) {{
-        timelineCard.classList.remove('hidden');
+        timelineBlock.classList.remove('hidden');
         timeline.innerHTML = events.map(ev => {{
-          const dotCls = ev.kind === 'arrived' ? 'ev-dot arrived' : ev.kind === 'overdue' ? 'ev-dot overdue' : 'ev-dot';
-          return `<div class="ev"><div class="ev-rail"><span class="${{dotCls}}"></span><span class="ev-line"></span></div><div class="ev-body"><div class="ev-label">${{esc(ev.label)}}</div><div class="ev-time">${{fmtTime(ev.at)}}</div></div></div>`;
+          const dotCls = ev.kind === 'arrived'
+            ? 'ev-dot arrived'
+            : ev.kind === 'overdue'
+              ? 'ev-dot overdue'
+              : ev.kind === 'cancelled'
+                ? 'ev-dot neutral'
+                : 'ev-dot';
+          return `<div class="ev"><div class="ev-rail"><span class="${{dotCls}}"></span></div><span class="ev-stem" aria-hidden="true"></span><div class="ev-label">${{esc(ev.label)}}</div><div class="ev-time">${{fmtTime(ev.at)}}</div></div>`;
         }}).join('');
       }} else {{
-        timelineCard.classList.add('hidden');
+        timelineBlock.classList.add('hidden');
       }}
     }}
 
     async function poll() {{
-      const btn = document.getElementById('refresh-btn');
-      btn.textContent = 'Updating…';
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('spin');
       try {{
         const res = await fetch(`/api/v1/share/${{TOKEN}}/`, {{ cache: 'no-store' }});
         if (!res.ok) return;
@@ -690,7 +1204,7 @@ def public_share_page(_request, token: str):
         render(currentData);
       }} catch (_e) {{
       }} finally {{
-        btn.innerHTML = '&#8635; Refresh';
+        icon.classList.remove('spin');
       }}
     }}
 
