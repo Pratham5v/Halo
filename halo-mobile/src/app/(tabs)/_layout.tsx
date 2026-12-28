@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CircleMessage } from '../../api';
 import { BreathingDot } from '../../components/Motion';
 import { Icon, type IconName, color } from '../../components/ui';
+import { hapticTap } from '../../haptics';
 import {
   hasAnyUnread,
   readSeenThreads,
@@ -189,6 +190,7 @@ function AnimatedTabBar({
                 canPreventDefault: true,
               });
               if (!focused && !event.defaultPrevented) {
+                hapticTap();
                 navigation.navigate(route.name);
               }
             }}

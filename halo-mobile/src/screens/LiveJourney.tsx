@@ -1,17 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
+import { hapticSafe, hapticStart, hapticTap } from '../haptics';
+import { useSeasonalTheme } from '../seasonal-theme';
+import { formatTime, useSession } from '../session';
 import { FloatingSOS } from '../components/FloatingSOS';
 import { BreathingDot } from '../components/Motion';
 import { JourneyMap } from '../components/RouteArt';
 import { RealJourneyMap } from '../components/RealJourneyMap';
 import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
-import { formatTime } from '../session';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -25,7 +27,27 @@ export function LiveJourney({
   trip: Journey; names: string[]; sharedWith: string; advanced: boolean; simulated: boolean; goingHome: boolean; busy: boolean;
   onBack: () => void; onSos: () => void; onLate: () => void; onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
 }) {
+  const { api } = useSession();
+  const seasonal = useSeasonalTheme();
+  const [sharingLink, setSharingLink] = useState(false);
   const [clock, setClock] = useState(Date.now);
+
+  const shareTrackingLink = () => {
+    if (!api || sharingLink) return;
+    setSharingLink(true);
+    void api
+      .createShareLink(trip.id, trip.live_recipients.length > 0)
+      .then(async ({ share_url }) => {
+        hapticStart();
+        const dest = trip.saved_trip?.destination_label ?? 'my destination';
+        await Share.share({
+          message: `Track my Halo trip to ${dest} (link expires automatically when I arrive): ${share_url}`,
+          url: share_url,
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => setSharingLink(false));
+  };
   useEffect(() => {
     if (trip.status !== 'active') return;
     const timer = setInterval(() => setClock(Date.now()), simulated ? 500 : 5000);
@@ -86,7 +108,7 @@ export function LiveJourney({
               <BreathingDot size={7} color={minutes === 0 ? '#B9610A' : color.violet} duration={minutes === 0 ? 1500 : 2400} />
               <Strong style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
             </View>
-            <Pressable accessibilityRole="button" onPress={onLate} style={({ pressed }) => [styles.late, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" onPress={() => { hapticTap(); onLate(); }} style={({ pressed }) => [styles.late, pressed && styles.pressed]}>
               <Icon name="time-outline" size={15} tint={amber} /><Strong style={styles.lateText}>Running late?</Strong>
             </Pressable>
           </View>
@@ -106,13 +128,36 @@ export function LiveJourney({
                 <Quiet style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
               </View>
             </View>
+            {api && trip.status === 'active' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share expiring tracking link"
+                disabled={sharingLink}
+                onPress={shareTrackingLink}
+                style={({ pressed }) => [
+                  {
+                    paddingHorizontal: 11,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: seasonal.accentSoft,
+                    borderWidth: 1,
+                    borderColor: seasonal.accentBorder,
+                  },
+                  (pressed || sharingLink) && { opacity: 0.7 },
+                ]}
+              >
+                <Strong style={{ fontSize: 12, color: seasonal.accent }}>
+                  {sharingLink ? 'Creating…' : 'Share link'}
+                </Strong>
+              </Pressable>
+            ) : null}
           </View>
           {children}
         </View>
       </ScrollView>
       <Dock>
         {error}
-        <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={onArrive} style={styles.arrive} />
+        <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={() => { hapticSafe(); onArrive(); }} style={styles.arrive} />
       </Dock>
     </SafeAreaView>
   );

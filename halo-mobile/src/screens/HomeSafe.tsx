@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
+import { hapticSafe } from '../haptics';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSnow, FestiveStarSparkle } from '../components/ChristmasDecor';
 import { BreathingRing, StaggerIn } from '../components/Motion';
@@ -39,6 +40,10 @@ export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }
   const [postcardSent, setPostcardSent] = useState(false);
   const autoSavedRef = useRef(false);
   const { width, height } = useWindowDimensions();
+
+  useEffect(() => {
+    hapticSafe();
+  }, []);
 
   // For new users, automatically save their first 2 unique completed trips as Daybook quick chips.
   useEffect(() => {

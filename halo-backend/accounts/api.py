@@ -215,3 +215,11 @@ class BetaEmailLoginView(APIView):
         has_circles = user.owned_circles.exists() or user.membership_set.filter(active=True).exists()
         is_new = not user.first_name and not has_circles
         return Response(BetaEmailAuthOutput({"token": token.key, "is_new": is_new, "email": user.email}).data)
+
+
+class LogoutView(APIView):
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request):
+        if isinstance(request.auth, Token):
+            Token.objects.filter(pk=request.auth.pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

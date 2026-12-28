@@ -3,7 +3,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
 from accounts.api import (
-    BetaEmailLoginView, BetaEmailRegisterView, DemoPhoneResetView, DemoPhoneSignInView, DeviceView, MeView,
+    BetaEmailLoginView, BetaEmailRegisterView, DemoPhoneResetView, DemoPhoneSignInView, DeviceView, LogoutView, MeView,
 )
 from circles.api import (
     CircleDetailView, CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
@@ -16,6 +16,7 @@ from journeys.api import (
     SavedTripDetailView, SavedTripView, SaveRecentJourneyView,
 )
 from journeys.places import NearbyPlacesView, PlaceSearchView
+from journeys.share_links import JourneyShareLinkView, PublicShareStatusView, public_share_page
 from journeys.trips import TravelTripDetailView, TravelTripListCreateView, TravelTripUpdateView
 from journeys.models import Journey
 from journeys.reports import ReportView
@@ -43,6 +44,7 @@ api = [
     path("demo/phone-reset/", DemoPhoneResetView.as_view()),
     path("auth/register/", BetaEmailRegisterView.as_view()),
     path("auth/login/", BetaEmailLoginView.as_view()),
+    path("auth/logout/", LogoutView.as_view()),
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
     path("circles/", CircleView.as_view()),
     path("circles/<uuid:circle_id>/", CircleDetailView.as_view()),
@@ -69,6 +71,8 @@ api = [
     path("journeys/<uuid:journey_id>/", JourneyDetailView.as_view()),
     path("journeys/<uuid:journey_id>/location/", JourneyLocationView.as_view()),
     path("journeys/<uuid:journey_id>/save/", SaveRecentJourneyView.as_view()),
+    path("journeys/<uuid:journey_id>/share-link/", JourneyShareLinkView.as_view()),
+    path("share/<str:token>/", PublicShareStatusView.as_view()),
     path("journeys/<uuid:journey_id>/eta/", EtaView.as_view()),
     path("journeys/<uuid:journey_id>/arrive/", CloseJourneyView.as_view(final_status=Journey.Status.ARRIVED), name="arrive"),
     path("journeys/<uuid:journey_id>/cancel/", CloseJourneyView.as_view(final_status=Journey.Status.CANCELLED), name="cancel"),
@@ -86,4 +90,4 @@ api = [
     path("sos-alerts/", SOSAlertListView.as_view()),
 ]
 
-urlpatterns = [path("health/", health), path("api/v1/", include(api))]
+urlpatterns = [path("health/", health), path("t/<str:token>/", public_share_page), path("api/v1/", include(api))]

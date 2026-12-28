@@ -606,18 +606,18 @@ function AccountContent() {
           <Quiet style={styles.ambientSub}>
             {seasonal.mode === 'auto'
               ? seasonal.isChristmas
-                ? 'Auto (Seasonal) · Christmas (Burgundy) active'
+                ? 'Auto (Seasonal) · Silent Night active'
                 : 'Auto (Seasonal) · Classic active'
               : seasonal.mode === 'christmas_violet'
                 ? 'Christmas (Classic Violet) locked on'
                 : seasonal.isChristmas
-                  ? 'Christmas (Burgundy) locked on'
+                  ? 'Silent Night locked on'
                   : 'Classic Halo locked on'}
           </Quiet>
           <View style={styles.ambientRow}>
             {([
               { id: 'auto', label: 'Auto (Seasonal)' },
-              { id: 'christmas', label: 'Christmas (Burgundy)' },
+              { id: 'christmas', label: 'Silent Night' },
               { id: 'christmas_violet', label: 'Christmas (Violet)' },
               { id: 'classic', label: 'Classic' },
             ] as { id: SeasonalThemeMode; label: string }[]).map(opt => {

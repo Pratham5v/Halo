@@ -235,7 +235,14 @@ class PreviewInput(serializers.Serializer):
     token = serializers.CharField(max_length=128)
 
 
+class InviteActionThrottle(UserRateThrottle):
+    scope = "invite-action"
+    rate = "10/min"
+
+
 class InvitePreviewView(APIView):
+    throttle_classes = [InviteActionThrottle]
+
     @extend_schema(request=PreviewInput, responses={200: InvitePreviewSerializer})
     def post(self, request):
         payload = PreviewInput(data=request.data)
@@ -255,6 +262,8 @@ class AcceptInput(serializers.Serializer):
 
 
 class InviteAcceptView(APIView):
+    throttle_classes = [InviteActionThrottle]
+
     @extend_schema(request=AcceptInput, responses=CircleSerializer)
     @transaction.atomic
     def post(self, request):

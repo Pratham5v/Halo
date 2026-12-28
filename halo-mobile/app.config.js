@@ -66,6 +66,25 @@ module.exports = {
     ["expo-contacts", {
       contactsPermission: "Allow Halo to access your contacts to add emergency contacts.",
     }],
+    ["expo-share-intent", {
+      androidIntentFilters: ["text/*"],
+      disableIOS: true,
+    }],
+    ["react-native-android-widget", {
+      widgets: [
+        {
+          name: "HaloQuickWidget",
+          label: "Halo",
+          description: "Start a saved journey or check your active ETA.",
+          minWidth: "180dp",
+          minHeight: "80dp",
+          targetCellWidth: 3,
+          targetCellHeight: 1,
+          resizeMode: "horizontal|vertical",
+          updatePeriodMillis: 1800000,
+        },
+      ],
+    }],
     ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
   ],
 };

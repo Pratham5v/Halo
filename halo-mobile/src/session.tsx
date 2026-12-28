@@ -296,6 +296,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await api?.resetDemoPhone().catch(() => undefined);
         await saveOnboardingDone(account.name, false);
       }
+      if (account?.name.startsWith('email:')) {
+        await api?.logout().catch(() => undefined);
+      }
       await saveDemoSignIn(false);
       setSnapshot(null);
       setFailure(null);

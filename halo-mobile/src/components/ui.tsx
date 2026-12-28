@@ -9,6 +9,7 @@ import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { hapticTap, hapticWarn } from '../haptics';
 import { FestiveHollyMark, FestiveSnowCap } from './ChristmasDecor';
 
 export const color = {
@@ -120,6 +121,8 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         disabled={isDisabled}
         onPressIn={() => {
           if (variant !== 'link') {
+            if (variant === 'danger') hapticWarn();
+            else if (variant === 'primary') hapticTap();
             pressScale.set(withSpring(0.972, { damping: 18, stiffness: 320, reduceMotion: ReduceMotion.System }));
           }
         }}

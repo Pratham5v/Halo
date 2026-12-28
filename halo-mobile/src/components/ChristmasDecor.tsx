@@ -99,19 +99,12 @@ function SnowFlake({
           <Path
             d="M8 1 V15 M1.9 4.5 L14.1 11.5 M14.1 4.5 L1.9 11.5 M6.4 2.7 L8 4.2 L9.6 2.7 M6.4 13.3 L8 11.8 L9.6 13.3 M2.8 6.4 L4.7 6.1 L4.3 4.1 M13.2 9.6 L11.3 9.9 L11.7 11.9 M11.7 4.1 L11.3 6.1 L13.2 6.4 M4.3 11.9 L4.7 9.9 L2.8 9.6"
             fill="none"
-            stroke="#959FBE"
-            strokeWidth={1.35}
+            stroke="#FFFFFF"
+            strokeWidth={1.6}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <Path
-            d="M8 1 V15 M1.9 4.5 L14.1 11.5 M14.1 4.5 L1.9 11.5"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth={0.75}
-            strokeLinecap="round"
-          />
-          <Circle cx="8" cy="8" r="1.45" fill="#FFFFFF" />
+          <Circle cx="8" cy="8" r="1.6" fill="#FFFFFF" />
         </Svg>
       </Animated.View>
     );
@@ -128,7 +121,7 @@ function SnowFlake({
           width: spec.size,
           height: spec.size,
           borderRadius: spec.size / 2,
-          backgroundColor: '#A9B2CE',
+          backgroundColor: '#FFFFFF',
         },
         animStyle,
       ]}
@@ -185,7 +178,59 @@ export const FestiveSnow = memo(function FestiveSnow({
   );
 });
 
-// Soft, refined shaded snow cushions & subtle drifts (no harsh grey outline).
+// Tiny glistening snow-drop that swells quietly and slips off a snowdrift edge.
+function SnowDrip({
+  leftPct,
+  top,
+  phase,
+  clock,
+  distance = 13,
+}: {
+  leftPct: number;
+  top: number;
+  phase: number;
+  clock: SharedValue<number>;
+  distance?: number;
+}) {
+  const dropStyle = useAnimatedStyle(() => {
+    const p = (clock.get() + phase) % 1;
+    // Rest quietly for most of the cycle, then gently swell, fall, and fade.
+    if (p < 0.58) {
+      const swell = p / 0.58;
+      return {
+        opacity: 0.45 + swell * 0.5,
+        transform: [{ translateY: 0 }, { scale: 0.5 + swell * 0.5 }],
+      };
+    }
+    const fall = (p - 0.58) / 0.42;
+    return {
+      opacity: (1 - fall) * 0.95,
+      transform: [{ translateY: fall * fall * distance }, { scale: 1 - fall * 0.35 }],
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: `${leftPct}%`,
+          top,
+          width: 4.5,
+          height: 6,
+          borderRadius: 2.5,
+          backgroundColor: '#FFFFFF',
+          borderBottomWidth: 0.8,
+          borderBottomColor: '#B8CBE8',
+        },
+        dropStyle,
+      ]}
+    />
+  );
+}
+
+// Soft, refined shaded snow cushions & subtle drifts with delicate live snow-drops.
 export const FestiveSnowCap = memo(function FestiveSnowCap({
   variant = 'button',
   style,
@@ -193,22 +238,56 @@ export const FestiveSnowCap = memo(function FestiveSnowCap({
   variant?: 'card' | 'button' | 'chip';
   style?: StyleProp<ViewStyle>;
 }) {
+  const focused = useIsScreenFocused();
+  const dripClock = useSharedValue(0);
+
+  useEffect(() => {
+    if (variant === 'chip' || !focused) {
+      cancelAnimation(dripClock);
+      return;
+    }
+    dripClock.set(
+      withRepeat(
+        withTiming(1, {
+          duration: 4600,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.System,
+        }),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(dripClock);
+  }, [dripClock, focused, variant]);
+
   if (variant === 'card') {
     return (
       <View pointerEvents="none" accessible={false} style={[styles.snowCard, style]}>
-        <Svg width="100%" height={18} viewBox="0 0 320 18" preserveAspectRatio="none" aria-hidden>
+        <Svg width="100%" height={20} viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden>
           <Defs>
             <LinearGradient id="snow-card-grad" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0%" stopColor="#FFFFFF" />
-              <Stop offset="65%" stopColor="#F5F6FC" />
-              <Stop offset="100%" stopColor="#DFE4F2" />
+              <Stop offset="52%" stopColor="#F0F4FC" />
+              <Stop offset="100%" stopColor="#C4D1EB" />
             </LinearGradient>
           </Defs>
           <Path
-            d="M4 10 C22 2.5, 48 1.5, 76 5.5 C106 2, 134 5.5, 162 6.5 C192 4, 220 1.5, 250 4.5 C276 1.5, 300 3, 316 10 C304 14, 286 10, 266 12 C240 14, 212 10.5, 184 11.5 C154 12.5, 126 10, 98 12 C72 14, 48 10.5, 26 12.5 C15 13.5, 8 12.5, 4 10 Z"
+            d="M4 11 C22 3.5, 48 2.5, 76 6.5 C106 3, 134 6.5, 162 7.5 C192 5, 220 2.5, 250 5.5 C276 2.5, 300 4, 316 11 C304 16.5, 286 12, 266 14.5 C240 16.5, 212 12.5, 184 14 C154 15, 126 12, 98 14.5 C72 16.5, 48 12.5, 26 15 C15 16, 8 14.5, 4 11 Z"
+            fill="rgba(16, 12, 42, 0.28)"
+          />
+          <Path
+            d="M4 9.5 C22 2, 48 1, 76 5 C106 1.5, 134 5, 162 6 C192 3.5, 220 1, 250 4 C276 1, 300 2.5, 316 9.5 C304 14.2, 286 10, 266 12.2 C240 14, 212 10.2, 184 11.5 C154 12.5, 126 9.8, 98 12 C72 14, 48 10.2, 26 12.5 C15 13.5, 8 12, 4 9.5 Z"
             fill="url(#snow-card-grad)"
           />
+          <Path
+            d="M12 7 C28 3, 52 2.5, 72 5.5 M218 4 C238 2, 268 2, 294 5"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
         </Svg>
+        <SnowDrip leftPct={82} top={11} phase={0.25} clock={dripClock} distance={14} />
       </View>
     );
   }
@@ -216,75 +295,101 @@ export const FestiveSnowCap = memo(function FestiveSnowCap({
   if (variant === 'chip') {
     return (
       <View pointerEvents="none" accessible={false} style={[styles.snowChip, style]}>
-        <Svg width="100%" height={12} viewBox="0 0 140 12" preserveAspectRatio="none" aria-hidden>
+        <Svg width="100%" height={14} viewBox="0 0 140 14" preserveAspectRatio="none" aria-hidden>
           <Defs>
             <LinearGradient id="snow-chip-grad" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0%" stopColor="#FFFFFF" />
-              <Stop offset="65%" stopColor="#F4F6FC" />
-              <Stop offset="100%" stopColor="#D3DCEF" />
+              <Stop offset="52%" stopColor="#EDF2FC" />
+              <Stop offset="100%" stopColor="#C1CFE9" />
             </LinearGradient>
           </Defs>
-          {/* Left shoulder pillow */}
+          {/* Contact shadow onto dark chip */}
           <Path
-            d="M0 9 C2 2.5, 14 0.5, 28 2.5 C36 3.5, 42 5.5, 44 8 C38 10.5, 28 9.5, 18 10.5 C8 11.5, 2 11, 0 9 Z"
+            d="M0 10 C3 3.5, 15 1.5, 30 3.5 C39 4.5, 45 7, 46 9.8 C39 12.5, 29 11.2, 18 12.5 C8 13.5, 2 12.5, 0 10 Z"
+            fill="rgba(12, 14, 34, 0.25)"
+          />
+          <Path
+            d="M0 8.5 C2.5 2.2, 14 0.5, 29 2.4 C38 3.4, 44 5.8, 45.5 8.5 C39 11, 29 9.8, 18 11 C8 12, 2 11, 0 8.5 Z"
             fill="url(#snow-chip-grad)"
           />
           <Path
-            d="M2 7.8 C5 2.5, 15 1, 28 2.6 C35 3.6, 40 5.4, 43 7.4"
-            fill="none"
-            stroke="#C2CBE0"
-            strokeWidth={0.85}
+            d="M102 9 C108 4.2, 120 2.2, 132 4.2 C137 5.2, 140 7.2, 140 10 C134 12.2, 123 11, 113 11.6 C106 11.8, 103 10.6, 102 9 Z"
+            fill="rgba(12, 14, 34, 0.25)"
           />
-          {/* Right smaller corner puff */}
           <Path
-            d="M104 7.5 C109 3, 120 1.2, 132 3.2 C136 4, 139 6, 140 8.5 C134 10.6, 124 9.5, 114 10 C108 10.2, 105 9, 104 7.5 Z"
+            d="M102 7.6 C108 3, 120 1, 132 3 C137 4, 140 6, 140 8.6 C134 10.8, 123 9.6, 113 10.2 C106 10.4, 103 9.2, 102 7.6 Z"
             fill="url(#snow-chip-grad)"
-          />
-          <Path
-            d="M105 7.2 C110 3.2, 120 1.6, 131 3.3 C135 4.2, 138 5.8, 139 7.8"
-            fill="none"
-            stroke="#C2CBE0"
-            strokeWidth={0.85}
           />
         </Svg>
       </View>
     );
   }
 
-  // Two plush snow mounds settled naturally on the rounded top-left & top-right button corners.
+  // Sculpted 3D snow drifts with cool ice-blue underside shadows & contact shadow onto the dark button.
   return (
     <View pointerEvents="none" accessible={false} style={[styles.snowButton, style]}>
-      <Svg width="100%" height={15} viewBox="0 0 320 15" preserveAspectRatio="none" aria-hidden>
+      <Svg width="100%" height={19} viewBox="0 0 320 19" preserveAspectRatio="none" aria-hidden>
         <Defs>
           <LinearGradient id="snow-btn-grad" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0%" stopColor="#FFFFFF" />
-            <Stop offset="62%" stopColor="#F5F7FC" />
-            <Stop offset="100%" stopColor="#D2DAEE" />
+            <Stop offset="48%" stopColor="#EEF3FC" />
+            <Stop offset="100%" stopColor="#BCCCE8" />
           </LinearGradient>
         </Defs>
-        {/* Left lush corner drift wrapping softly down onto the Burgundy radius */}
+        {/* Left drift contact shadow on dark button */}
         <Path
-          d="M-1 11.5 C1 3.5, 14 0.5, 32 1.8 C52 0.8, 70 3.8, 80 8 C84 10, 78 12, 70 11 C62 10.2, 54 12.2, 44 12.8 C30 13.6, 18 11.5, 9 13.8 C3 15, -1 14, -1 11.5 Z"
+          d="M-1 13.5 C2 5, 16 1.8, 36 3.2 C58 2, 76 5.5, 86 10.5 C90 13, 83 15.2, 74 14 C64 12.8, 55 15.5, 43 16.5 C29 17.5, 16 14.8, 7 17.5 C2 19, -1 17.5, -1 13.5 Z"
+          fill="rgba(12, 14, 38, 0.30)"
+        />
+        {/* Left lush sculpted snow mound */}
+        <Path
+          d="M-1 11.8 C1.5 3.5, 15 0.5, 35 1.8 C57 0.8, 75 4.2, 85 9 C89 11.2, 82 13.4, 73 12.2 C63 11, 54 13.6, 42 14.5 C28 15.4, 16 13, 7 15.5 C2 17, -1 15.5, -1 11.8 Z"
           fill="url(#snow-btn-grad)"
         />
+        {/* Left cool-ice rim for crisp separation against light paper */}
         <Path
-          d="M0 10.5 C2 3.8, 15 1, 32 2 C51 1, 69 3.8, 79 7.8"
+          d="M0 10.5 C2.5 3.6, 15.5 0.9, 35 2.0 C56 1.0, 74 4.2, 84 8.8"
           fill="none"
-          stroke="#C2CBE0"
-          strokeWidth={0.9}
+          stroke="#AFC0DF"
+          strokeWidth={0.95}
         />
-        {/* Right balanced corner drift */}
+        {/* Left sunlit top highlight */}
         <Path
-          d="M250 8.2 C258 3.5, 274 1.2, 294 2.2 C308 1, 319 4, 321 11.5 C321 13.8, 316 14.6, 311 13 C304 10.8, 294 12.6, 282 12 C268 11.4, 256 12, 250 8.2 Z"
+          d="M12 5.2 C26 2.8, 48 2.8, 66 5.8"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+        />
+
+        {/* Right drift contact shadow on dark button */}
+        <Path
+          d="M242 10.5 C251 5.2, 269 2.5, 291 3.6 C307 2.2, 319 5.5, 321 13.5 C321 16.5, 315 17.5, 309 15.5 C301 13, 290 15.2, 276 14.5 C261 13.8, 249 14.8, 242 10.5 Z"
+          fill="rgba(12, 14, 38, 0.30)"
+        />
+        {/* Right balanced sculpted snow mound */}
+        <Path
+          d="M242 9 C251 3.8, 269 1.2, 291 2.2 C307 0.8, 319 4, 321 11.8 C321 14.6, 315 15.6, 309 13.6 C301 11.2, 290 13.2, 276 12.6 C261 12, 249 12.8, 242 9 Z"
           fill="url(#snow-btn-grad)"
         />
+        {/* Right cool-ice rim */}
         <Path
-          d="M251 8 C259 3.8, 274 1.6, 294 2.4 C307 1.4, 318 4.2, 320 10.5"
+          d="M243 8.6 C252 4.0, 270 1.6, 291 2.4 C306 1.2, 318 4.2, 320 10.8"
           fill="none"
-          stroke="#C2CBE0"
-          strokeWidth={0.9}
+          stroke="#AFC0DF"
+          strokeWidth={0.95}
+        />
+        {/* Right sunlit top highlight */}
+        <Path
+          d="M258 5.4 C274 3.0, 294 3.0, 310 5.8"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={1.8}
+          strokeLinecap="round"
         />
       </Svg>
+      <SnowDrip leftPct={13} top={12} phase={0.08} clock={dripClock} distance={15} />
+      <SnowDrip leftPct={88} top={11} phase={0.56} clock={dripClock} distance={14} />
     </View>
   );
 });
@@ -446,26 +551,26 @@ export const FestiveHollyCorner = memo(function FestiveHollyCorner({
 const styles = StyleSheet.create({
   snowCard: {
     position: 'absolute',
-    top: -7,
+    top: -8,
     left: 0,
     right: 0,
-    height: 18,
+    height: 20,
     zIndex: 3,
   },
   snowButton: {
     position: 'absolute',
-    top: -6,
+    top: -7,
     left: 0,
     right: 0,
-    height: 15,
+    height: 19,
     zIndex: 3,
   },
   snowChip: {
     position: 'absolute',
-    top: -5,
+    top: -6,
     left: 0,
     right: 0,
-    height: 12,
+    height: 14,
     zIndex: 3,
   },
 });

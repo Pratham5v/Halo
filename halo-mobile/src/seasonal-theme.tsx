@@ -7,26 +7,26 @@ export type SeasonalThemeMode = 'auto' | 'christmas' | 'christmas_violet' | 'cla
 // Stays unmistakably Halo (warm paper + calm berry-shifted violet, far from SOS red #B52E1C).
 // Pine green and bright berry are reserved strictly for tiny festive ornaments (holly, garland, hat).
 export const CHRISTMAS_PALETTE = {
-  paper: '#FFF8F6',
+  paper: '#FFF9F7',
   surface: '#FFFDFA',
-  accent: '#7B265B',       // Velvet Mulled Berry — slight warm shift from Halo Violet toward Christmas red
-  accentDark: '#631C48',
-  accentSoft: '#F5ECF2',
-  accentBorder: '#DFC6D6',
-  holly: '#2A6B4F',        // Tiny holly leaves / garland cord only
+  accent: '#3A2B66',       // Luminous Silent Night Indigo-Plum (refined, airy, unmistakably Halo)
+  accentDark: '#261C49',
+  accentSoft: '#EFEAF7',
+  accentBorder: '#D8CEE8',
+  holly: '#2A6B4F',        // Tiny holly leaves only
   hollyLight: '#358060',
-  berry: '#B33A48',        // Tiny holly berries, Santa hat, fairy lights only
+  berry: '#B33A48',        // Tiny holly berries & Santa hat only
   berrySoft: '#F9ECEE',
-  gold: '#D4A24C',         // Twinkling stars, fairy lights, route sheen
+  gold: '#F4CF7B',         // Warm star gold
   goldSoft: '#FBF2DF',
-  line: '#E8DCE3',
-  mapBg: '#E4E2EF',        // Cool snowy lavender-blue mist (Halo character + winter crispness)
-  mapGlow: '#E4E2EF',
-  mapPark: '#D7DFDC',
-  mapWater: '#C8D1E6',
+  line: '#E8DFEE',
+  mapBg: '#DAD7EA',        // Silky frosted dusk-lavender (lets white snow & gold route sparkle)
+  mapGlow: '#E6E1F2',
+  mapPark: '#CAD6D4',
+  mapWater: '#BCC7E2',
   snow: '#FFFFFF',
   snowEdge: 'rgba(170, 162, 198, 0.6)',
-  logNight: '#2C1532',     // Deep mulled-plum card for Your Halo log
+  logNight: '#261C49',     // Rich twilight indigo card for Your Halo log
 } as const;
 
 const STORAGE_KEY = 'halo.seasonal-theme.v1';
@@ -82,7 +82,7 @@ const defaultValue: SeasonalThemeContextValue = {
   accentSoft: isChristmasSeason() ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
   accentBorder: isChristmasSeason() ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
   accentText: isChristmasSeason() ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
-  cardBorder: isChristmasSeason() ? '#E3CDD8' : '#E5DAEE',
+  cardBorder: isChristmasSeason() ? '#E8DFEE' : '#E5DAEE',
   logNight: isChristmasSeason() ? CHRISTMAS_PALETTE.logNight : '#231340',
   berry: CHRISTMAS_PALETTE.berry,
   gold: CHRISTMAS_PALETTE.gold,
@@ -118,7 +118,7 @@ export function SeasonalThemeProvider({ children }: { children: ReactNode }) {
     accentSoft: useBurgundy ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
     accentBorder: useBurgundy ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
     accentText: useBurgundy ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
-    cardBorder: useBurgundy ? '#E3CDD8' : '#E5DAEE',
+    cardBorder: useBurgundy ? '#E8DFEE' : '#E5DAEE',
     logNight: useBurgundy ? CHRISTMAS_PALETTE.logNight : '#231340',
     berry: CHRISTMAS_PALETTE.berry,
     gold: CHRISTMAS_PALETTE.gold,

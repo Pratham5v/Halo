@@ -173,9 +173,6 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
           ) : null}
           <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round" />
           <Path d={route.path} fill="none" stroke={routeInk} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          {seasonal.isChristmas ? (
-            <Path d={route.path} fill="none" stroke="#FFF9DC" strokeOpacity={1} strokeWidth="3.6" strokeLinecap="round" strokeDasharray="0.1 13" />
-          ) : null}
           <AnimatedPath
             d={route.path}
             fill="none"

@@ -286,6 +286,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
 
   return {
     me: () => request<Me>('/me/'),
+    logout: () => request<void>('/auth/logout/', 'POST'),
     resetDemoPhone: () => request<void>('/demo/phone-reset/', 'POST'),
     updateMe: (body: Schema['PatchedMe']) => request<Me>('/me/', 'PATCH', body),
     registerDevice: (id: string, pushToken: string, notificationSoundVersion: number) =>
@@ -358,6 +359,13 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     journeys: () => request<JourneySummary[]>('/journeys/?overview=true'),
     journeyHistory: (all = false) => request<JourneyHistory>(`/journeys/history/${all ? '?all=true' : ''}`),
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),
+    createShareLink: (id: string, includeLocation = false) =>
+      request<{ token: string; share_url: string; expires_at: string; include_location: boolean }>(
+        `/journeys/${id}/share-link/`,
+        'POST',
+        { include_location: includeLocation },
+      ),
+    revokeShareLink: (id: string) => request<{ revoked: number }>(`/journeys/${id}/share-link/`, 'DELETE'),
     publishLive: (id: string, session: string, point: Schema['LivePoint']) => request<void>(`/journeys/${id}/location/`, 'PUT', { session, ...point }),
     stopLive: (id: string) => request<void>(`/journeys/${id}/location/`, 'DELETE'),
     workInbox: (shift: string, thread: string) =>

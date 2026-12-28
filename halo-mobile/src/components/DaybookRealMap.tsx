@@ -398,18 +398,6 @@ export function DaybookRealMap({
                   lineJoin: 'round',
                 }}
               />
-              <Mapbox.LineLayer
-                id="daybook-route-dots"
-                style={{
-                  lineColor: '#FFF9DC',
-                  lineWidth: 3.6,
-                  lineBlur: 0.45,
-                  lineOpacity: seasonal.isChristmas ? 1 : 0,
-                  lineDasharray: [0.01, 2.4],
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
-              />
             </Mapbox.ShapeSource>
           ) : null}
           {styleReady && lineShape && arcData ? (
@@ -462,11 +450,11 @@ export function DaybookRealMap({
         <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none" aria-hidden>
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.96} />
-              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : seasonal.paper} stopOpacity={seasonal.isChristmas ? 0.3 : 0.72} />
+              <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.98} />
+              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : seasonal.paper} stopOpacity={seasonal.isChristmas ? 0.42 : 0.72} />
               <Stop offset="48%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
-              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.28} />
+              <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.24} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#daybook-real-fade)" />
