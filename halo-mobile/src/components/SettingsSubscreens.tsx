@@ -17,6 +17,7 @@ import {
 } from '../user-preferences';
 import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong, Title } from './ui';
 
+import { s, sf } from '../layout';
 export function PinSettings({
   userId,
   pin,
@@ -490,30 +491,30 @@ export function TravelColorSettings({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  msgRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.line },
+  msgRow: { flexDirection: 'row', alignItems: 'center', gap: s(10), minHeight: s(54), paddingVertical: s(10), borderBottomWidth: 1, borderColor: color.line },
   lastRow: { borderBottomWidth: 0 },
-  msgText: { flex: 1, fontSize: 15 },
-  removeBtn: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  noticeCard: { padding: 14, borderRadius: 16, backgroundColor: color.lilac, gap: 3 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.line },
-  switchTrack: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#DDD3EC', padding: 3, justifyContent: 'center' },
+  msgText: { flex: 1, fontSize: sf(15) },
+  removeBtn: { minWidth: s(40), minHeight: s(40), alignItems: 'center', justifyContent: 'center' },
+  noticeCard: { padding: s(14), borderRadius: s(16), backgroundColor: color.lilac, gap: s(3) },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: s(12), minHeight: s(62), paddingVertical: s(10), borderBottomWidth: 1, borderColor: color.line },
+  switchTrack: { width: s(52), height: s(32), borderRadius: s(16), backgroundColor: '#DDD3EC', padding: s(3), justifyContent: 'center' },
   switchTrackOn: { backgroundColor: color.violet, alignItems: 'flex-end' },
-  switchThumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: color.white },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  pill: { minWidth: 74, minHeight: 46, paddingHorizontal: 14, borderRadius: 23, borderWidth: 1, borderColor: '#BCA9CC', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFCFA' },
+  switchThumb: { width: s(26), height: s(26), borderRadius: s(13), backgroundColor: color.white },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: s(8), marginTop: s(4) },
+  pill: { minWidth: s(74), minHeight: s(46), paddingHorizontal: s(14), borderRadius: s(23), borderWidth: 1, borderColor: '#BCA9CC', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFCFA' },
   pillOn: { backgroundColor: color.violet, borderColor: color.violet },
-  pillText: { color: color.ink, fontSize: 14 },
-  pillOnText: { color: color.white, fontSize: 14 },
+  pillText: { color: color.ink, fontSize: sf(14) },
+  pillOnText: { color: color.white, fontSize: sf(14) },
   pressed: { opacity: 0.7 },
-  colorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderColor: color.line },
-  swatchCircle: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 6px rgba(48, 19, 51, 0.2)' },
+  colorRow: { flexDirection: 'row', alignItems: 'center', gap: s(12), paddingVertical: s(13), borderBottomWidth: 1, borderColor: color.line },
+  swatchCircle: { width: s(28), height: s(28), borderRadius: s(14), borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 6px rgba(48, 19, 51, 0.2)' },
   colorCopy: { flex: 1, gap: 2 },
-  colorTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hexCode: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: color.muted },
-  previewCard: { backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line, borderRadius: 18, padding: 14, gap: 12 },
+  colorTitleLine: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
+  hexCode: { fontFamily: 'DMSans_700Bold', fontSize: sf(12), color: color.muted },
+  previewCard: { backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: color.line, borderRadius: s(18), padding: s(14), gap: s(12) },
   previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  previewBrand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 26, lineHeight: 32, color: color.ink, letterSpacing: -1.2 },
-  previewModePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  previewModeText: { fontFamily: 'DMSans_700Bold', fontSize: 10, letterSpacing: 0.6 },
-  previewAction: { height: 46, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  previewBrand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: sf(26), lineHeight: sf(32), color: color.ink, letterSpacing: -1.2 },
+  previewModePill: { paddingHorizontal: s(10), paddingVertical: s(5), borderRadius: 999 },
+  previewModeText: { fontFamily: 'DMSans_700Bold', fontSize: sf(10), letterSpacing: 0.6 },
+  previewAction: { height: s(46), borderRadius: s(13), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s(8) },
 });

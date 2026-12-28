@@ -16,7 +16,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { Journey } from '../api';
 import { hapticSafe } from '../haptics';
-import { useResponsiveLayout } from '../layout';
+import { s, sf, useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSnow, FestiveStarSparkle } from '../components/ChristmasDecor';
 import { BreathingRing, StaggerIn } from '../components/Motion';
@@ -257,16 +257,16 @@ function Celebration({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#FCF9F7' },
-  content: { paddingHorizontal: 22, paddingBottom: 24 },
-  contentCompact: { paddingTop: 16, paddingBottom: 14, gap: 14 },
+  content: { paddingHorizontal: s(22), paddingBottom: s(24) },
+  contentCompact: { paddingTop: s(16), paddingBottom: s(14), gap: s(14) },
   hero: { alignItems: 'center' },
-  title: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 42, lineHeight: 48, letterSpacing: -1.4, textAlign: 'center' },
-  titleNarrow: { fontSize: 38, lineHeight: 44 },
-  subtitle: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: 14.5, lineHeight: 20, textAlign: 'center' },
-  actionBar: { flexDirection: 'row', gap: 10 },
+  title: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(42), lineHeight: sf(48), letterSpacing: -1.4, textAlign: 'center' },
+  titleNarrow: { fontSize: sf(38), lineHeight: sf(44) },
+  subtitle: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: sf(14.5), lineHeight: sf(20), textAlign: 'center' },
+  actionBar: { flexDirection: 'row', gap: s(10) },
   actionPill: {
     flex: 1,
-    minHeight: 46,
+    minHeight: s(46),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#DFD2F2',
@@ -274,23 +274,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
+    gap: s(7),
+    paddingHorizontal: s(12),
   },
   actionPillSent: { borderColor: '#C5E1D3', backgroundColor: '#E8F4EE' },
-  actionPillText: { color: violet, fontFamily: 'DMSans_700Bold', fontSize: 13.5 },
-  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE5F2', borderRadius: 18 },
-  detail: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
-  detailNarrow: { paddingHorizontal: 10, gap: 8 },
+  actionPillText: { color: violet, fontFamily: 'DMSans_700Bold', fontSize: sf(13.5) },
+  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE5F2', borderRadius: s(18) },
+  detail: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: s(14), gap: s(10) },
+  detailNarrow: { paddingHorizontal: s(10), gap: s(8) },
   copy: { flex: 1, minWidth: 0, gap: 2 },
-  cardTitle: { color: ink, fontFamily: 'DMSans_700Bold', fontSize: 14, lineHeight: 19 },
-  cardBody: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: 12, lineHeight: 16 },
+  cardTitle: { color: ink, fontFamily: 'DMSans_700Bold', fontSize: sf(14), lineHeight: sf(19) },
+  cardBody: { color: muted, fontFamily: 'DMSans_400Regular', fontSize: sf(12), lineHeight: sf(16) },
   avatars: { flexShrink: 0 },
-  receipt: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#E0F2EB', alignItems: 'center', justifyContent: 'center' },
-  privacyIcon: { width: 33, height: 33, borderRadius: 17, backgroundColor: '#EEE8FC', alignItems: 'center', justifyContent: 'center' },
+  receipt: { width: s(24), height: s(24), borderRadius: s(12), backgroundColor: '#E0F2EB', alignItems: 'center', justifyContent: 'center' },
+  privacyIcon: { width: s(33), height: s(33), borderRadius: s(17), backgroundColor: '#EEE8FC', alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', alignItems: 'stretch' },
-  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 3 },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: s(3) },
   statDivider: { borderLeftWidth: 1, borderLeftColor: '#EEE9F4' },
-  statValue: { color: ink, fontFamily: 'DMSans_700Bold', fontSize: 18, lineHeight: 24, fontVariant: ['tabular-nums'] },
-  done: { minHeight: 55, borderRadius: 16, backgroundColor: violet },
+  statValue: { color: ink, fontFamily: 'DMSans_700Bold', fontSize: sf(18), lineHeight: sf(24), fontVariant: ['tabular-nums'] },
+  done: { minHeight: s(55), borderRadius: s(16), backgroundColor: violet },
 });

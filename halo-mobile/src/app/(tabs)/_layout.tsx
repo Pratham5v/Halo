@@ -14,7 +14,7 @@ import {
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../../inbox-unread';
-import { FONT_SCALE } from '../../layout';
+import { FONT_SCALE, s, sf } from '../../layout';
 import { useSeasonalTheme } from '../../seasonal-theme';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
@@ -139,7 +139,7 @@ function AnimatedTabBar({
   useEffect(() => {
     if (slotWidth <= 0) return;
     pillX.set(
-      withSpring(state.index * slotWidth + (slotWidth - 48) / 2, {
+      withSpring(state.index * slotWidth + (slotWidth - s(48)) / 2, {
         damping: 28,
         stiffness: 220,
         mass: 0.9,
@@ -163,7 +163,7 @@ function AnimatedTabBar({
         styles.customBar,
         {
           backgroundColor: barBg,
-          height: 64 + bottom + Math.max(0, Math.min(fontScale, FONT_SCALE.chrome) - 1) * 14,
+          height: s(68) + bottom + Math.max(0, Math.min(fontScale, FONT_SCALE.chrome) - 1) * 14,
           paddingBottom: Math.max(6, bottom),
         },
       ]}
@@ -222,22 +222,22 @@ function AnimatedTabBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: color.paper, borderTopColor: color.line, paddingTop: 4 },
-  customBar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8, position: 'relative' },
-  slidingPill: { position: 'absolute', top: 8, left: 0, width: 48, height: 30, borderRadius: 15 },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: 3 },
-  iconSlot: { width: 44, height: 29, marginBottom: 3 },
-  icon: { width: 44, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  bar: { backgroundColor: color.paper, borderTopColor: color.line, paddingTop: s(4) },
+  customBar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: s(8), position: 'relative' },
+  slidingPill: { position: 'absolute', top: 8, left: 0, width: s(48), height: s(30), borderRadius: s(15) },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: s(3) },
+  iconSlot: { width: s(44), height: s(29), marginBottom: s(3) },
+  icon: { width: s(44), height: s(29), borderRadius: s(15), alignItems: 'center', justifyContent: 'center', position: 'relative' },
   unreadDot: {
     position: 'absolute',
     top: 3,
     right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: s(7),
+    height: s(7),
+    borderRadius: s(3.5),
     borderWidth: 1.5,
     borderColor: color.paper,
   },
   selected: { backgroundColor: color.lilac },
-  label: { fontFamily: 'DMSans_700Bold', fontSize: 12, lineHeight: 17, textAlign: 'center' },
+  label: { fontFamily: 'DMSans_700Bold', fontSize: sf(12), lineHeight: sf(17), textAlign: 'center' },
 });

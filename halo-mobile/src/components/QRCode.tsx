@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { color } from './ui';
 
+import { s } from '../layout';
 export function QRCode({ value, size = 184 }: { value: string; size?: number }) {
   const { modules, path } = useMemo(() => {
     const qr = QRCodeLib.create(value, { errorCorrectionLevel: 'M' });
@@ -32,8 +33,8 @@ export function QRCode({ value, size = 184 }: { value: string; size?: number }) 
 
 const styles = StyleSheet.create({
   frame: {
-    padding: 14,
-    borderRadius: 18,
+    padding: s(14),
+    borderRadius: s(18),
     backgroundColor: color.white,
     borderWidth: 1,
     borderColor: color.line,

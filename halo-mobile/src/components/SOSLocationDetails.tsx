@@ -4,6 +4,7 @@ import type { SOSLocation } from '../api';
 import { formatTime, useAction } from '../session';
 import { color, Icon, Notice, Quiet, Strong } from './ui';
 
+import { s, sf } from '../layout';
 export function SOSLocationDetails({ location }: { location: SOSLocation }) {
   const action = useAction();
   const { latitude, longitude, accuracy, captured_at } = location;
@@ -30,10 +31,10 @@ export function SOSLocationDetails({ location }: { location: SOSLocation }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#FFFDFC', borderRadius: 17, borderWidth: 1, borderColor: color.line, padding: 12, gap: 5 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  card: { backgroundColor: '#FFFDFC', borderRadius: s(17), borderWidth: 1, borderColor: color.line, padding: s(12), gap: s(5) },
+  row: { flexDirection: 'row', alignItems: 'center', gap: s(10) },
   detail: { flex: 1, minWidth: 0 },
-  icon: { width: 42, height: 42, borderRadius: 21, backgroundColor: color.rose, alignItems: 'center', justifyContent: 'center' },
-  link: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
-  linkText: { color: color.violet, fontSize: 14 },
+  icon: { width: s(42), height: s(42), borderRadius: s(21), backgroundColor: color.rose, alignItems: 'center', justifyContent: 'center' },
+  link: { alignSelf: 'flex-start', minHeight: s(44), flexDirection: 'row', alignItems: 'center', gap: s(6), paddingHorizontal: s(4) },
+  linkText: { color: color.violet, fontSize: sf(14) },
 });

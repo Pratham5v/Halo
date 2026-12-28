@@ -7,7 +7,7 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useS
 
 import type { Journey } from '../api';
 import { hapticSafe, hapticStart, hapticTap } from '../haptics';
-import { FONT_SCALE, useResponsiveLayout } from '../layout';
+import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useSession } from '../session';
 import { FloatingSOS } from '../components/FloatingSOS';
@@ -77,9 +77,9 @@ export function LiveJourney({
   }, []);
   const hasShareLink = Boolean(api && trip.status === 'active');
   const mapShare = hasShareLink
-    ? (tight ? 0.31 : compact ? 0.35 : 0.40)
-    : (tight ? 0.34 : compact ? 0.39 : 0.45);
-  const mapHeight = Math.min(408, Math.max(200, Math.round(height * mapShare)));
+    ? (tight ? 0.38 : compact ? 0.42 : 0.47)
+    : (tight ? 0.41 : compact ? 0.44 : 0.47);
+  const mapHeight = Math.min(432, Math.max(205, Math.round(height * mapShare)));
   const due = Date.parse(trip.expected_arrival_at);
   const left = Date.parse(trip.started_at);
   const minutes = Math.max(0, Math.ceil((due - clock) / 60_000));
@@ -231,46 +231,46 @@ function JourneyTimeline({ started, expected, alert, elapsed }: { started: strin
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   scrollContent: { flexGrow: 1 },
-  back: { position: 'absolute', top: 14, left: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: color.white, alignItems: 'center', justifyContent: 'center' },
-  battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 10, borderRadius: 18, backgroundColor: color.white },
-  batteryCompact: { top: 9, minHeight: 28 },
-  batteryText: { color: ink, fontSize: 12 },
-  sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 15, paddingBottom: 14, gap: 11 },
-  sheetCompact: { paddingHorizontal: 18, paddingTop: 11, paddingBottom: 10, gap: 8 },
-  badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  status: { minHeight: 32, paddingHorizontal: 11, borderRadius: 20, backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.violet },
-  onTime: { color: '#4320BD', fontSize: 13 },
+  back: { position: 'absolute', top: 14, left: 20, width: s(44), height: s(44), borderRadius: s(22), backgroundColor: color.white, alignItems: 'center', justifyContent: 'center' },
+  battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: s(5), minHeight: s(34), paddingHorizontal: s(10), borderRadius: s(18), backgroundColor: color.white },
+  batteryCompact: { top: 9, minHeight: s(28) },
+  batteryText: { color: ink, fontSize: sf(12) },
+  sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: s(28), borderTopRightRadius: s(28), backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(17), paddingBottom: s(16), gap: s(13) },
+  sheetCompact: { paddingHorizontal: s(18), paddingTop: s(11), paddingBottom: s(10), gap: s(8) },
+  badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: s(8) },
+  status: { minHeight: s(32), paddingHorizontal: s(11), borderRadius: s(20), backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: s(6) },
+  statusDot: { width: s(7), height: s(7), borderRadius: s(4), backgroundColor: color.violet },
+  onTime: { color: '#4320BD', fontSize: sf(13) },
   grace: { backgroundColor: '#FFF0D7' },
   graceDot: { backgroundColor: '#B9610A' },
-  late: { minHeight: 42, paddingHorizontal: 11, borderRadius: 21, backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  lateCompact: { minHeight: 38, paddingHorizontal: 10 },
-  lateText: { color: amber, fontSize: 13 },
+  late: { minHeight: s(42), paddingHorizontal: s(11), borderRadius: s(21), backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: s(6) },
+  lateCompact: { minHeight: s(38), paddingHorizontal: s(10) },
+  lateText: { color: amber, fontSize: sf(13) },
   pressed: { opacity: 0.7 },
-  eta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 9 },
-  etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: 48, lineHeight: 54, letterSpacing: -1, flexShrink: 1 },
-  etaCompact: { fontSize: 40, lineHeight: 46 },
-  etaTight: { fontSize: 36, lineHeight: 42 },
-  destination: { fontSize: 15, flexShrink: 1 },
-  timeline: { gap: 4 },
+  eta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: s(9) },
+  etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(50), lineHeight: sf(56), letterSpacing: -1, flexShrink: 1 },
+  etaCompact: { fontSize: sf(40), lineHeight: sf(46) },
+  etaTight: { fontSize: sf(36), lineHeight: sf(42) },
+  destination: { fontSize: sf(15), flexShrink: 1 },
+  timeline: { gap: s(4) },
   times: { flexDirection: 'row', paddingHorizontal: 1 },
   time: { flex: 1, gap: 1 },
   timeMiddle: { alignItems: 'center' },
   timeEnd: { alignItems: 'flex-end' },
-  timeLabel: { fontSize: 11, lineHeight: 15 },
-  timeValue: { color: ink, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
-  alertTime: { color: amber, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
-  sharingCard: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
-  sharingRow: { minHeight: 58, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sharingRowCompact: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 7, gap: 8 },
+  timeLabel: { fontSize: sf(11), lineHeight: sf(15) },
+  timeValue: { color: ink, fontSize: sf(13), lineHeight: sf(18), fontVariant: ['tabular-nums'] },
+  alertTime: { color: amber, fontSize: sf(13), lineHeight: sf(18), fontVariant: ['tabular-nums'] },
+  sharingCard: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: s(17), overflow: 'hidden' },
+  sharingRow: { minHeight: s(58), paddingHorizontal: s(12), paddingVertical: s(9), flexDirection: 'row', alignItems: 'center', gap: s(10) },
+  sharingRowCompact: { minHeight: s(52), paddingHorizontal: s(10), paddingVertical: s(7), gap: s(8) },
   sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
-  sharingTitle: { color: ink, fontSize: 13.5, lineHeight: 18 },
-  privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  privacyText: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
-  shareLinkRow: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F0EAF6', flexDirection: 'row', alignItems: 'center', gap: 10 },
-  shareLinkRowCompact: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 7, gap: 8 },
-  shareLinkIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  shareLinkTitle: { color: ink, fontSize: 13.5 },
-  shareLinkSub: { fontSize: 11.5, lineHeight: 16 },
-  arrive: { minHeight: 54, borderRadius: 15 },
+  sharingTitle: { color: ink, fontSize: sf(13.5), lineHeight: sf(18) },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: s(5) },
+  privacyText: { fontSize: sf(12), lineHeight: sf(16), flexShrink: 1 },
+  shareLinkRow: { minHeight: s(52), paddingHorizontal: s(12), paddingVertical: s(8), borderTopWidth: 1, borderTopColor: '#F0EAF6', flexDirection: 'row', alignItems: 'center', gap: s(10) },
+  shareLinkRowCompact: { minHeight: s(48), paddingHorizontal: s(10), paddingVertical: s(7), gap: s(8) },
+  shareLinkIcon: { width: s(34), height: s(34), borderRadius: s(17), alignItems: 'center', justifyContent: 'center' },
+  shareLinkTitle: { color: ink, fontSize: sf(13.5) },
+  shareLinkSub: { fontSize: sf(11.5), lineHeight: sf(16) },
+  arrive: { minHeight: s(54), borderRadius: s(15) },
 });

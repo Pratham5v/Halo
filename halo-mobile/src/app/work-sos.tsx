@@ -15,6 +15,7 @@ import { clock } from '../shift-report';
 import { useWorkMode } from '../work-mode';
 import { directoryKey, mayaPhone } from '../work-roster';
 
+import { s as scale, sf } from '../layout';
 const red = '#B8321F';
 const back = () => router.canGoBack() ? router.back() : router.replace('/inbox');
 type Panel = 'nearby'|'journey'|'contacts'|'medical'|'timeline'|'escalate'|'note';
@@ -333,31 +334,31 @@ function Incident({id,storage}:{id:string;storage:string}) {
 }
 
 const s = StyleSheet.create({
-  center:{flex:1,alignItems:'center',justifyContent:'center',padding:24,gap:18,backgroundColor:color.paper},
-  line:{flexDirection:'row',alignItems:'center',gap:11},
+  center:{flex:1,alignItems:'center',justifyContent:'center',padding: scale(24),gap: scale(18),backgroundColor:color.paper},
+  line:{flexDirection:'row',alignItems:'center',gap: scale(11)},
   between:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   row:{borderBottomWidth:1,borderColor:color.line},
-  title:{fontFamily:'PlayfairDisplay_700Bold',fontSize:34,color:color.ink,letterSpacing:-1.3,marginVertical:4},
-  small:{fontSize:13,lineHeight:19},
-  ack:{backgroundColor:color.lilac,padding:13,borderRadius:16,marginTop:14},
+  title:{fontFamily:'PlayfairDisplay_700Bold',fontSize: sf(34),color:color.ink,letterSpacing:-1.3,marginVertical: scale(4)},
+  small:{fontSize: sf(13),lineHeight: sf(19)},
+  ack:{backgroundColor:color.lilac,padding: scale(13),borderRadius: scale(16),marginTop: scale(14)},
   map:{backgroundColor:'#EFEAFA',alignItems:'center',justifyContent:'center',overflow:'hidden'},
-  sector:{position:'absolute',top:'29%',left:'8%',fontSize:10,letterSpacing:1,color:color.muted},
-  marker:{position:'absolute',padding:2,borderRadius:33,borderColor:red,borderWidth:3,backgroundColor:'white'},
-  nearby:{backgroundColor:'white',flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:12,minHeight:44,borderRadius:23,boxShadow:'0 3px 12px #24153c20'},
-  stamp:{backgroundColor:'white',paddingHorizontal:10,paddingVertical:6,borderRadius:25,flexShrink:1},
-  round:{backgroundColor:'white',width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',boxShadow:'0 3px 12px #24153c14'},
-  badge:{backgroundColor:red,paddingHorizontal:15,paddingVertical:9,borderRadius:24},
-  contact:{flex:1,minHeight:50,gap:5,backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius:16,flexDirection:'row',alignItems:'center',justifyContent:'center'},
+  sector:{position:'absolute',top:'29%',left:'8%',fontSize: sf(10),letterSpacing:1,color:color.muted},
+  marker:{position:'absolute',padding:2,borderRadius: scale(33),borderColor:red,borderWidth:3,backgroundColor:'white'},
+  nearby:{backgroundColor:'white',flexDirection:'row',alignItems:'center',gap: scale(5),paddingHorizontal: scale(12),minHeight: scale(44),borderRadius: scale(23),boxShadow:'0 3px 12px #24153c20'},
+  stamp:{backgroundColor:'white',paddingHorizontal: scale(10),paddingVertical: scale(6),borderRadius: scale(25),flexShrink:1},
+  round:{backgroundColor:'white',width: scale(44),height: scale(44),borderRadius: scale(22),alignItems:'center',justifyContent:'center',boxShadow:'0 3px 12px #24153c14'},
+  badge:{backgroundColor:red,paddingHorizontal: scale(15),paddingVertical: scale(9),borderRadius: scale(24)},
+  contact:{flex:1,minHeight: scale(50),gap: scale(5),backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius: scale(16),flexDirection:'row',alignItems:'center',justifyContent:'center'},
   disabled:{backgroundColor:color.paper,borderStyle:'dashed'},
-  dot:{width:9,height:9,borderRadius:5,marginTop:5},
-  event:{flex:1,color:color.ink,fontSize:14,lineHeight:20},
-  footer:{borderTopWidth:1,borderColor:color.line,paddingTop:12,gap:2},
-  primary:{minHeight:54,flexDirection:'row',gap:8,alignItems:'center',justifyContent:'center',backgroundColor:red,borderRadius:17},
-  link:{minHeight:44,alignItems:'center',justifyContent:'center'},
-  panel:{backgroundColor:color.paper,padding:21,borderTopLeftRadius:28,borderTopRightRadius:28,maxHeight:'85%',gap:14},
-  medicalIntro:{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:'#F1EBFA',borderRadius:16,padding:12},
-  medicalCard:{backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius:17,paddingHorizontal:12},
-  medicalRow:{flexDirection:'row',alignItems:'center',gap:10,minHeight:67,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line,paddingVertical:8},
-  medicalIcon:{width:36,height:36,borderRadius:18,backgroundColor:color.lilac,alignItems:'center',justifyContent:'center'},
-  input:{minHeight:110,borderRadius:15,backgroundColor:'white',padding:14,color:color.ink,borderColor:color.line,borderWidth:1,textAlignVertical:'top'},
+  dot:{width: scale(9),height: scale(9),borderRadius: scale(5),marginTop: scale(5)},
+  event:{flex:1,color:color.ink,fontSize: sf(14),lineHeight: sf(20)},
+  footer:{borderTopWidth:1,borderColor:color.line,paddingTop: scale(12),gap:2},
+  primary:{minHeight: scale(54),flexDirection:'row',gap: scale(8),alignItems:'center',justifyContent:'center',backgroundColor:red,borderRadius: scale(17)},
+  link:{minHeight: scale(44),alignItems:'center',justifyContent:'center'},
+  panel:{backgroundColor:color.paper,padding: scale(21),borderTopLeftRadius: scale(28),borderTopRightRadius: scale(28),maxHeight:'85%',gap: scale(14)},
+  medicalIntro:{flexDirection:'row',alignItems:'center',gap: scale(11),backgroundColor:'#F1EBFA',borderRadius: scale(16),padding: scale(12)},
+  medicalCard:{backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius: scale(17),paddingHorizontal: scale(12)},
+  medicalRow:{flexDirection:'row',alignItems:'center',gap: scale(10),minHeight: scale(67),borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line,paddingVertical: scale(8)},
+  medicalIcon:{width: scale(36),height: scale(36),borderRadius: scale(18),backgroundColor:color.lilac,alignItems:'center',justifyContent:'center'},
+  input:{minHeight: scale(110),borderRadius: scale(15),backgroundColor:'white',padding: scale(14),color:color.ink,borderColor:color.line,borderWidth:1,textAlignVertical:'top'},
 });

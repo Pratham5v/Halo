@@ -7,6 +7,7 @@ import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, S
 import { useAction, useSession } from '../session';
 import { saveSOSPin } from '../sos-pin';
 
+import { s, sf } from '../layout';
 type Props = {
   contacts: EmergencyContact[]; circles: Circle[]; pin: string | null; onPin: (pin: string) => void;
   onChange: (contacts: EmergencyContact[]) => void; onBack: () => void;
@@ -192,15 +193,15 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
 }
 
 const styles = StyleSheet.create({
-  note: { paddingBottom: 10 },
-  group: { gap: 10 },
-  circleGroup: { gap: 6, marginTop: 4 },
-  circleGroupTitle: { fontSize: 13.5, paddingHorizontal: 2 },
+  note: { paddingBottom: s(10) },
+  group: { gap: s(10) },
+  circleGroup: { gap: s(6), marginTop: s(4) },
+  circleGroupTitle: { fontSize: sf(13.5), paddingHorizontal: 2 },
   circleGroupCard: {
     backgroundColor: '#FFFCFA',
-    borderRadius: 14,
+    borderRadius: s(14),
     borderWidth: 1,
     borderColor: '#E5DAEE',
-    paddingHorizontal: 13,
+    paddingHorizontal: s(13),
   },
 });

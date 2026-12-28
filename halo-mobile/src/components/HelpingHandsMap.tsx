@@ -6,6 +6,7 @@ import { TRAVEL_PALETTES } from '../travel-mode';
 import { TravelMapCanvas, type TravelMapMarker } from './TravelRealMap';
 import { color, Icon } from './ui';
 
+import { s as scale } from '../layout';
 const mapPalette = {
   ...TRAVEL_PALETTES.violet,
   accent: '#176C61',
@@ -83,7 +84,7 @@ export function HelpingHandsMap({ center, markers, onSelect, showUser }: {
 
 const s = StyleSheet.create({
   fallback: { flex: 1, backgroundColor: '#E9EFEA', overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
-  unavailable: { color: color.muted, fontFamily: 'DMSans_400Regular', padding: 20, textAlign: 'center' },
-  pin: { position: 'absolute', width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  user: { position: 'absolute', width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: '#176C61' },
+  unavailable: { color: color.muted, fontFamily: 'DMSans_400Regular', padding: scale(20), textAlign: 'center' },
+  pin: { position: 'absolute', width: scale(32), height: scale(32), borderRadius: scale(16), borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  user: { position: 'absolute', width: scale(18), height: scale(18), borderRadius: scale(9), borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: '#176C61' },
 });

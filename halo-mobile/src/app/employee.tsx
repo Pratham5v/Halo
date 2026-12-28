@@ -12,6 +12,7 @@ import { clock, demoReport } from '../shift-report';
 import { useWorkMode } from '../work-mode';
 import { directoryKey, hour, shiftKey, shifts, type Directory, type Member, type Shift } from '../work-roster';
 
+import { s as scale, sf } from '../layout';
 const tabs = ['Overview', 'Activity', 'Safety'] as const;
 const back = () => router.canGoBack() ? router.back() : router.replace('/circles');
 const actions = [['Message','message-outline'], ['Call','call-outline'], ['Walkie','radio-wave']] as const;
@@ -163,26 +164,26 @@ function Profile({ member, shift }: { member: Member; shift: Shift }) {
 
 const s = StyleSheet.create({
   flex:{flex:1,gap:2},
-  map:{position:'absolute',bottom:0,width:'100%',height:290,alignItems:'center',overflow:'hidden'},
-  tag:{position:'absolute',top:84,paddingHorizontal:12,paddingVertical:6,backgroundColor:'#221A3E',borderRadius:17},
-  home:{position:'absolute',top:78,right:'10%',backgroundColor:color.violet,width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center'},
-  nav:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:20,paddingTop:14},
-  round:{width:44,height:44,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:'white'},
-  menu:{position:'absolute',right:20,top:66,backgroundColor:'white',borderRadius:16,paddingHorizontal:14,borderWidth:1,borderColor:color.line,elevation:5,zIndex:10},
-  sheet:{marginTop:-32,borderTopLeftRadius:31,borderTopRightRadius:31,backgroundColor:color.paper},
-  identity:{flexDirection:'row',alignItems:'center',gap:12,paddingTop:10},
-  avatar:{marginTop:-30,borderWidth:4,borderColor:color.paper,borderRadius:50},
-  name:{fontFamily:'PlayfairDisplay_700Bold',fontSize:29,letterSpacing:-0.8,lineHeight:37,color:'#211939'},
-  banner:{flexDirection:'row',alignItems:'center',gap:6,borderRadius:18,padding:14,marginTop:18},
-  actions:{flexDirection:'row',gap:7,marginTop:20},
-  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:50,borderRadius:16,backgroundColor:'white',borderWidth:1,borderColor:'#E5DFF0'},
+  map:{position:'absolute',bottom:0,width:'100%',height: scale(290),alignItems:'center',overflow:'hidden'},
+  tag:{position:'absolute',top:84,paddingHorizontal: scale(12),paddingVertical: scale(6),backgroundColor:'#221A3E',borderRadius: scale(17)},
+  home:{position:'absolute',top:78,right:'10%',backgroundColor:color.violet,width: scale(36),height: scale(36),borderRadius: scale(18),alignItems:'center',justifyContent:'center'},
+  nav:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal: scale(20),paddingTop: scale(14)},
+  round:{width: scale(44),height: scale(44),borderRadius: scale(24),alignItems:'center',justifyContent:'center',backgroundColor:'white'},
+  menu:{position:'absolute',right:20,top:66,backgroundColor:'white',borderRadius: scale(16),paddingHorizontal: scale(14),borderWidth:1,borderColor:color.line,elevation:5,zIndex:10},
+  sheet:{marginTop: scale(-32),borderTopLeftRadius: scale(31),borderTopRightRadius: scale(31),backgroundColor:color.paper},
+  identity:{flexDirection:'row',alignItems:'center',gap: scale(12),paddingTop: scale(10)},
+  avatar:{marginTop: scale(-30),borderWidth:4,borderColor:color.paper,borderRadius: scale(50)},
+  name:{fontFamily:'PlayfairDisplay_700Bold',fontSize: sf(29),letterSpacing:-0.8,lineHeight: sf(37),color:'#211939'},
+  banner:{flexDirection:'row',alignItems:'center',gap: scale(6),borderRadius: scale(18),padding: scale(14),marginTop: scale(18)},
+  actions:{flexDirection:'row',gap: scale(7),marginTop: scale(20)},
+  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap: scale(5),minHeight: scale(50),borderRadius: scale(16),backgroundColor:'white',borderWidth:1,borderColor:'#E5DFF0'},
   call:{backgroundColor:color.violet,borderColor:color.violet},
-  tabs:{flexDirection:'row',backgroundColor:'#EFEAF6',padding:3,borderRadius:16,marginTop:22,marginBottom:8},
-  tab:{flex:1,alignItems:'center',justifyContent:'center',minHeight:44,borderRadius:13},
+  tabs:{flexDirection:'row',backgroundColor:'#EFEAF6',padding: scale(3),borderRadius: scale(16),marginTop: scale(22),marginBottom: scale(8)},
+  tab:{flex:1,alignItems:'center',justifyContent:'center',minHeight: scale(44),borderRadius: scale(13)},
   selected:{backgroundColor:'white',elevation:2,boxShadow:'0 1px 4px #29104D16'},
-  detail:{flexDirection:'row',alignItems:'center',gap:15,minHeight:74,paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  section:{marginTop:16,marginBottom:10,fontSize:16},
-  event:{flexDirection:'row',alignItems:'center',gap:14,minHeight:56},
+  detail:{flexDirection:'row',alignItems:'center',gap: scale(15),minHeight: scale(74),paddingVertical: scale(12),borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  section:{marginTop: scale(16),marginBottom: scale(10),fontSize: sf(16)},
+  event:{flexDirection:'row',alignItems:'center',gap: scale(14),minHeight: scale(56)},
   stem:{position:'absolute',top:28,bottom:-28,left:5,width:2,backgroundColor:'#DFD7FA'},
-  dot:{height:12,width:12,borderRadius:6},
+  dot:{height: scale(12),width: scale(12),borderRadius: scale(6)},
 });

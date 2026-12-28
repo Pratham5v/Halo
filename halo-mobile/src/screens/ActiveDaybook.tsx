@@ -7,7 +7,7 @@ import { BreathingDot, BreathingRing } from '../components/Motion';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
-import { useResponsiveLayout } from '../layout';
+import { s, sf, useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime } from '../session';
 
@@ -131,31 +131,31 @@ function Timing({ label, value, divider, urgent }: { label: string; value: strin
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 8 },
-  status: { alignSelf: 'flex-start', minHeight: 25, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 18, paddingHorizontal: 9, marginBottom: 2 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  summary: { fontSize: 15, lineHeight: 21, color: color.muted },
-  routeLabel: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFF9F7', paddingHorizontal: 9, paddingVertical: 4 },
-  routeText: { flexShrink: 1, fontSize: 12, lineHeight: 17 },
-  details: { gap: 8 },
-  panel: { borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', overflow: 'hidden' },
-  timing: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 5 },
-  time: { flex: 1, minWidth: 0, paddingHorizontal: 8, gap: 2 },
+  content: { gap: s(8) },
+  status: { alignSelf: 'flex-start', minHeight: s(25), flexDirection: 'row', alignItems: 'center', gap: s(5), borderRadius: s(18), paddingHorizontal: s(9), marginBottom: 2 },
+  statusDot: { width: s(6), height: s(6), borderRadius: s(3) },
+  summary: { fontSize: sf(15), lineHeight: sf(21), color: color.muted },
+  routeLabel: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: s(6),
+    borderRadius: s(16), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFF9F7', paddingHorizontal: s(9), paddingVertical: s(4) },
+  routeText: { flexShrink: 1, fontSize: sf(12), lineHeight: sf(17) },
+  details: { gap: s(8) },
+  panel: { borderWidth: 1, borderColor: color.line, borderRadius: s(16), backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  timing: { flexDirection: 'row', paddingVertical: s(8), paddingHorizontal: s(5) },
+  time: { flex: 1, minWidth: 0, paddingHorizontal: s(8), gap: 2 },
   timeDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  timeValue: { fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  urgentTime: { color: color.red, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  small: { fontSize: 11, lineHeight: 15 },
-  sharing: { flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingHorizontal: 9, paddingVertical: 7 },
-  circleIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
+  timeValue: { fontSize: sf(15), lineHeight: sf(20), fontVariant: ['tabular-nums'] },
+  urgentTime: { color: color.red, fontSize: sf(15), lineHeight: sf(20), fontVariant: ['tabular-nums'] },
+  small: { fontSize: sf(11), lineHeight: sf(15) },
+  sharing: { flexDirection: 'row', alignItems: 'center', gap: s(7), borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingHorizontal: s(9), paddingVertical: s(7) },
+  circleIcon: { width: s(32), height: s(32), borderRadius: s(16), backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
   circleText: { flex: 1, minWidth: 0 },
-  edit: { minWidth: 44, paddingHorizontal: 3 },
-  urgentUpdate: { fontSize: 11, lineHeight: 15, color: color.red },
-  timerHero: { marginTop: 4, borderRadius: 22, borderWidth: 1, borderColor: '#E9DCF2', backgroundColor: '#F5EDF8', paddingHorizontal: 15, paddingTop: 13, paddingBottom: 20, gap: 16 },
+  edit: { minWidth: s(44), paddingHorizontal: s(3) },
+  urgentUpdate: { fontSize: sf(11), lineHeight: sf(15), color: color.red },
+  timerHero: { marginTop: s(4), borderRadius: s(22), borderWidth: 1, borderColor: '#E9DCF2', backgroundColor: '#F5EDF8', paddingHorizontal: s(15), paddingTop: s(13), paddingBottom: s(20), gap: s(16) },
   overdueHero: { borderColor: '#ECD1CA', backgroundColor: '#FFF1EB' },
-  timerIntro: { gap: 5 },
+  timerIntro: { gap: s(5) },
   timerArt: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  timerRing: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
-  timerFace: { width: 106, height: 106, borderRadius: 53, alignItems: 'center', justifyContent: 'center' },
-  timerValue: { fontSize: 37, lineHeight: 43, fontVariant: ['tabular-nums'] },
+  timerRing: { width: s(132), height: s(132), alignItems: 'center', justifyContent: 'center' },
+  timerFace: { width: s(106), height: s(106), borderRadius: s(53), alignItems: 'center', justifyContent: 'center' },
+  timerValue: { fontSize: sf(37), lineHeight: sf(43), fontVariant: ['tabular-nums'] },
 });

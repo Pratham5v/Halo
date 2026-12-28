@@ -8,6 +8,7 @@ import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySha
 import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong, Title } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
+import { s } from '../layout';
 const QUICK_NOTES = ['Walking home', 'In a cab', 'Meeting someone', 'At the gym'] as const;
 
 export default function QuickCheckin() {
@@ -135,14 +136,14 @@ export default function QuickCheckin() {
 }
 
 const styles = StyleSheet.create({
-  options: { flexDirection: 'row', gap: 8 },
-  option: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: color.line, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  options: { flexDirection: 'row', gap: s(8) },
+  option: { flex: 1, minHeight: s(48), borderWidth: 1, borderColor: color.line, borderRadius: s(24), alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: color.violet, borderColor: color.violet },
-  noteWrap: { gap: 8 },
-  quickNotes: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  noteWrap: { gap: s(8) },
+  quickNotes: { flexDirection: 'row', flexWrap: 'wrap', gap: s(7) },
   noteChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: s(12),
+    paddingVertical: s(7),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: color.line,

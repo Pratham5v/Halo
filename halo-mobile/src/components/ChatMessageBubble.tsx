@@ -13,6 +13,7 @@ import type { CircleMessage, MessageReaction, MessageReceipt } from '../api';
 import { hapticLight, hapticTick } from '../haptics';
 import { color, Icon, Strong } from './ui';
 
+import { s, sf } from '../layout';
 export const QUICK_EMOJI_REACTIONS: readonly MessageReaction[] = [
   '❤️',
   '👍',
@@ -298,7 +299,7 @@ export function QuotedReply({
 const styles = StyleSheet.create({
   outer: {
     position: 'relative',
-    borderRadius: 16,
+    borderRadius: s(16),
   },
   highlighted: {
     backgroundColor: 'rgba(71, 32, 234, 0.1)',
@@ -309,10 +310,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 2,
     top: '50%',
-    marginTop: -15,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    marginTop: s(-15),
+    width: s(30),
+    height: s(30),
+    borderRadius: s(15),
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#DFD2F2',
@@ -322,10 +323,10 @@ const styles = StyleSheet.create({
   reactionStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
-    marginTop: -6,
+    gap: s(4),
+    marginTop: s(-6),
     marginBottom: 2,
-    paddingHorizontal: 6,
+    paddingHorizontal: s(6),
   },
   stripMine: {
     justifyContent: 'flex-end',
@@ -336,9 +337,9 @@ const styles = StyleSheet.create({
   reactionChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    gap: s(3),
+    paddingHorizontal: s(7),
+    paddingVertical: s(2.5),
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -350,20 +351,20 @@ const styles = StyleSheet.create({
     borderColor: '#CBB8EE',
   },
   reactionEmoji: {
-    fontSize: 13.5,
-    lineHeight: 17,
+    fontSize: sf(13.5),
+    lineHeight: sf(17),
   },
   reactionCount: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: sf(11),
+    lineHeight: sf(14),
   },
   quoteBox: {
     borderLeftWidth: 3,
     borderLeftColor: color.violet,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    marginBottom: 4,
+    borderRadius: s(8),
+    paddingHorizontal: s(8),
+    paddingVertical: s(5),
+    marginBottom: s(4),
     gap: 1,
   },
   quoteMine: {
@@ -373,14 +374,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3EEF9',
   },
   quoteSender: {
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: sf(11.5),
+    lineHeight: sf(14),
     color: color.violet,
   },
   quoteBody: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 12.5,
-    lineHeight: 16,
+    fontSize: sf(12.5),
+    lineHeight: sf(16),
     color: color.muted,
   },
 });

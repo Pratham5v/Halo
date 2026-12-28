@@ -4,6 +4,7 @@ import type { WorkIncident } from '../api';
 import { gurgaonPlaces } from '../nearby-places';
 import { Avatar, color, Icon, Quiet, Strong } from './ui';
 
+import { s as scale, sf } from '../layout';
 const sample = [
   {name:'Riya Sen',thread:'person-Riya Sen',metres:400,captured_at:''},
   {name:'Dev Shah',thread:'person-Dev Shah',metres:1200,captured_at:''},
@@ -60,11 +61,11 @@ export function IncidentHelp({data,now,demo,failed,stamp,open,message}:Props) {
 }
 
 const s = StyleSheet.create({
-  heading:{fontSize:16,marginTop:8},
-  caption:{fontSize:13,lineHeight:18},
-  label:{fontSize:14,lineHeight:19},
-  group:{backgroundColor:'white',borderRadius:19,borderWidth:1,borderColor:color.line,paddingHorizontal:12},
-  row:{flexDirection:'row',alignItems:'center',gap:8,minHeight:70,paddingVertical:10},
-  flex:{flex:1,gap:3},
-  soft:{width:44,height:44,alignItems:'center',justifyContent:'center',backgroundColor:color.lilac,borderRadius:22},
+  heading:{fontSize: sf(16),marginTop: scale(8)},
+  caption:{fontSize: sf(13),lineHeight: sf(18)},
+  label:{fontSize: sf(14),lineHeight: sf(19)},
+  group:{backgroundColor:'white',borderRadius: scale(19),borderWidth:1,borderColor:color.line,paddingHorizontal: scale(12)},
+  row:{flexDirection:'row',alignItems:'center',gap: scale(8),minHeight: scale(70),paddingVertical: scale(10)},
+  flex:{flex:1,gap: scale(3)},
+  soft:{width: scale(44),height: scale(44),alignItems:'center',justifyContent:'center',backgroundColor:color.lilac,borderRadius: scale(22)},
 });

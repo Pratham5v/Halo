@@ -5,6 +5,7 @@ import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
 import { Icon, color, type IconName } from './ui';
 
+import { s } from '../layout';
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
 function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
   if (!token?.startsWith('pk.') || !NativeModules.RNMBXModule) return;
@@ -299,39 +300,39 @@ export const TravelMapCanvas = memo(function TravelMapCanvas({
 const styles = StyleSheet.create({
   wrap: { width: '100%', overflow: 'hidden' },
   originDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: s(16),
+    height: s(16),
+    borderRadius: s(8),
     backgroundColor: '#FFFFFF',
     borderWidth: 3.5,
   },
   destDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: s(30),
+    height: s(30),
+    borderRadius: s(15),
     borderWidth: 3,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   markerPin: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: s(28),
+    height: s(28),
+    borderRadius: s(14),
     alignItems: 'center',
     justifyContent: 'center',
   },
   userRing: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: s(28),
+    height: s(28),
+    borderRadius: s(14),
     alignItems: 'center',
     justifyContent: 'center',
   },
   userDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: s(14),
+    height: s(14),
+    borderRadius: s(7),
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
   },

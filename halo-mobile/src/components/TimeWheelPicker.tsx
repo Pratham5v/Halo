@@ -10,6 +10,7 @@ import {
 import { hapticTick } from '../haptics';
 import { color } from './ui';
 
+import { s, sf } from '../layout';
 const ITEM_HEIGHT = 38;
 const VISIBLE_ROWS = 5;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS;
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
     backgroundColor: 'transparent',
-    borderRadius: 14,
+    borderRadius: s(14),
   },
   selectionBand: {
     position: 'absolute',
@@ -221,14 +222,14 @@ const styles = StyleSheet.create({
     right: 10,
     top: ITEM_HEIGHT * PAD_COUNT,
     height: ITEM_HEIGHT,
-    borderRadius: 11,
+    borderRadius: s(11),
     backgroundColor: '#F1ECF6',
   },
   columnsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: s(8),
   },
   column: {
     height: WHEEL_HEIGHT,
@@ -240,7 +241,7 @@ const styles = StyleSheet.create({
   },
   itemText: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 19,
+    fontSize: sf(19),
     color: color.muted,
     fontVariant: ['tabular-nums'],
   },

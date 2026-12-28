@@ -18,6 +18,7 @@ import { SessionProvider, useSession } from '../session';
 import { TravelModeProvider } from '../travel-mode';
 import { WorkModeProvider } from '../work-mode';
 
+import { s } from '../layout';
 export default function Layout() {
   const [loaded] = useFonts({
     DMSans_400Regular, DMSans_700Bold, PlayfairDisplay_700Bold, PlayfairDisplay_800ExtraBold,
@@ -120,5 +121,5 @@ function Navigator() {
 
 const styles = StyleSheet.create({
   canvas: { flex: 1, backgroundColor: '#F1EAF3', alignItems: 'center' },
-  app: { flex: 1, width: '100%', maxWidth: 520, backgroundColor: color.paper },
+  app: { flex: 1, width: '100%', maxWidth: s(520), backgroundColor: color.paper },
 });

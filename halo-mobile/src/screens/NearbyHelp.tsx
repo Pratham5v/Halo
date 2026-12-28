@@ -8,6 +8,7 @@ import { findCurrentCoordinate } from '../foreground-place';
 import { gurgaonPlaces } from '../nearby-places';
 import { useSession } from '../session';
 
+import { s, sf } from '../layout';
 type Filter = 'help' | 'police' | 'hospital' | 'public_place';
 type PlaceActionLabel = 'Call' | 'Directions';
 
@@ -290,37 +291,37 @@ function PlaceAction({ label, name, onPress }: { label: PlaceActionLabel; name: 
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 14 },
-  heading: { gap: 4 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  filters: { gap: 7, paddingVertical: 2 },
-  filtersNarrow: { gap: 6 },
+  body: { gap: s(14) },
+  heading: { gap: s(4) },
+  status: { flexDirection: 'row', alignItems: 'center', gap: s(5) },
+  filters: { gap: s(7), paddingVertical: 2 },
+  filtersNarrow: { gap: s(6) },
   chip: {
-    minHeight: 40, paddingHorizontal: 14, borderRadius: 20,
+    minHeight: s(40), paddingHorizontal: s(14), borderRadius: s(20),
     backgroundColor: '#F3EDF8', borderWidth: 1, borderColor: color.line,
     alignItems: 'center', justifyContent: 'center',
   },
-  chipNarrow: { paddingHorizontal: 11, minHeight: 38 },
+  chipNarrow: { paddingHorizontal: s(11), minHeight: s(38) },
   chipSelected: { backgroundColor: color.violet, borderColor: color.violet },
-  list: { gap: 9 },
-  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  listTitle: { fontSize: 16 },
-  meta: { fontSize: 13 },
+  list: { gap: s(9) },
+  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: s(8) },
+  listTitle: { fontSize: sf(16) },
+  meta: { fontSize: sf(13) },
   emptyCard: {
-    borderWidth: 1, borderColor: color.line, borderRadius: 16, padding: 14,
-    backgroundColor: '#FFFCFA', gap: 10,
+    borderWidth: 1, borderColor: color.line, borderRadius: s(16), padding: s(14),
+    backgroundColor: '#FFFCFA', gap: s(10),
   },
   card: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderWidth: 1, borderColor: color.line, borderRadius: 16, padding: 12,
+    flexDirection: 'row', alignItems: 'center', gap: s(10),
+    borderWidth: 1, borderColor: color.line, borderRadius: s(16), padding: s(12),
     backgroundColor: '#FFFCFA',
   },
   cardSelected: { borderColor: '#C9B7F1', backgroundColor: '#F7F3FC' },
   placeInfo: { flex: 1, gap: 2 },
-  placeName: { fontSize: 15.5 },
-  placeActions: { flexDirection: 'row', gap: 7 },
+  placeName: { fontSize: sf(15.5) },
+  placeActions: { flexDirection: 'row', gap: s(7) },
   placeAction: {
-    width: 42, height: 42, borderRadius: 21,
+    width: s(42), height: s(42), borderRadius: s(21),
     borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFFFF',
     alignItems: 'center', justifyContent: 'center',
   },

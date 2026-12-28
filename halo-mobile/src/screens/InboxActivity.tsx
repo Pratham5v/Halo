@@ -6,6 +6,7 @@ import type { Circle, InboxItem, SOSAlert } from '../api';
 import { Avatar, Button, color, Icon, Quiet, Row, Section, Status, Strong, type IconName } from '../components/ui';
 import { formatTime } from '../session';
 
+import { s, sf } from '../layout';
 type Scope = { circleId: string; personId?: number };
 type ActivityEntry = {
   key: string; circleId: string | null; personId: number; title: string; detail?: string;
@@ -175,33 +176,33 @@ function ActivityRow({ entry, earlier }: { entry: ActivityEntry; earlier?: boole
 }
 
 const styles = StyleSheet.create({
-  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  activeChip: { minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: '#E8BDC1', backgroundColor: color.white,
-    paddingHorizontal: 13, alignItems: 'center', justifyContent: 'center' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(8) },
+  activeChip: { minHeight: s(44), borderRadius: s(22), borderWidth: 1, borderColor: '#E8BDC1', backgroundColor: color.white,
+    paddingHorizontal: s(13), alignItems: 'center', justifyContent: 'center' },
   activeSelected: { backgroundColor: color.red, borderColor: color.red },
-  redLabel: { color: color.red, fontSize: 13 },
-  whiteLabel: { color: color.white, fontSize: 13 },
+  redLabel: { color: color.red, fontSize: sf(13) },
+  whiteLabel: { color: color.white, fontSize: sf(13) },
   scopeChip: { maxWidth: '100%', flexShrink: 1, flexDirection: 'row', alignItems: 'center',
-    backgroundColor: color.white, borderWidth: 1, borderColor: color.line, borderRadius: 24 },
+    backgroundColor: color.white, borderWidth: 1, borderColor: color.line, borderRadius: s(24) },
   scopedChip: { backgroundColor: color.lilac, borderColor: color.lilac },
-  scopeSelect: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 5, paddingRight: 9 },
-  scopeTag: { backgroundColor: color.violet, paddingHorizontal: 8, minHeight: 34, borderRadius: 17, justifyContent: 'center' },
-  scopeLabel: { color: color.violet, fontSize: 13, flexShrink: 1, paddingLeft: 3 },
-  clearChip: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  clearText: { color: color.violet, fontSize: 20 },
-  picker: { borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.white,
-    paddingHorizontal: 12, paddingBottom: 6 },
-  pickerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  pickerLabel: { fontSize: 12, lineHeight: 17 },
-  people: { paddingTop: 10 },
-  row: { flexDirection: 'row', minHeight: 62, alignItems: 'center', gap: 9, paddingVertical: 9,
+  scopeSelect: { minHeight: s(44), flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: s(7), paddingLeft: s(5), paddingRight: s(9) },
+  scopeTag: { backgroundColor: color.violet, paddingHorizontal: s(8), minHeight: s(34), borderRadius: s(17), justifyContent: 'center' },
+  scopeLabel: { color: color.violet, fontSize: sf(13), flexShrink: 1, paddingLeft: s(3) },
+  clearChip: { width: s(44), minHeight: s(44), alignItems: 'center', justifyContent: 'center' },
+  clearText: { color: color.violet, fontSize: sf(20) },
+  picker: { borderRadius: s(16), borderWidth: 1, borderColor: color.line, backgroundColor: color.white,
+    paddingHorizontal: s(12), paddingBottom: s(6) },
+  pickerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8) },
+  pickerLabel: { fontSize: sf(12), lineHeight: sf(17) },
+  people: { paddingTop: s(10) },
+  row: { flexDirection: 'row', minHeight: s(62), alignItems: 'center', gap: s(9), paddingVertical: s(9),
     borderBottomWidth: 1, borderColor: '#EEE5EB' },
-  urgentRow: { backgroundColor: color.rose, borderWidth: 1, borderColor: '#EED6D9', borderRadius: 14, paddingHorizontal: 8 },
-  icon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  urgentRow: { backgroundColor: color.rose, borderWidth: 1, borderColor: '#EED6D9', borderRadius: s(14), paddingHorizontal: s(8) },
+  icon: { width: s(34), height: s(34), borderRadius: s(17), alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowEnd: { alignItems: 'flex-end' },
-  meta: { fontSize: 11, lineHeight: 16 },
-  activeLabel: { color: color.red, fontSize: 11, lineHeight: 16 },
+  meta: { fontSize: sf(11), lineHeight: sf(16) },
+  activeLabel: { color: color.red, fontSize: sf(11), lineHeight: sf(16) },
   redTitle: { color: color.red },
   pressed: { opacity: 0.65 },
 });

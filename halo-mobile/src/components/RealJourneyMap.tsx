@@ -10,6 +10,7 @@ import { FestiveSleigh } from './ChristmasDecor';
 import { JourneyMapFallback } from './JourneyMapFallback';
 import { color, Icon, Quiet, Strong } from './ui';
 
+import { s, sf } from '../layout';
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
 // The SDK throws during import in development clients built before Mapbox was added.
 function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
@@ -283,13 +284,13 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
 }
 
 const styles = StyleSheet.create({
-  action: { position: 'absolute', right: 16, top: 14, minHeight: 44, backgroundColor: 'white', borderRadius: 24,
-    justifyContent: 'center', paddingHorizontal: 16, boxShadow: '0 3px 12px rgba(48,19,51,0.12)' },
-  label: { color: color.violet, fontSize: 14 },
-  info: { position: 'absolute', bottom: 54, left: 12, right: 108, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: '#FFFCFAF5', borderRadius: 14 },
-  caption: { fontSize: 12, lineHeight: 16, color: color.ink },
-  destination: { width: 36, height: 36, borderRadius: 18, backgroundColor: color.violet, borderColor: 'white', borderWidth: 3, justifyContent: 'center', alignItems: 'center' },
-  position: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.violet, borderColor: 'white', borderWidth: 3 },
+  action: { position: 'absolute', right: 16, top: 14, minHeight: s(44), backgroundColor: 'white', borderRadius: s(24),
+    justifyContent: 'center', paddingHorizontal: s(16), boxShadow: '0 3px 12px rgba(48,19,51,0.12)' },
+  label: { color: color.violet, fontSize: sf(14) },
+  info: { position: 'absolute', bottom: 54, left: 12, right: 108, paddingVertical: s(6), paddingHorizontal: s(10), backgroundColor: '#FFFCFAF5', borderRadius: s(14) },
+  caption: { fontSize: sf(12), lineHeight: sf(16), color: color.ink },
+  destination: { width: s(36), height: s(36), borderRadius: s(18), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3, justifyContent: 'center', alignItems: 'center' },
+  position: { width: s(22), height: s(22), borderRadius: s(11), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3 },
 });
 
 export function PreviewMap({ points, accent = 'violet', height = 180 }: {

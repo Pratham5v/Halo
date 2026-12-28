@@ -7,6 +7,7 @@ import { expiryLabel, extractInviteCode } from '../components/InviteSheets';
 import { Avatar, Button, color, Copy, Loading, Notice, Page, Quiet, Strong, Title } from '../components/ui';
 import { errorMessage, useAction, useSession } from '../session';
 
+import { s } from '../layout';
 export default function InviteLink() {
   const { code } = useLocalSearchParams<{ code?: string }>();
   const { api, account, ready, refresh } = useSession();
@@ -76,6 +77,6 @@ export default function InviteLink() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.lilac, borderRadius: 20, padding: 18, gap: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  card: { backgroundColor: color.lilac, borderRadius: s(20), padding: s(18), gap: s(14) },
+  row: { flexDirection: 'row', alignItems: 'center', gap: s(12) },
 });

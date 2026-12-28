@@ -11,6 +11,7 @@ import { demoFeeds, eventNames, newest, saveDemo, type WorkEvent, type WorkFeed 
 import { useWorkMode } from '../work-mode';
 import { profileRoute, shifts } from '../work-roster';
 
+import { s as scale, sf } from '../layout';
 const tabs = ['Alerts','Messages','Activity'] as const;
 const team = 'team';
 const isDemo = (feed:WorkFeed) => feed.id.startsWith('demo-');
@@ -275,22 +276,22 @@ function Conversation({feed,thread,close,reload,problem}:{problem:string;feed:Wo
 }
 
 const s=StyleSheet.create({
-  page:{flex:1,backgroundColor:color.paper,paddingHorizontal:18,paddingVertical:12},
-  selector:{minHeight:44,flexDirection:'row',alignItems:'center',gap:6},
-  tabs:{flexDirection:'row',padding:3,borderRadius:16,backgroundColor:'#EFEAF6'},
-  tab:{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',gap:5,flexDirection:'row',borderRadius:13},
+  page:{flex:1,backgroundColor:color.paper,paddingHorizontal: scale(18),paddingVertical: scale(12)},
+  selector:{minHeight: scale(44),flexDirection:'row',alignItems:'center',gap: scale(6)},
+  tabs:{flexDirection:'row',padding: scale(3),borderRadius: scale(16),backgroundColor:'#EFEAF6'},
+  tab:{flex:1,minHeight: scale(44),alignItems:'center',justifyContent:'center',gap: scale(5),flexDirection:'row',borderRadius: scale(13)},
   active:{backgroundColor:'white',boxShadow:'0 1px 4px #29104D16'},
-  dot:{width:7,height:7,borderRadius:4,backgroundColor:'#BB3923'},
-  card:{backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius:20,padding:16,gap:12},
+  dot:{width: scale(7),height: scale(7),borderRadius: scale(4),backgroundColor:'#BB3923'},
+  card:{backgroundColor:'white',borderWidth:1,borderColor:color.line,borderRadius: scale(20),padding: scale(16),gap: scale(12)},
   urgent:{backgroundColor:'#B8321F'},
-  line:{flexDirection:'row',alignItems:'center',gap:10},
+  line:{flexDirection:'row',alignItems:'center',gap: scale(10)},
   split:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'},
   flex:{flex:1,minWidth:0,gap:2},
-  person:{minHeight:70,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  preview:{fontFamily:'DMSans_400Regular',fontSize:13,color:color.muted},
-  input:{fontFamily:'DMSans_400Regular',color:color.ink,fontSize:15,minHeight:48,backgroundColor:'white',borderRadius:16,borderWidth:1,borderColor:color.line,padding:12},
-  back:{width:44,height:44,alignItems:'center',justifyContent:'center'},
-  bubble:{maxWidth:'85%',alignSelf:'flex-start',borderRadius:18,borderBottomLeftRadius:4,backgroundColor:'#EEE9F8',padding:13,gap:4},
-  mine:{alignSelf:'flex-end',borderBottomLeftRadius:18,borderBottomRightRadius:4,backgroundColor:color.violet},
-  text:{fontFamily:'DMSans_400Regular',fontSize:15,color:color.ink,lineHeight:21},
+  person:{minHeight: scale(70),borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  preview:{fontFamily:'DMSans_400Regular',fontSize: sf(13),color:color.muted},
+  input:{fontFamily:'DMSans_400Regular',color:color.ink,fontSize: sf(15),minHeight: scale(48),backgroundColor:'white',borderRadius: scale(16),borderWidth:1,borderColor:color.line,padding: scale(12)},
+  back:{width: scale(44),height: scale(44),alignItems:'center',justifyContent:'center'},
+  bubble:{maxWidth:'85%',alignSelf:'flex-start',borderRadius: scale(18),borderBottomLeftRadius: scale(4),backgroundColor:'#EEE9F8',padding: scale(13),gap: scale(4)},
+  mine:{alignSelf:'flex-end',borderBottomLeftRadius: scale(18),borderBottomRightRadius: scale(4),backgroundColor:color.violet},
+  text:{fontFamily:'DMSans_400Regular',fontSize: sf(15),color:color.ink,lineHeight: sf(21)},
 });

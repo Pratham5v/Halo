@@ -11,6 +11,7 @@ import { journeyChipLabel } from '../saved-journeys';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { useSavedDeparture } from '../use-saved-departure';
 
+import { s, sf } from '../layout';
 const AnimatedSheet = Animated.createAnimatedComponent(SafeAreaView);
 const webDragStyle = Platform.OS === 'web' ? { touchAction: 'none' } : {};
 
@@ -167,24 +168,24 @@ function SheetLink({ label, accessibilityLabel, disabled, onPress }: { label: st
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#211732BB' },
-  sheet: { maxHeight: '91%', minHeight: '76%', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: color.paper, overflow: 'hidden' },
-  header: { paddingHorizontal: 18, paddingTop: 9, paddingBottom: 6, gap: 6, ...webDragStyle },
-  grabber: { alignSelf: 'center', width: 35, height: 4, borderRadius: 3, backgroundColor: '#D9CCDE' },
-  titleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  body: { gap: 16, paddingHorizontal: 18, paddingBottom: 12 },
-  section: { gap: 6 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 },
-  eyebrow: { color: color.muted, fontSize: 11, letterSpacing: 1.5, lineHeight: 16 },
-  savedRow: { minHeight: 61, flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderColor: color.line, borderRadius: 14, paddingHorizontal: 7, paddingVertical: 5, backgroundColor: '#FFFCFA' },
+  sheet: { maxHeight: '91%', minHeight: '76%', borderTopLeftRadius: s(25), borderTopRightRadius: s(25), backgroundColor: color.paper, overflow: 'hidden' },
+  header: { paddingHorizontal: s(18), paddingTop: s(9), paddingBottom: s(6), gap: s(6), ...webDragStyle },
+  grabber: { alignSelf: 'center', width: s(35), height: s(4), borderRadius: s(3), backgroundColor: '#D9CCDE' },
+  titleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(6) },
+  body: { gap: s(16), paddingHorizontal: s(18), paddingBottom: s(12) },
+  section: { gap: s(6) },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: s(24) },
+  eyebrow: { color: color.muted, fontSize: sf(11), letterSpacing: 1.5, lineHeight: sf(16) },
+  savedRow: { minHeight: s(61), flexDirection: 'row', alignItems: 'center', gap: s(3), borderWidth: 1, borderColor: color.line, borderRadius: s(14), paddingHorizontal: s(7), paddingVertical: s(5), backgroundColor: '#FFFCFA' },
   rowText: { minWidth: 0, flex: 1, gap: 1 },
-  icon: { width: 31, height: 31, borderRadius: 16, marginRight: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: color.lilac },
-  detail: { fontSize: 12, lineHeight: 17 },
-  link: { minHeight: 44, minWidth: 44, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
-  linkText: { color: color.violet, fontSize: 13 },
-  savedLabel: { fontSize: 12, paddingHorizontal: 3 },
+  icon: { width: s(31), height: s(31), borderRadius: s(16), marginRight: s(4), alignItems: 'center', justifyContent: 'center', backgroundColor: color.lilac },
+  detail: { fontSize: sf(12), lineHeight: sf(17) },
+  link: { minHeight: s(44), minWidth: s(44), paddingHorizontal: s(3), alignItems: 'center', justifyContent: 'center' },
+  linkText: { color: color.violet, fontSize: sf(13) },
+  savedLabel: { fontSize: sf(12), paddingHorizontal: s(3) },
   pressed: { opacity: 0.62 },
-  recentRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  recentDetails: { flex: 1, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  checkin: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 5, padding: 8, borderRadius: 13, borderColor: '#DFB177', borderWidth: 1, backgroundColor: '#FFF4E4' },
-  footer: { paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  recentRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: s(4), borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  recentDetails: { flex: 1, minHeight: s(54), flexDirection: 'row', alignItems: 'center', gap: s(3) },
+  checkin: { minHeight: s(58), flexDirection: 'row', alignItems: 'center', gap: s(5), padding: s(8), borderRadius: s(13), borderColor: '#DFB177', borderWidth: 1, backgroundColor: '#FFF4E4' },
+  footer: { paddingHorizontal: s(18), paddingVertical: s(12), borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line },
 });

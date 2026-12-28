@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
 
-import { FONT_SCALE } from '../layout';
+import { FONT_SCALE, s, sf } from '../layout';
 import { color, Strong } from './ui';
 
 type Placement = { edge: 'left' | 'right'; vertical: number };
@@ -143,9 +143,9 @@ export function FloatingSOS({ mapHeight, bottomClearance, onPress, onEdgeChange,
 const styles = StyleSheet.create({
   bounds: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   floating: { position: 'absolute', top: 0, left: 0, ...webGestureStyle },
-  pill: { flex: 1, borderRadius: 26, backgroundColor: '#AE301D', borderWidth: 1, borderColor: '#872717',
+  pill: { flex: 1, borderRadius: s(26), backgroundColor: '#AE301D', borderWidth: 1, borderColor: '#872717',
     elevation: 4, shadowColor: '#492016', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4,
     alignItems: 'center', justifyContent: 'center' },
   held: { backgroundColor: '#842817' },
-  label: { color: color.white, fontSize: 14, lineHeight: 19 },
+  label: { color: color.white, fontSize: sf(14), lineHeight: sf(19) },
 });

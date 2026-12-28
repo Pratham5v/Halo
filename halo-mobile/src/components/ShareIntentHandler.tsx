@@ -9,6 +9,7 @@ import { useSession } from '../session';
 import { parseSharedTripInput } from '../share-import';
 import { color } from './ui';
 
+import { s, sf } from '../layout';
 function hasShareIntentNative(): boolean {
   if (Platform.OS === 'web') return false;
   return Boolean(requireOptionalNativeModule('ExpoShareIntentModule'));
@@ -143,35 +144,35 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(30, 21, 52, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: s(32),
   },
   card: {
     width: '100%',
-    maxWidth: 300,
+    maxWidth: s(300),
     backgroundColor: '#FFFCFA',
-    borderRadius: 20,
+    borderRadius: s(20),
     borderWidth: 1,
     borderColor: color.line,
-    paddingHorizontal: 24,
-    paddingVertical: 26,
+    paddingHorizontal: s(24),
+    paddingVertical: s(26),
     alignItems: 'center',
-    gap: 10,
+    gap: s(10),
     shadowColor: '#1E1534',
-    shadowOffset: { width: 0, height: 12 },
+    shadowOffset: { width: 0, height: s(12) },
     shadowOpacity: 0.16,
     shadowRadius: 24,
     elevation: 10,
   },
   title: {
     fontFamily: 'DMSans_700Bold',
-    fontSize: 16,
+    fontSize: sf(16),
     color: color.ink,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: s(4),
   },
   subtitle: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 13.5,
+    fontSize: sf(13.5),
     color: color.muted,
     textAlign: 'center',
   },

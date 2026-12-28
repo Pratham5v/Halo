@@ -12,6 +12,7 @@ import { modes, type TravelMode } from '../saved-journeys';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { useAction, useSession } from '../session';
 
+import { s, sf } from '../layout';
 const back = () => router.canGoBack() ? router.back() : router.replace('/');
 
 export function openJourneyPlan(trip: SavedTrip) {
@@ -291,51 +292,51 @@ function validMinutes(value: string, max: number) {
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 4 },
-  list: { borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', paddingHorizontal: 11, overflow: 'hidden' },
+  heading: { gap: s(4) },
+  list: { borderWidth: 1, borderColor: color.line, borderRadius: s(16), backgroundColor: '#FFFCFA', paddingHorizontal: s(11), overflow: 'hidden' },
   listRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  listPress: { flex: 1, minWidth: 0, minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8 },
-  routeIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
+  listPress: { flex: 1, minWidth: 0, minHeight: s(74), flexDirection: 'row', alignItems: 'center', gap: s(9), paddingVertical: s(8) },
+  routeIcon: { width: s(34), height: s(34), borderRadius: s(17), backgroundColor: color.lilac, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
-  small: { fontSize: 12, lineHeight: 17 },
-  editIcon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  small: { fontSize: sf(12), lineHeight: sf(17) },
+  editIcon: { width: s(44), height: s(44), justifyContent: 'center', alignItems: 'center' },
   pressed: { opacity: 0.68 },
-  defaults: { padding: 12, borderWidth: 1, borderColor: color.line, borderRadius: 16, backgroundColor: '#FFFCFA', gap: 10 },
-  sectionTitle: { fontSize: 16 },
-  modes: { flexDirection: 'row', gap: 3, backgroundColor: '#F0E9EF', borderRadius: 11, padding: 3 },
-  mode: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, borderRadius: 9 },
+  defaults: { padding: s(12), borderWidth: 1, borderColor: color.line, borderRadius: s(16), backgroundColor: '#FFFCFA', gap: s(10) },
+  sectionTitle: { fontSize: sf(16) },
+  modes: { flexDirection: 'row', gap: s(3), backgroundColor: '#F0E9EF', borderRadius: s(11), padding: s(3) },
+  mode: { flex: 1, minHeight: s(44), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, borderRadius: s(9) },
   modeSelected: { backgroundColor: color.lilac },
-  modeLabel: { fontSize: 12, textAlign: 'center' },
-  times: { flexDirection: 'row', gap: 9 },
+  modeLabel: { fontSize: sf(12), textAlign: 'center' },
+  times: { flexDirection: 'row', gap: s(9) },
   time: { flex: 1, minWidth: 0 },
-  nameGroup: { gap: 6 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nameGroup: { gap: s(6) },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
   nameInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 48,
+    minHeight: s(48),
     borderWidth: 1,
     borderColor: color.line,
-    borderRadius: 12,
-    paddingHorizontal: 13,
+    borderRadius: s(12),
+    paddingHorizontal: s(13),
     backgroundColor: '#FFFCFA',
     fontFamily: 'DMSans_400Regular',
-    fontSize: 15,
+    fontSize: sf(15),
     color: color.ink,
   },
   nameArrowWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: s(28),
+    height: s(28),
+    borderRadius: s(14),
     backgroundColor: color.lilac,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nameArrow: { fontSize: 15, color: color.violet },
-  pin: { flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 7 },
-  pinTrack: { width: 38, height: 22, borderRadius: 11, padding: 3, backgroundColor: color.muted },
+  nameArrow: { fontSize: sf(15), color: color.violet },
+  pin: { flexDirection: 'row', minHeight: s(44), alignItems: 'center', gap: s(7) },
+  pinTrack: { width: s(38), height: s(22), borderRadius: s(11), padding: s(3), backgroundColor: color.muted },
   pinTrackSelected: { alignItems: 'flex-end', backgroundColor: color.violet },
-  pinThumb: { width: 16, height: 16, borderRadius: 8, backgroundColor: color.white },
+  pinThumb: { width: s(16), height: s(16), borderRadius: s(8), backgroundColor: color.white },
 });
 
 
@@ -371,5 +372,5 @@ function SavedRoutePreview({ from, to, walking, onApplyMinutes }: {
 
 const deleteStyles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
-  sheet: { padding: 24, paddingBottom: 38, gap: 12, backgroundColor: '#FFFCFA', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  sheet: { padding: s(24), paddingBottom: s(38), gap: s(12), backgroundColor: '#FFFCFA', borderTopLeftRadius: s(28), borderTopRightRadius: s(28) },
 });

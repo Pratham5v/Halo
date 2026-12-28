@@ -7,6 +7,7 @@ import { useSession } from '../session';
 import { clock } from '../shift-report';
 import { eventNames, newest } from '../work-inbox';
 
+import { s as scale, sf } from '../layout';
 export default function MyShift() {
   const {data, refresh, refreshing, selectShift, account} = useSession();
   const shift = data?.shift;
@@ -65,12 +66,12 @@ export default function MyShift() {
 }
 
 const s=StyleSheet.create({
-  summary:{backgroundColor:'#EEE8FC',borderRadius:24,padding:19,gap:6},
-  eyebrow:{fontSize:13,color:color.violet},
-  small:{fontSize:13},
-  heading:{fontFamily:'PlayfairDisplay_700Bold',fontSize:29,letterSpacing:-1,color:color.ink},
-  line:{flexDirection:'row',justifyContent:'space-between',gap:10,alignItems:'center'},
+  summary:{backgroundColor:'#EEE8FC',borderRadius: scale(24),padding: scale(19),gap: scale(6)},
+  eyebrow:{fontSize: sf(13),color:color.violet},
+  small:{fontSize: sf(13)},
+  heading:{fontFamily:'PlayfairDisplay_700Bold',fontSize: sf(29),letterSpacing:-1,color:color.ink},
+  line:{flexDirection:'row',justifyContent:'space-between',gap: scale(10),alignItems:'center'},
   fill:{flex:1},
-  rule:{height:1,backgroundColor:'#DBD0F2',marginVertical:10},
-  message:{width:44,height:44,borderRadius:22,backgroundColor:'white',alignItems:'center',justifyContent:'center'},
+  rule:{height:1,backgroundColor:'#DBD0F2',marginVertical: scale(10)},
+  message:{width: scale(44),height: scale(44),borderRadius: scale(22),backgroundColor:'white',alignItems:'center',justifyContent:'center'},
 });

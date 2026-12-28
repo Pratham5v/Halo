@@ -10,7 +10,7 @@ import Svg, { Path, SvgXml } from 'react-native-svg';
 import { portraits } from '../avatars';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { hapticTap, hapticWarn } from '../haptics';
-import { FONT_SCALE, useResponsiveLayout } from '../layout';
+import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
 
 export const color = {
   paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
@@ -66,8 +66,9 @@ const paths = {
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, size = 20, tint = color.ink }: { name: IconName; size?: number; tint?: string }) {
+  const scaled = s(size);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+    <Svg width={scaled} height={scaled} viewBox="0 0 24 24" aria-hidden>
       <Path d={paths[name]} stroke={tint} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
@@ -170,7 +171,7 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         ]}
       >
         {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
-        <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>{label}</Strong>
+        <Strong style={{ color: tint, fontSize: sf(16), textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>{label}</Strong>
         {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
       </Pressable>
     </Animated.View>
@@ -179,14 +180,15 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
 
 export function Avatar({ name, size = 38, portrait }: { name?: string; size?: number; portrait?: string }) {
   const seasonal = useSeasonalTheme();
+  const scaled = s(size);
   const isUri = Boolean(portrait && /^(file|content|https?|data):/i.test(portrait));
   const xml = isUri || portrait === 'initial' ? undefined : portraits[(portrait ?? name ?? '').trim().toLowerCase()];
   return (
-    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: seasonal.accentSoft }}>
+    <View accessible={false} style={{ width: scaled, height: scaled, borderRadius: scaled / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: seasonal.accentSoft }}>
       {isUri ? (
-        <Image source={{ uri: portrait }} style={{ width: size, height: size }} />
+        <Image source={{ uri: portrait }} style={{ width: scaled, height: scaled }} />
       ) : xml ? (
-        <SvgXml xml={xml} width={size} height={size} />
+        <SvgXml xml={xml} width={scaled} height={scaled} />
       ) : (
         <Strong>{name?.trim()[0]?.toUpperCase() || 'H'}</Strong>
       )}
@@ -195,10 +197,11 @@ export function Avatar({ name, size = 38, portrait }: { name?: string; size?: nu
 }
 
 export function AvatarStack({ names, size = 38 }: { names: string[]; size?: number }) {
+  const scaled = s(size);
   return (
     <View style={{ flexDirection: 'row', paddingLeft: 1, alignItems: 'center' }}>
       {names.slice(0, 3).map((name, index) => (
-        <View key={index} style={{ marginLeft: index ? -10 : 0, borderWidth: 2, borderColor: color.paper, borderRadius: (size + 4) / 2 }}>
+        <View key={index} style={{ marginLeft: index ? s(-10) : 0, borderWidth: 2, borderColor: color.paper, borderRadius: (scaled + 4) / 2 }}>
           <Avatar name={name} size={size} />
         </View>
       ))}
@@ -387,46 +390,46 @@ export function Status({ label, detail, icon, urgent = false }: { label: string;
 }
 
 const styleSheet = StyleSheet.create({
-  copy: { fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: 16, lineHeight: 23 },
-  quiet: { fontFamily: 'DMSans_400Regular', color: color.muted, fontSize: 14, lineHeight: 20 },
-  strong: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: 15, lineHeight: 20 },
-  title: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: 47, lineHeight: 53, letterSpacing: -2.1 },
-  meridiem: { fontFamily: 'DMSans_700Bold', fontSize: 18, letterSpacing: 0 },
+  copy: { fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: sf(16), lineHeight: sf(23) },
+  quiet: { fontFamily: 'DMSans_400Regular', color: color.muted, fontSize: sf(14), lineHeight: sf(20) },
+  strong: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: sf(15), lineHeight: sf(20) },
+  title: { fontFamily: 'PlayfairDisplay_700Bold', color: color.ink, fontSize: sf(47), lineHeight: sf(53), letterSpacing: -2.1 },
+  meridiem: { fontFamily: 'DMSans_700Bold', fontSize: sf(18), letterSpacing: 0 },
   page: { flex: 1, backgroundColor: color.paper },
-  header: { paddingHorizontal: 22, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, position: 'relative', zIndex: 2 },
-  headerCompact: { minHeight: 54 },
-  headerNarrow: { paddingHorizontal: 18, minHeight: 58, gap: 8 },
-  brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 2 },
-  brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: 38, lineHeight: 46, color: color.ink, letterSpacing: -2 },
-  brandNarrow: { fontSize: 33, lineHeight: 40, letterSpacing: -1.6 },
-  headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, lineHeight: 40, color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
-  headerTitleNarrow: { fontSize: 29, lineHeight: 35, letterSpacing: -1.2 },
-  back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-  sos: { minWidth: 84, minHeight: 44, paddingHorizontal: 18, borderRadius: 22,
+  header: { paddingHorizontal: s(22), minHeight: s(64), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(10), position: 'relative', zIndex: 2 },
+  headerCompact: { minHeight: s(54) },
+  headerNarrow: { paddingHorizontal: s(18), minHeight: s(58), gap: s(8) },
+  brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: s(4), zIndex: 2 },
+  brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: sf(38), lineHeight: sf(46), color: color.ink, letterSpacing: -2 },
+  brandNarrow: { fontSize: sf(33), lineHeight: sf(40), letterSpacing: -1.6 },
+  headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(34), lineHeight: sf(40), color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
+  headerTitleNarrow: { fontSize: sf(29), lineHeight: sf(35), letterSpacing: -1.2 },
+  back: { minWidth: s(44), minHeight: s(44), alignItems: 'center', justifyContent: 'center', marginLeft: s(-10) },
+  sos: { minWidth: s(84), minHeight: s(44), paddingHorizontal: s(18), borderRadius: s(22),
     alignItems: 'center', justifyContent: 'center', zIndex: 2,
     backgroundColor: '#B52E1C', boxShadow: '0 8px 17px rgba(181, 46, 28, 0.28)' },
-  sosNarrow: { minWidth: 74, minHeight: 42, paddingHorizontal: 14 },
+  sosNarrow: { minWidth: s(74), minHeight: s(42), paddingHorizontal: s(14) },
   sosPressed: { backgroundColor: '#972717' },
-  sosLabel: { fontFamily: 'DMSans_700Bold', color: color.white, fontSize: 17, lineHeight: 22, letterSpacing: 1.6 },
-  sosLabelNarrow: { fontSize: 15, lineHeight: 20, letterSpacing: 1.3 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, paddingLeft: 12 },
+  sosLabel: { fontFamily: 'DMSans_700Bold', color: color.white, fontSize: sf(17), lineHeight: sf(22), letterSpacing: 1.6 },
+  sosLabelNarrow: { fontSize: sf(15), lineHeight: sf(20), letterSpacing: 1.3 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: s(7), flexShrink: 1, paddingLeft: s(12) },
   scroll: { flex: 1, minHeight: 0 },
-  body: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 28, gap: 16 },
-  bodyNarrow: { paddingHorizontal: 18 },
-  bodyCompact: { paddingTop: 8, paddingBottom: 22, gap: 13 },
-  dock: { flexShrink: 0, backgroundColor: color.paper, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderColor: color.line },
-  dockNarrow: { paddingHorizontal: 18 },
-  dockCompact: { paddingTop: 8, paddingBottom: 8 },
-  button: { minHeight: 50, borderRadius: 13, paddingHorizontal: 15, paddingVertical: 9, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
-  field: { fontFamily: 'DMSans_400Regular', minHeight: 48, fontSize: 16, color: color.ink, borderRadius: 10, borderColor: '#CBBACF', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  notice: { padding: 12, borderRadius: 10, backgroundColor: color.rose },
-  section: { gap: 8, marginTop: 2 },
-  sectionTitle: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: 15, lineHeight: 20 },
-  panel: { backgroundColor: '#FFFCFA', borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingHorizontal: 13 },
-  disclosure: { borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', overflow: 'hidden' },
-  disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 49, paddingHorizontal: 13, paddingVertical: 8 },
-  disclosureBody: { paddingHorizontal: 13, paddingBottom: 5, borderTopWidth: 1, borderColor: color.line },
+  body: { paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(28), gap: s(16) },
+  bodyNarrow: { paddingHorizontal: s(18) },
+  bodyCompact: { paddingTop: s(8), paddingBottom: s(22), gap: s(13) },
+  dock: { flexShrink: 0, backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(10), borderTopWidth: 1, borderColor: color.line },
+  dockNarrow: { paddingHorizontal: s(18) },
+  dockCompact: { paddingTop: s(8), paddingBottom: s(8) },
+  button: { minHeight: s(50), borderRadius: s(13), paddingHorizontal: s(15), paddingVertical: s(9), flexDirection: 'row', gap: s(9), alignItems: 'center', justifyContent: 'center' },
+  field: { fontFamily: 'DMSans_400Regular', minHeight: s(48), fontSize: sf(16), color: color.ink, borderRadius: s(10), borderColor: '#CBBACF', borderWidth: 1, paddingHorizontal: s(12), paddingVertical: s(8) },
+  notice: { padding: s(12), borderRadius: s(10), backgroundColor: color.rose },
+  section: { gap: s(8), marginTop: 2 },
+  sectionTitle: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: sf(15), lineHeight: sf(20) },
+  panel: { backgroundColor: '#FFFCFA', borderRadius: s(14), borderWidth: 1, borderColor: color.line, paddingHorizontal: s(13) },
+  disclosure: { borderRadius: s(14), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: s(9), minHeight: s(49), paddingHorizontal: s(13), paddingVertical: s(8) },
+  disclosureBody: { paddingHorizontal: s(13), paddingBottom: s(5), borderTopWidth: 1, borderColor: color.line },
   expandedChevron: { transform: [{ rotate: '180deg' }] },
-  row: { flexDirection: 'row', gap: 11, alignItems: 'center', minHeight: 56, paddingVertical: 9, borderBottomWidth: 1, borderColor: color.line },
-  status: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 13, borderRadius: 11 },
+  row: { flexDirection: 'row', gap: s(11), alignItems: 'center', minHeight: s(56), paddingVertical: s(9), borderBottomWidth: 1, borderColor: color.line },
+  status: { flexDirection: 'row', gap: s(10), alignItems: 'center', padding: s(13), borderRadius: s(11) },
 });

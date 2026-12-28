@@ -5,7 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { SavedTrip } from '../api';
 import { directions, type Coordinate } from '../directions';
-import { useResponsiveLayout } from '../layout';
+import { s, useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
 import { BreathingRing } from './Motion';
@@ -316,10 +316,10 @@ export function DaybookRealMap({
     );
   }
 
-  const reserve = tight ? 356 : compact ? 334 : 312;
-  const maxFraction = short ? 0.52 : compact ? 0.56 : 0.595;
+  const reserve = Math.round((tight ? 344 : compact ? 328 : 312) * (compact ? 0.92 : 1));
+  const maxFraction = short ? 0.56 : compact ? 0.58 : 0.595;
   const desiredHeight = Math.min(height * maxFraction, height - reserve);
-  const minHero = short ? 248 : compact ? 268 : 292;
+  const minHero = Math.round((short ? 236 : compact ? 264 : 292));
   const heroHeight = Math.max(minHero, Math.min(desiredHeight, heightLimit ?? desiredHeight));
   const goingHome = trip?.destination_label.toLowerCase() === 'home';
 
@@ -586,14 +586,14 @@ const DaybookRoutePulse = memo(function DaybookRoutePulse({
 });
 
 const styles = StyleSheet.create({
-  hero: { marginHorizontal: -22, overflow: 'hidden', backgroundColor: '#F1E8F5' },
-  heading: { paddingHorizontal: 22, paddingTop: 9, gap: 3, zIndex: 1 },
-  spacer: { flexGrow: 1, minHeight: 145 },
-  controls: { paddingHorizontal: 18, paddingBottom: 8, zIndex: 1 },
+  hero: { marginHorizontal: s(-22), overflow: 'hidden', backgroundColor: '#F1E8F5' },
+  heading: { paddingHorizontal: s(22), paddingTop: s(9), gap: s(3), zIndex: 1 },
+  spacer: { flexGrow: 1, minHeight: s(145) },
+  controls: { paddingHorizontal: s(18), paddingBottom: s(8), zIndex: 1 },
   originAvatarRing: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: s(38),
+    height: s(38),
+    borderRadius: s(19),
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -604,23 +604,23 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   originDotInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: s(12),
+    height: s(12),
+    borderRadius: s(6),
     backgroundColor: color.violet,
   },
   destHalo: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: s(56),
+    height: s(56),
+    borderRadius: s(28),
     backgroundColor: 'rgba(130, 95, 252, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   destDot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: s(36),
+    height: s(36),
+    borderRadius: s(18),
     backgroundColor: color.violet,
     borderWidth: 2.5,
     borderColor: '#FFFFFF',

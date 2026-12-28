@@ -10,6 +10,7 @@ import { Avatar, Button, color, Copy, Dock, Icon, Notice, Page, Quiet, Strong, T
 import { errorMessage, formatTime, useAction, useSession } from '../../session';
 import { emergencyNumberForCountry, readUserCountry } from '../../user-country';
 
+import { s, sf } from '../../layout';
 export default function SOSAlert() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { account } = useSession();
@@ -152,29 +153,29 @@ function Activity({ label, time, hasNext, urgent, resolved }: {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 13, paddingBottom: 18 },
-  dockActions: { gap: 8 },
-  hero: { backgroundColor: '#AE301D', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 15, gap: 5 },
+  content: { gap: s(13), paddingBottom: s(18) },
+  dockActions: { gap: s(8) },
+  hero: { backgroundColor: '#AE301D', borderRadius: s(20), paddingHorizontal: s(16), paddingVertical: s(15), gap: s(5) },
   activeTime: { color: '#FFF2EC' },
   resolvedHero: { backgroundColor: '#E8F3EB' },
-  identity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 14, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#FFF6F3' },
+  identity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8), marginBottom: s(5) },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: s(5), borderRadius: s(14), paddingHorizontal: s(9), paddingVertical: s(4), backgroundColor: '#FFF6F3' },
   resolvedBadge: { backgroundColor: '#F5FCF7' },
-  badgeText: { fontSize: 10, lineHeight: 15, letterSpacing: 0.8, color: color.red },
-  resolvedText: { fontSize: 10, lineHeight: 15, letterSpacing: 0.8, color: '#146353' },
-  missingLocation: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: 17, padding: 12 },
-  locationIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F0E9F2' },
+  badgeText: { fontSize: sf(10), lineHeight: sf(15), letterSpacing: 0.8, color: color.red },
+  resolvedText: { fontSize: sf(10), lineHeight: sf(15), letterSpacing: 0.8, color: '#146353' },
+  missingLocation: { flexDirection: 'row', alignItems: 'center', gap: s(10), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', borderRadius: s(17), padding: s(12) },
+  locationIcon: { width: s(42), height: s(42), borderRadius: s(21), alignItems: 'center', justifyContent: 'center', backgroundColor: '#F0E9F2' },
   detail: { flex: 1, minWidth: 0, gap: 2 },
-  guidance: { paddingHorizontal: 3, gap: 3 },
-  activity: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: 12, gap: 4 },
-  activityRow: { flexDirection: 'row', gap: 8, minHeight: 34 },
-  activityTrack: { width: 13, alignItems: 'center', paddingTop: 11 },
+  guidance: { paddingHorizontal: s(3), gap: s(3) },
+  activity: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: s(12), gap: s(4) },
+  activityRow: { flexDirection: 'row', gap: s(8), minHeight: s(34) },
+  activityTrack: { width: s(13), alignItems: 'center', paddingTop: s(11) },
   activityLine: { position: 'absolute', width: 1, top: 14, bottom: -14, backgroundColor: color.line },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.muted },
+  dot: { width: s(7), height: s(7), borderRadius: s(4), backgroundColor: color.muted },
   urgentDot: { backgroundColor: color.red },
   resolvedDot: { backgroundColor: '#146353' },
-  activityText: { minWidth: 0, flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 7 },
-  eventLabel: { fontSize: 14 },
-  eventTime: { fontSize: 12 },
+  activityText: { minWidth: 0, flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: s(7) },
+  eventLabel: { fontSize: sf(14) },
+  eventTime: { fontSize: sf(12) },
   emergencyButton: { backgroundColor: '#AE301D' },
 });

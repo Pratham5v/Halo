@@ -8,6 +8,7 @@ import { useAction, useSession } from '../session';
 import { QRCode } from './QRCode';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Quiet, Strong, Title } from './ui';
 
+import { s, sf } from '../layout';
 export function formatInviteCode(code?: string | null) {
   if (!code) return '';
   const clean = code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
@@ -323,35 +324,35 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '88%',
     backgroundColor: '#FFFCFA',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: s(28),
+    borderTopRightRadius: s(28),
     borderTopWidth: 1,
     borderColor: color.line,
   },
-  sheetBody: { padding: 22, paddingBottom: 34, gap: 14 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  closeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginRight: -8 },
-  form: { gap: 12 },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
+  sheetBody: { padding: s(22), paddingBottom: s(34), gap: s(14) },
+  sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: s(12) },
+  closeBtn: { minWidth: s(44), minHeight: s(44), alignItems: 'center', justifyContent: 'center', marginTop: s(-4), marginRight: s(-8) },
+  form: { gap: s(12) },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: s(10), marginVertical: s(4) },
   dividerLine: { flex: 1, height: 1, backgroundColor: color.line },
-  dividerText: { fontSize: 12 },
-  shareCard: { gap: 14 },
-  qrWrap: { alignItems: 'center', paddingVertical: 4 },
-  codeBox: { backgroundColor: color.lilac, borderRadius: 14, padding: 14, alignItems: 'center', gap: 4 },
-  codeCaption: { fontSize: 12, color: color.lilacText },
-  codeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  codeText: { fontFamily: 'DMSans_700Bold', fontSize: 22, letterSpacing: 2.2, color: color.ink },
+  dividerText: { fontSize: sf(12) },
+  shareCard: { gap: s(14) },
+  qrWrap: { alignItems: 'center', paddingVertical: s(4) },
+  codeBox: { backgroundColor: color.lilac, borderRadius: s(14), padding: s(14), alignItems: 'center', gap: s(4) },
+  codeCaption: { fontSize: sf(12), color: color.lilacText },
+  codeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s(10) },
+  codeText: { fontFamily: 'DMSans_700Bold', fontSize: sf(22), letterSpacing: 2.2, color: color.ink },
   copyIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: s(36),
+    height: s(36),
+    borderRadius: s(12),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.white,
     borderWidth: 1,
     borderColor: '#D6C6EC',
   },
-  shareActions: { gap: 8 },
-  previewCard: { backgroundColor: color.lilac, borderRadius: 18, padding: 16, gap: 12 },
-  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  shareActions: { gap: s(8) },
+  previewCard: { backgroundColor: color.lilac, borderRadius: s(18), padding: s(16), gap: s(12) },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: s(12) },
 });

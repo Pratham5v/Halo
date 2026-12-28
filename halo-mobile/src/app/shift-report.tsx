@@ -7,6 +7,7 @@ import { clock, demoReport, reasons, stats, type ShiftReport } from '../shift-re
 import { profileRoute } from '../work-roster';
 import { useWorkMode } from '../work-mode';
 
+import { s as scale, sf } from '../layout';
 function Confirmation() {
   const [scale] = useState(() => new Animated.Value(0.72));
   useEffect(() => {
@@ -115,13 +116,13 @@ export default function Reports() {
 }
 
 const s = StyleSheet.create({
-  center: { alignItems: 'center', gap: 6 },
-  title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: 34, color: '#201A40', letterSpacing: -1 },
-  card: { backgroundColor: 'white', borderWidth: 1, borderColor: color.line, borderRadius: 21, padding: 15, gap: 14 },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
-  stat: { alignItems: 'center', gap: 3, flex: 1 },
+  center: { alignItems: 'center', gap: scale(6) },
+  title: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(34), color: '#201A40', letterSpacing: -1 },
+  card: { backgroundColor: 'white', borderWidth: 1, borderColor: color.line, borderRadius: scale(21), padding: scale(15), gap: scale(14) },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: scale(6) },
+  stat: { alignItems: 'center', gap: scale(3), flex: 1 },
   rule: { height: 1, backgroundColor: color.line },
-  halo: { width: 146, height: 146, borderRadius: 73, backgroundColor: '#F1EBFB', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  ring: { width: 116, height: 116, borderRadius: 58, borderWidth: 3, borderColor: color.violet, backgroundColor: '#E3D8FB', alignItems: 'center', justifyContent: 'center' },
-  core: { width: 76, height: 76, borderRadius: 38, backgroundColor: color.violet, alignItems: 'center', justifyContent: 'center' },
+  halo: { width: scale(146), height: scale(146), borderRadius: scale(73), backgroundColor: '#F1EBFB', alignItems: 'center', justifyContent: 'center', marginTop: scale(10) },
+  ring: { width: scale(116), height: scale(116), borderRadius: scale(58), borderWidth: 3, borderColor: color.violet, backgroundColor: '#E3D8FB', alignItems: 'center', justifyContent: 'center' },
+  core: { width: scale(76), height: scale(76), borderRadius: scale(38), backgroundColor: color.violet, alignItems: 'center', justifyContent: 'center' },
 });

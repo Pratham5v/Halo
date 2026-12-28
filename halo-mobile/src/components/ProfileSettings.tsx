@@ -9,6 +9,7 @@ import { USER_COUNTRY_OPTIONS, readUserCountry, saveUserCountry, type UserCountr
 import { saveAvatarChoice, saveMedicalId, type MedicalId } from '../user-preferences';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from './ui';
 
+import { s, sf } from '../layout';
 const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const PORTRAIT_KEYS = Object.keys(portraits);
 
@@ -315,17 +316,17 @@ export function ProfileSettings({
 }
 
 const styles = StyleSheet.create({
-  avatarCard: { backgroundColor: color.lilac, borderRadius: 18, padding: 14, gap: 12 },
-  avatarCurrent: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatarStrip: { gap: 10, paddingVertical: 2 },
-  avatarChoice: { padding: 3, borderRadius: 26, borderWidth: 2, borderColor: 'transparent' },
+  avatarCard: { backgroundColor: color.lilac, borderRadius: s(18), padding: s(14), gap: s(12) },
+  avatarCurrent: { flexDirection: 'row', alignItems: 'center', gap: s(12) },
+  avatarStrip: { gap: s(10), paddingVertical: 2 },
+  avatarChoice: { padding: s(3), borderRadius: s(26), borderWidth: 2, borderColor: 'transparent' },
   avatarChoiceOn: { borderColor: color.violet, backgroundColor: color.white },
-  bloodGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bloodGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: s(8) },
   bloodPill: {
-    minWidth: 58,
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
+    minWidth: s(58),
+    minHeight: s(42),
+    paddingHorizontal: s(14),
+    borderRadius: s(21),
     borderWidth: 1,
     borderColor: '#BCA9CC',
     backgroundColor: '#FFFCFA',
@@ -333,6 +334,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bloodPillOn: { backgroundColor: color.violet, borderColor: color.violet },
-  bloodText: { color: color.ink, fontSize: 14 },
-  bloodOnText: { color: color.white, fontSize: 14 },
+  bloodText: { color: color.ink, fontSize: sf(14) },
+  bloodOnText: { color: color.white, fontSize: sf(14) },
 });

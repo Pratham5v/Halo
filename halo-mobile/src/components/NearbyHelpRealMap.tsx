@@ -3,6 +3,7 @@ import { NativeModules, StyleSheet, View } from 'react-native';
 import type { NearbyTravelPlace } from '../api';
 import { Icon, Quiet, color } from './ui';
 
+import { s } from '../layout';
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
 function loadMaps(): typeof import('@rnmapbox/maps').default | undefined {
   if (!token?.startsWith('pk.') || !NativeModules.RNMBXModule) return;
@@ -158,50 +159,50 @@ export function NearbyHelpRealMap({
 
 const styles = StyleSheet.create({
   map: {
-    height: 196,
-    borderRadius: 18,
+    height: s(196),
+    borderRadius: s(18),
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: '#F2ECF7',
   },
   fallback: {
-    height: 140,
-    borderRadius: 18,
+    height: s(140),
+    borderRadius: s(18),
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: '#F4EFFA',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: s(6),
   },
   userHalo: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: s(24),
+    height: s(24),
+    borderRadius: s(12),
     backgroundColor: 'rgba(110, 87, 199, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   userDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
+    width: s(11),
+    height: s(11),
+    borderRadius: s(6),
     backgroundColor: '#4B32B3',
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
   pin: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: s(14),
+    height: s(14),
+    borderRadius: s(7),
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
   pinSelected: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: s(20),
+    height: s(20),
+    borderRadius: s(10),
     borderWidth: 3,
   },
 });

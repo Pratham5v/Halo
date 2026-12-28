@@ -12,6 +12,7 @@ import {
 import { useSeasonalTheme } from '../seasonal-theme';
 import { color, Icon, Quiet } from './ui';
 
+import { s, sf } from '../layout';
 type ExpoAudioModule = typeof import('expo-audio');
 type ExpoFileSystemModule = typeof import('expo-file-system');
 
@@ -611,31 +612,31 @@ export function ChatPhoto({ media }: { media: ChatMedia }) {
 }
 
 const styles = StyleSheet.create({
-  recorder: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 16, backgroundColor: color.rose },
-  copy: { flex: 1, minWidth: 0, gap: 4 },
-  label: { fontFamily: 'DMSans_700Bold', color: color.red, fontSize: 14 },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  link: { fontFamily: 'DMSans_700Bold', color: color.violet, fontSize: 13 },
-  stop: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: color.red, borderRadius: 22 },
+  recorder: { flexDirection: 'row', alignItems: 'center', gap: s(8), padding: s(10), borderRadius: s(16), backgroundColor: color.rose },
+  copy: { flex: 1, minWidth: 0, gap: s(4) },
+  label: { fontFamily: 'DMSans_700Bold', color: color.red, fontSize: sf(14) },
+  action: { minHeight: s(44), justifyContent: 'center', paddingHorizontal: s(8) },
+  link: { fontFamily: 'DMSans_700Bold', color: color.violet, fontSize: sf(13) },
+  stop: { minHeight: s(44), paddingHorizontal: s(14), justifyContent: 'center', backgroundColor: color.red, borderRadius: s(22) },
   stopText: { color: color.white, fontFamily: 'DMSans_700Bold' },
-  voiceWrap: { width: '100%', gap: 6 },
-  voiceTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  voicePlayBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  waveformRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28, gap: 2 },
-  waveBar: { width: 2.5, borderRadius: 2 },
-  voiceDurLabel: { fontFamily: 'DMSans_700Bold', fontSize: 12, minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  voiceMetaRail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 48, minHeight: 18 },
-  voiceTimestamp: { fontFamily: 'DMSans_400Regular', fontSize: 11, color: color.muted },
-  voiceMetaRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  voiceFallbackRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  speedPill: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 },
-  speedPillText: { fontFamily: 'DMSans_700Bold', fontSize: 10.5, lineHeight: 14 },
-  transcriptSection: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
-  transcriptControl: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6, paddingBottom: 2 },
-  transcriptAction: { flex: 1, fontFamily: 'DMSans_700Bold', fontSize: 13 },
-  transcriptBody: { fontFamily: 'DMSans_400Regular', fontSize: 14, lineHeight: 21, color: color.ink, paddingTop: 2, paddingBottom: 6 },
-  transcriptSpinnerWrap: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center' },
-  transcriptStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 38, paddingTop: 5 },
-  transcriptStatus: { fontFamily: 'DMSans_400Regular', fontSize: 12, paddingVertical: 6 },
-  photo: { width: '100%', height: 165, borderRadius: 11, backgroundColor: color.lilac },
+  voiceWrap: { width: '100%', gap: s(6) },
+  voiceTopRow: { flexDirection: 'row', alignItems: 'center', gap: s(10) },
+  voicePlayBtn: { width: s(38), height: s(38), borderRadius: s(19), alignItems: 'center', justifyContent: 'center' },
+  waveformRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: s(28), gap: 2 },
+  waveBar: { width: s(2.5), borderRadius: 2 },
+  voiceDurLabel: { fontFamily: 'DMSans_700Bold', fontSize: sf(12), minWidth: s(32), textAlign: 'right', fontVariant: ['tabular-nums'] },
+  voiceMetaRail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: s(48), minHeight: s(18) },
+  voiceTimestamp: { fontFamily: 'DMSans_400Regular', fontSize: sf(11), color: color.muted },
+  voiceMetaRight: { flexDirection: 'row', alignItems: 'center', gap: s(4) },
+  voiceFallbackRow: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
+  speedPill: { borderWidth: 1, borderRadius: s(10), paddingHorizontal: s(7), paddingVertical: 1.5 },
+  speedPillText: { fontFamily: 'DMSans_700Bold', fontSize: sf(10.5), lineHeight: sf(14) },
+  transcriptSection: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: s(4) },
+  transcriptControl: { minHeight: s(40), flexDirection: 'row', alignItems: 'center', gap: s(7), paddingTop: s(6), paddingBottom: 2 },
+  transcriptAction: { flex: 1, fontFamily: 'DMSans_700Bold', fontSize: sf(13) },
+  transcriptBody: { fontFamily: 'DMSans_400Regular', fontSize: sf(14), lineHeight: sf(21), color: color.ink, paddingTop: 2, paddingBottom: s(6) },
+  transcriptSpinnerWrap: { width: s(15), height: s(15), alignItems: 'center', justifyContent: 'center' },
+  transcriptStatusRow: { flexDirection: 'row', alignItems: 'center', gap: s(7), minHeight: s(38), paddingTop: s(5) },
+  transcriptStatus: { fontFamily: 'DMSans_400Regular', fontSize: sf(12), paddingVertical: s(6) },
+  photo: { width: '100%', height: s(165), borderRadius: s(11), backgroundColor: color.lilac },
 });

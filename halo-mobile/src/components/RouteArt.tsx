@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop, Text as MapText } from 'react-native-svg';
 
-import { useResponsiveLayout } from '../layout';
+import { s, useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSleigh, FestiveSnow } from './ChristmasDecor';
 import { AmbientBreath } from './Motion';
@@ -114,10 +114,10 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
   const [fromX, fromY] = route.from;
   const [toX, toY] = route.to;
   const label = origin && destination ? `${origin} → ${destination}` : undefined;
-  const reserve = tight ? 356 : compact ? 334 : 312;
-  const maxFraction = short ? 0.52 : compact ? 0.56 : 0.595;
+  const reserve = Math.round((tight ? 344 : compact ? 328 : 312) * (compact ? 0.92 : 1));
+  const maxFraction = short ? 0.56 : compact ? 0.58 : 0.595;
   const desiredHeight = Math.min(height * maxFraction, height - reserve);
-  const minHero = short ? 248 : compact ? 268 : 292;
+  const minHero = Math.round((short ? 236 : compact ? 264 : 292));
   return (
     <View style={[styles.hero, { minHeight: Math.max(minHero, Math.min(desiredHeight, heightLimit ?? desiredHeight)) }]}
       onLayout={({ nativeEvent: { layout: next } }) => {
@@ -365,11 +365,11 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
 }
 
 const styles = StyleSheet.create({
-  hero: { marginHorizontal: -22, overflow: 'hidden' },
-  heading: { paddingHorizontal: 22, paddingTop: 9, gap: 3, zIndex: 1 },
-  routeStage: { flexGrow: 1, minHeight: 145 },
-  controls: { paddingHorizontal: 18, paddingBottom: 8, zIndex: 1 },
-  journeyMap: { height: 116, marginHorizontal: -22, overflow: 'hidden' },
-  milestones: { backgroundColor: color.lilac, padding: 21, borderRadius: 16, gap: 7 },
+  hero: { marginHorizontal: s(-22), overflow: 'hidden' },
+  heading: { paddingHorizontal: s(22), paddingTop: s(9), gap: s(3), zIndex: 1 },
+  routeStage: { flexGrow: 1, minHeight: s(145) },
+  controls: { paddingHorizontal: s(18), paddingBottom: s(8), zIndex: 1 },
+  journeyMap: { height: s(116), marginHorizontal: s(-22), overflow: 'hidden' },
+  milestones: { backgroundColor: color.lilac, padding: s(21), borderRadius: s(16), gap: s(7) },
   milestoneLabels: { alignItems: 'flex-start', justifyContent: 'space-between', flexDirection: 'row' },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { NearbyTravelPlace } from '../api';
 import { Icon, Quiet, color } from './ui';
 
+import { s } from '../layout';
 export const hasNearbyRealMaps = false;
 
 export function NearbyHelpRealMap(_props: {
@@ -21,13 +22,13 @@ export function NearbyHelpRealMap(_props: {
 
 const styles = StyleSheet.create({
   fallback: {
-    height: 140,
-    borderRadius: 18,
+    height: s(140),
+    borderRadius: s(18),
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: '#F4EFFA',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: s(6),
   },
 });

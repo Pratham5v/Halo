@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Circle, EmergencyContact } from '../api';
 import { Avatar, color, Icon, Quiet, Row, Strong } from './ui';
 
+import { s, sf } from '../layout';
 export type ExtraPersonOption = {
   userId: number;
   name: string;
@@ -230,19 +231,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: '#FFFCFA',
-    borderRadius: 16,
-    padding: 12,
-    gap: 12,
+    borderRadius: s(16),
+    padding: s(12),
+    gap: s(12),
   },
-  block: { gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingTop: 2 },
+  block: { gap: s(6) },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: s(7), paddingTop: 2 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    gap: s(6),
+    minHeight: s(36),
+    paddingHorizontal: s(11),
+    paddingVertical: s(6),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: color.line,
@@ -252,6 +253,6 @@ const styles = StyleSheet.create({
     borderColor: '#C9B7F1',
     backgroundColor: color.lilac,
   },
-  chipText: { fontSize: 13, color: color.ink },
-  chipTextSelected: { fontSize: 13, color: color.violet },
+  chipText: { fontSize: sf(13), color: color.ink },
+  chipTextSelected: { fontSize: sf(13), color: color.violet },
 });

@@ -5,6 +5,7 @@ import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Page, Quiet, Strong, Title } from '../components/ui';
 import { useSession } from '../session';
 
+import { s } from '../layout';
 export default function TripSharing() {
   const { circleId, journeyId } = useLocalSearchParams<{ circleId: string; journeyId?: string }>();
   const { data } = useSession();
@@ -78,10 +79,10 @@ export default function TripSharing() {
 }
 
 const styles = StyleSheet.create({
-  people: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 5 },
-  copy: { flex: 1, minWidth: 0, gap: 4 },
-  options: { gap: 12, marginTop: 9 },
-  option: { borderColor: color.line, borderWidth: 1, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  people: { flexDirection: 'row', alignItems: 'center', gap: s(12), marginVertical: s(5) },
+  copy: { flex: 1, minWidth: 0, gap: s(4) },
+  options: { gap: s(12), marginTop: s(9) },
+  option: { borderColor: color.line, borderWidth: 1, borderRadius: s(14), padding: s(16), flexDirection: 'row', alignItems: 'flex-start', gap: s(11) },
   selected: { backgroundColor: color.lilac, borderColor: '#C8B2EF' },
   unavailable: { color: color.muted },
 });
