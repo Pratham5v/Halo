@@ -23,7 +23,6 @@ from journeys.models import JourneyRecipient
 from journeys.services import idempotent
 
 from .models import Circle, CircleMessage, CircleThreadState, Invite, Membership
-from .stt import enqueue_voice_note_transcription, is_stt_enabled
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -442,8 +441,6 @@ class CircleMessageSerializer(serializers.Serializer):
     is_ping = serializers.BooleanField()
     postcard = CircleMessagePostcardSerializer(required=False, allow_null=True)
     media = CircleMessageMediaSerializer(required=False, allow_null=True)
-    transcript = serializers.CharField(required=False, allow_blank=True, default="")
-    transcript_status = serializers.CharField(required=False, allow_blank=True, default="")
     media_omitted = serializers.BooleanField(required=False, default=False)
     postcard_omitted = serializers.BooleanField(required=False, default=False)
     reactions = serializers.DictField(child=serializers.CharField(max_length=24), required=False, default=dict)
@@ -554,8 +551,6 @@ def serialize_circle_message(
         "is_ping": msg.is_ping,
         "postcard": None if (not include_attachments or omit_blob) else msg.postcard,
         "media": None if (not include_attachments or omit_blob) else msg.media,
-        "transcript": (msg.transcript or "") if include_attachments else "",
-        "transcript_status": (msg.transcript_status or "") if include_attachments else "",
         "media_omitted": bool(include_attachments and omit_blob),
         "postcard_omitted": bool(include_attachments and omit_blob),
         "reactions": (msg.reactions or {}) if include_attachments else {},
@@ -769,7 +764,6 @@ class MessageThreadView(APIView):
                 ).filter(
                     Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
                 ).first()
-        should_transcribe = bool(is_stt_enabled() and media and media.get("kind") == "voice")
         msg = CircleMessage.objects.create(
             circle=circle,
             recipient=peer,
@@ -777,15 +771,8 @@ class MessageThreadView(APIView):
             body=body,
             is_ping=is_ping,
             media=media,
-            transcript_status="pending" if should_transcribe else "",
             reply_to=reply_to,
         )
-        if should_transcribe:
-            enqueue_voice_note_transcription(
-                msg.id,
-                media.get("data_url", ""),
-                media.get("duration_ms"),
-            )
         _bump_thread_state(request.user.id, raw_thread, msg.id, mark_read=True)
         if is_ping:
             if circle is not None:
