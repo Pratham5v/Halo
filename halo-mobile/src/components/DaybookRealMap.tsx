@@ -335,7 +335,7 @@ export function DaybookRealMap({
       <View style={StyleSheet.absoluteFill}>
         <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          styleJSON={seasonal.isChristmas ? DAYBOOK_CHRISTMAS_MAP_STYLE : DAYBOOK_MAP_STYLE}
+          styleJSON={seasonal.useFrostMap ? DAYBOOK_CHRISTMAS_MAP_STYLE : DAYBOOK_MAP_STYLE}
           surfaceView={false}
           compassEnabled={false}
           scaleBarEnabled={false}
@@ -366,21 +366,10 @@ export function DaybookRealMap({
               <Mapbox.LineLayer
                 id="daybook-route-glow"
                 style={{
-                  lineColor: '#FFBE62',
-                  lineWidth: 28,
-                  lineBlur: 10,
-                  lineOpacity: seasonal.isChristmas ? 0.52 : 0,
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
-              />
-              <Mapbox.LineLayer
-                id="daybook-route-glow-inner"
-                style={{
-                  lineColor: '#FFD17A',
-                  lineWidth: 15,
-                  lineBlur: 4,
-                  lineOpacity: seasonal.isChristmas ? 0.6 : 0,
+                  lineColor: CHRISTMAS_PALETTE.gold,
+                  lineWidth: 16,
+                  lineBlur: 6,
+                  lineOpacity: seasonal.isChristmas ? 0.34 : 0,
                   lineCap: 'round',
                   lineJoin: 'round',
                 }}
@@ -427,13 +416,13 @@ export function DaybookRealMap({
           </Mapbox.MarkerView>
 
           <Mapbox.MarkerView id="daybook-dest" coordinate={destination} allowOverlap>
-            <View collapsable={false} style={[styles.destHalo, seasonal.isChristmas && { backgroundColor: 'rgba(255, 190, 98, 0.28)' }]}>
+            <View collapsable={false} style={[styles.destHalo, seasonal.isChristmas && { backgroundColor: 'rgba(230, 196, 114, 0.24)' }]}>
               <BreathingRing
                 size={42}
-                color={seasonal.isChristmas ? '#FFBE62' : '#825FFC'}
+                color={seasonal.isChristmas ? CHRISTMAS_PALETTE.gold : '#825FFC'}
                 duration={2900}
                 maxScale={1.95}
-                peakOpacity={seasonal.isChristmas ? 0.48 : 0.34}
+                peakOpacity={seasonal.isChristmas ? 0.42 : 0.34}
               />
               <View style={[styles.destDot, { backgroundColor: seasonal.accent }]}>
                 <Icon
@@ -451,7 +440,7 @@ export function DaybookRealMap({
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.98} />
-              <Stop offset="26%" stopColor={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : seasonal.paper} stopOpacity={seasonal.isChristmas ? 0.42 : 0.72} />
+              <Stop offset="26%" stopColor={seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA'} stopOpacity={seasonal.useFrostMap ? 0.42 : 0.42} />
               <Stop offset="48%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.24} />

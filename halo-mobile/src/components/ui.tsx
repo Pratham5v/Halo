@@ -8,9 +8,8 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
-import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { hapticTap, hapticWarn } from '../haptics';
-import { FestiveHollyMark, FestiveSnowCap } from './ChristmasDecor';
 
 export const color = {
   paper: '#FFF9F7', ink: '#301333', muted: '#705D73', line: '#E7DCE8',
@@ -114,7 +113,7 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
   }));
   const isDisabled = Boolean(disabled || busy);
   return (
-    <Animated.View style={[scaleStyle, seasonal.isChristmas && variant === 'primary' && { overflow: 'visible' }]}>
+    <Animated.View style={scaleStyle}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: isDisabled, busy: Boolean(busy) }}
@@ -146,7 +145,6 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         <Strong style={{ color: tint, fontSize: 16, textAlign: 'center', flexShrink: 1 }}>{label}</Strong>
         {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
       </Pressable>
-      {seasonal.isChristmas && variant === 'primary' ? <FestiveSnowCap variant="button" /> : null}
     </Animated.View>
   );
 }
@@ -211,28 +209,14 @@ export function Page({
           ) : null}
           {showBrand ? (
             <>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styleSheet.brand}>halo<Text style={{ color: seasonal.isChristmas ? CHRISTMAS_PALETTE.berry : color.violet }}>.</Text></Text>
-                {seasonal.isChristmas ? (
-                  <View style={{ marginLeft: -2, marginTop: -13 }}>
-                    <FestiveHollyMark size={21} />
-                  </View>
-                ) : null}
-              </View>
+              <Text style={styleSheet.brand}>halo<Text style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text></Text>
               {brandAccessory}
             </>
           ) : headerTitle ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-              <Text style={styleSheet.headerTitle} numberOfLines={1}>
-                {headerBase}
-                {hasTrailingDot ? <Text style={{ color: seasonal.isChristmas ? CHRISTMAS_PALETTE.berry : color.violet }}>.</Text> : null}
-              </Text>
-              {seasonal.isChristmas && hasTrailingDot ? (
-                <View style={{ marginLeft: 1, marginTop: -11 }}>
-                  <FestiveHollyMark size={16} animated={false} />
-                </View>
-              ) : null}
-            </View>
+            <Text style={styleSheet.headerTitle} numberOfLines={1}>
+              {headerBase}
+              {hasTrailingDot ? <Text style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text> : null}
+            </Text>
           ) : null}
         </View>
         {onSos ? (
@@ -300,7 +284,7 @@ export function Loading() {
 
 export function Dock({ children, aboveTabs = false }: { children: ReactNode; aboveTabs?: boolean }) {
   const seasonal = useSeasonalTheme();
-  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={[styleSheet.dock, { backgroundColor: seasonal.paper, borderColor: seasonal.isChristmas ? CHRISTMAS_PALETTE.line : color.line }]}>{children}</SafeAreaView>;
+  return <SafeAreaView edges={aboveTabs ? [] : ['bottom']} style={[styleSheet.dock, { backgroundColor: seasonal.paper, borderColor: seasonal.isChristmas ? seasonal.cardBorder : color.line }]}>{children}</SafeAreaView>;
 }
 
 export function Section({ title, children, panel = false }: { title: string; children: ReactNode; panel?: boolean }) {

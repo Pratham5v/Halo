@@ -22,6 +22,8 @@ import {
   isSupportedRasterDataUrl,
   normalizePostcardImage,
 } from '../postcard-image';
+import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
+import { WinterPostcardStamp } from './ChristmasDecor';
 import { TravelAudienceSheet } from './TravelAudienceSheet';
 import { TravelGlyph, TravelPrimaryButton } from './TravelChrome';
 import { AvatarStack, Icon, Notice, Quiet, Strong, color } from './ui';
@@ -82,6 +84,7 @@ export function TravelPostcardSheet({
   defaultCircleId?: string;
 }) {
   const { api, data } = useSession();
+  const seasonal = useSeasonalTheme();
   const userId = data?.me.id;
   const {
     palette: travelPalette,
@@ -93,7 +96,16 @@ export function TravelPostcardSheet({
     postTripUpdate,
     syncBusy,
   } = useTravelMode();
-  const palette = mode === 'daily' ? TRAVEL_PALETTES.violet : travelPalette;
+  const palette = useMemo(() => {
+    if (mode !== 'daily') return travelPalette;
+    if (!seasonal.isChristmas) return TRAVEL_PALETTES.violet;
+    return {
+      ...TRAVEL_PALETTES.violet,
+      accent: seasonal.accent,
+      mist: seasonal.accentSoft,
+      mistInk: seasonal.accentText,
+    };
+  }, [mode, seasonal.accent, seasonal.accentSoft, seasonal.accentText, seasonal.isChristmas, travelPalette]);
   const { audience } = useTravelAudience();
 
   const localNow = useMemo(() => {
@@ -113,7 +125,11 @@ export function TravelPostcardSheet({
     return { timeLabel: status.localTime, hour };
   }, [destinationTimezone, homeTimezone]);
 
-  const builtInMoments = useMemo(() => getMomentsForHour(localNow.hour), [localNow.hour]);
+  const builtInMoments = useMemo(() => {
+    const base = getMomentsForHour(localNow.hour);
+    return seasonal.isChristmas ? ['Merry Christmas', 'Warm & home', 'Cozy night in', ...base] : base;
+  }, [localNow.hour, seasonal.isChristmas]);
+  const winterFrame = seasonal.isChristmas;
   const [customMoments, setCustomMoments] = useState<string[]>([]);
   const [moment, setMoment] = useState<string>(builtInMoments[0]);
   const [note, setNote] = useState('');
@@ -124,7 +140,9 @@ export function TravelPostcardSheet({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (visible) setAudienceEdited(false);
+    if (visible) {
+      setAudienceEdited(false);
+    }
   }, [visible, defaultCircleId]);
 
   const preferredCircle = useMemo(() => {
@@ -304,7 +322,9 @@ export function TravelPostcardSheet({
         >
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>DAILY POSTCARD</Text>
+              <Text style={styles.eyebrow}>
+                {winterFrame ? "WINTER '26 POSTCARD" : 'DAILY POSTCARD'}
+              </Text>
               <Text style={styles.headline}>Send a moment.</Text>
             </View>
             <Pressable
@@ -323,130 +343,225 @@ export function TravelPostcardSheet({
             keyboardShouldPersistTaps="handled"
           >
             {/* Hero Postcard — edit directly on the card */}
-            <View style={styles.postcard}>
-              {photoDataUrl ? (
-                <View style={styles.photoWrap}>
-                  <Image
-                    source={{ uri: photoDataUrl }}
-                    style={styles.photo}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.photoOverlayRow}>
-                    <View style={styles.photoOverlayGroup}>
+            <View style={[styles.postcard, winterFrame && styles.postcardWinterOuter]}>
+              <View style={winterFrame ? styles.postcardWinterInner : undefined}>
+                {photoDataUrl ? (
+                  <View style={[styles.photoWrap, winterFrame && styles.photoWrapWinter]}>
+                    <Image
+                      source={{ uri: photoDataUrl }}
+                      style={[styles.photo, winterFrame && styles.photoWinter]}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.photoOverlayRow}>
+                      <View style={styles.photoOverlayGroup}>
+                        <Pressable
+                          onPress={() => void handlePickPhoto('camera')}
+                          accessibilityRole="button"
+                          style={styles.photoPill}
+                        >
+                          <TravelGlyph name="camera" tint={color.ink} size={13} />
+                          <Text style={styles.photoPillText}>Camera</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => void handlePickPhoto('library')}
+                          accessibilityRole="button"
+                          style={styles.photoPill}
+                        >
+                          <Icon name="image-outline" tint={color.ink} size={13} />
+                          <Text style={styles.photoPillText}>Library</Text>
+                        </Pressable>
+                      </View>
+                      <Pressable
+                        onPress={() => setPhotoDataUrl(null)}
+                        accessibilityLabel="Remove photo"
+                        style={styles.photoRemoveBtn}
+                      >
+                        <Icon name="close-circle-outline" tint={color.white} size={17} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.photoEmpty,
+                      { backgroundColor: winterFrame ? '#F8F2E7' : palette.softBg },
+                      winterFrame && styles.photoEmptyWinter,
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => void handlePickPhoto('library')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add a snapshot from your photo library"
+                      style={({ pressed }) => [styles.photoEmptyHeader, pressed && { opacity: 0.72 }]}
+                    >
+                      <View
+                        style={[
+                          styles.photoIconCircle,
+                          { backgroundColor: winterFrame ? CHRISTMAS_PALETTE.goldSoft : palette.mist },
+                        ]}
+                      >
+                        <TravelGlyph
+                          name="camera"
+                          tint={winterFrame ? CHRISTMAS_PALETTE.goldInk : palette.mistInk}
+                          size={20}
+                        />
+                      </View>
+                      <View style={styles.photoEmptyCopy}>
+                        <Text style={[styles.photoEmptyTitle, { color: color.ink }]}>
+                          Add a snapshot
+                        </Text>
+                        <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
+                      </View>
+                    </Pressable>
+                    <View style={styles.photoSourceRow}>
                       <Pressable
                         onPress={() => void handlePickPhoto('camera')}
                         accessibilityRole="button"
-                        style={styles.photoPill}
+                        style={({ pressed }) => [
+                          styles.photoSourceBtn,
+                          { borderColor: winterFrame ? '#DFC487' : palette.dashBorder },
+                          pressed && { opacity: 0.78 },
+                        ]}
                       >
-                        <TravelGlyph name="camera" tint={color.ink} size={13} />
-                        <Text style={styles.photoPillText}>Camera</Text>
+                        <TravelGlyph
+                          name="camera"
+                          tint={winterFrame ? '#9B7526' : palette.mistInk}
+                          size={15}
+                        />
+                        <Text
+                          style={[
+                            styles.photoSourceText,
+                            { color: winterFrame ? '#7E5D1A' : palette.mistInk },
+                          ]}
+                        >
+                          Take photo
+                        </Text>
                       </Pressable>
                       <Pressable
                         onPress={() => void handlePickPhoto('library')}
                         accessibilityRole="button"
-                        style={styles.photoPill}
+                        style={({ pressed }) => [
+                          styles.photoSourceBtn,
+                          { borderColor: winterFrame ? '#DFC487' : palette.dashBorder },
+                          pressed && { opacity: 0.78 },
+                        ]}
                       >
-                        <Icon name="image-outline" tint={color.ink} size={13} />
-                        <Text style={styles.photoPillText}>Library</Text>
+                        <Icon
+                          name="image-outline"
+                          tint={winterFrame ? '#9B7526' : palette.mistInk}
+                          size={15}
+                        />
+                        <Text
+                          style={[
+                            styles.photoSourceText,
+                            { color: winterFrame ? '#7E5D1A' : palette.mistInk },
+                          ]}
+                        >
+                          Library
+                        </Text>
                       </Pressable>
                     </View>
-                    <Pressable
-                      onPress={() => setPhotoDataUrl(null)}
-                      accessibilityLabel="Remove photo"
-                      style={styles.photoRemoveBtn}
-                    >
-                      <Icon name="close-circle-outline" tint={color.white} size={17} />
-                    </Pressable>
                   </View>
-                </View>
-              ) : (
-                <View style={[styles.photoEmpty, { backgroundColor: palette.softBg }]}>
-                  <View style={styles.photoEmptyHeader}>
-                    <View style={[styles.photoIconCircle, { backgroundColor: palette.mist }]}>
-                      <TravelGlyph name="camera" tint={palette.mistInk} size={20} />
-                    </View>
-                    <View style={styles.photoEmptyCopy}>
-                      <Text style={[styles.photoEmptyTitle, { color: color.ink }]}>
-                        Add a snapshot
-                      </Text>
-                      <Text style={styles.photoEmptySub}>Optional · one calm photo</Text>
-                    </View>
-                  </View>
-                  <View style={styles.photoSourceRow}>
-                    <Pressable
-                      onPress={() => void handlePickPhoto('camera')}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
-                    >
-                      <TravelGlyph name="camera" tint={palette.mistInk} size={15} />
-                      <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Take photo</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handlePickPhoto('library')}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.photoSourceBtn, { borderColor: palette.dashBorder }, pressed && { opacity: 0.78 }]}
-                    >
-                      <Icon name="image-outline" tint={palette.mistInk} size={15} />
-                      <Text style={[styles.photoSourceText, { color: palette.mistInk }]}>Library</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
+                )}
 
-              <View style={styles.postcardBody}>
-                <View style={styles.stampRow}>
-                  <Text style={styles.stampText} numberOfLines={1}>
-                    {senderName.toUpperCase()} · {timeChip.toUpperCase()}
-                  </Text>
-                  {areaLabel ? (
-                  <Pressable
-                    onPress={() => setIncludeArea(prev => !prev)}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: includeArea }}
+                <View style={[styles.postcardBody, winterFrame && styles.postcardBodyWinter]}>
+                  {winterFrame ? (
+                    <View style={styles.winterTopRow}>
+                      <View style={styles.winterMetaCol}>
+                        <Text style={[styles.stampText, styles.stampTextWinter]} numberOfLines={1}>
+                          {senderName.toUpperCase()} · {timeChip.toUpperCase()}
+                        </Text>
+                        {areaLabel ? (
+                          <Pressable
+                            onPress={() => setIncludeArea(prev => !prev)}
+                            accessibilityRole="switch"
+                            accessibilityState={{ checked: includeArea }}
+                            style={[
+                              styles.areaPill,
+                              styles.areaPillWinter,
+                              includeArea ? { backgroundColor: palette.mist } : styles.areaPillOff,
+                            ]}
+                          >
+                            <TravelGlyph
+                              name="pin"
+                              tint={includeArea ? palette.mistInk : color.muted}
+                              size={11}
+                            />
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.areaPillText,
+                                { color: includeArea ? palette.mistInk : color.muted },
+                              ]}
+                            >
+                              {includeArea ? areaLabel : 'Area hidden'}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                      <WinterPostcardStamp size={46} style={styles.winterStampComposer} />
+                    </View>
+                  ) : (
+                    <View style={styles.stampRow}>
+                      <Text style={styles.stampText} numberOfLines={1}>
+                        {senderName.toUpperCase()} · {timeChip.toUpperCase()}
+                      </Text>
+                      {areaLabel ? (
+                        <Pressable
+                          onPress={() => setIncludeArea(prev => !prev)}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: includeArea }}
+                          style={[
+                            styles.areaPill,
+                            includeArea ? { backgroundColor: palette.mist } : styles.areaPillOff,
+                          ]}
+                        >
+                          <TravelGlyph
+                            name="pin"
+                            tint={includeArea ? palette.mistInk : color.muted}
+                            size={11}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.areaPillText,
+                              { color: includeArea ? palette.mistInk : color.muted },
+                            ]}
+                          >
+                            {includeArea ? areaLabel : 'Area hidden'}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )}
+
+                  <View
                     style={[
-                      styles.areaPill,
-                      includeArea ? { backgroundColor: palette.mist } : styles.areaPillOff,
+                      styles.momentInputRow,
+                      winterFrame && { borderColor: 'rgba(223, 196, 135, 0.55)' },
                     ]}
                   >
-                    <TravelGlyph
-                      name="pin"
-                      tint={includeArea ? palette.mistInk : color.muted}
-                      size={11}
+                    <TextInput
+                      value={moment}
+                      onChangeText={setMoment}
+                      placeholder="Write your own moment…"
+                      placeholderTextColor="#B6A8BA"
+                      style={styles.momentInput}
+                      maxLength={60}
                     />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.areaPillText,
-                        { color: includeArea ? palette.mistInk : color.muted },
-                      ]}
-                    >
-                      {includeArea ? areaLabel : 'Area hidden'}
-                    </Text>
-                  </Pressable>
-                  ) : null}
-                </View>
+                    <Icon name="pencil-outline" tint={winterFrame ? '#9B7526' : color.muted} size={14} />
+                  </View>
 
-                <View style={styles.momentInputRow}>
                   <TextInput
-                    value={moment}
-                    onChangeText={setMoment}
-                    placeholder="Write your own moment…"
-                    placeholderTextColor="#B6A8BA"
-                    style={styles.momentInput}
-                    maxLength={60}
+                    value={note}
+                    onChangeText={setNote}
+                    placeholder="Add a short line (optional)…"
+                    placeholderTextColor="#A999AE"
+                    style={styles.noteInput}
+                    multiline
+                    maxLength={220}
                   />
-                  <Icon name="pencil-outline" tint={color.muted} size={14} />
                 </View>
-
-                <TextInput
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder="Add a short line (optional)…"
-                  placeholderTextColor="#A999AE"
-                  style={styles.noteInput}
-                  multiline
-                  maxLength={220}
-                />
               </View>
             </View>
 
@@ -606,11 +721,65 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     boxShadow: '0 14px 28px rgba(48, 19, 51, 0.08)',
   },
+  postcardWinterOuter: {
+    backgroundColor: '#FCF7EE',
+    borderColor: '#E5CFA0',
+    padding: 9,
+    borderRadius: 26,
+    boxShadow: '0 16px 34px rgba(84, 58, 24, 0.11)',
+  },
+  postcardWinterInner: {
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 155, 60, 0.42)',
+    backgroundColor: '#FFFDFA',
+    overflow: 'hidden',
+  },
   photoWrap: { position: 'relative' },
+  photoWrapWinter: { padding: 8, paddingBottom: 0 },
   photo: {
     width: '100%',
     height: 196,
     backgroundColor: '#EFEAF6',
+  },
+  photoWinter: {
+    borderRadius: 12,
+    height: 186,
+  },
+  photoEmptyWinter: {
+    borderBottomColor: 'rgba(223, 196, 135, 0.5)',
+  },
+  postcardBodyWinter: {
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  winterTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 14,
+    minHeight: 48,
+  },
+  winterMetaCol: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-start',
+    gap: 7,
+    paddingTop: 2,
+  },
+  stampTextWinter: {
+    flex: 0,
+    color: '#9B7526',
+  },
+  areaPillWinter: {
+    alignSelf: 'flex-start',
+  },
+  winterStampComposer: {
+    marginRight: -4,
+    marginTop: -2,
+    flexShrink: 0,
   },
   photoOverlayRow: {
     position: 'absolute',

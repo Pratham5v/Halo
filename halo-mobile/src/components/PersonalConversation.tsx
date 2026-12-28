@@ -20,8 +20,16 @@ import {
 } from './ChatMessageBubble';
 import { markThreadSeen } from '../inbox-unread';
 import { normalizePostcardImage } from '../postcard-image';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useAction, useSession } from '../session';
 import { DEFAULT_SOS_QUICK_MESSAGES, readQuickMessages } from '../user-preferences';
+import {
+  FestiveSnowBurst,
+  WinterPostcardStamp,
+  isFestiveMessageText,
+  isFestivePostcard,
+} from './ChristmasDecor';
+import { hapticLight } from '../haptics';
 import { Avatar, Button, color, Icon, Loading, Notice, Quiet, Strong } from './ui';
 
 
@@ -70,7 +78,10 @@ export function PersonalConversation({
   onSent?: () => void;
 }) {
   const { api, data } = useSession();
+  const seasonal = useSeasonalTheme();
   const { height: windowHeight } = useWindowDimensions();
+  const [snowBurstKey, setSnowBurstKey] = useState(0);
+  const lastFestiveId = useRef<number | null>(null);
   const myUserId = data?.me.id;
   const [quickMessages, setQuickMessages] = useState<string[]>(DEFAULT_SOS_QUICK_MESSAGES);
   const [messages, setMessages] = useState<CircleMessage[] | null>(() => getCachedThread(myUserId, thread));
@@ -136,12 +147,26 @@ export function PersonalConversation({
       lastPingId.current = newestIncomingPing.id;
       void triggerPingAlert(newestIncomingPing.sender_name, newestIncomingPing.body);
     }
+    const newestFestive = [...merged]
+      .reverse()
+      .find(
+        m =>
+          m.id > 0 &&
+          (isFestiveMessageText(m.body) ||
+            isFestivePostcard(m.postcard, m.sent_at, seasonal.isChristmas)),
+      );
+    if (lastFestiveId.current === null) {
+      lastFestiveId.current = newestFestive?.id ?? 0;
+    } else if (newestFestive && newestFestive.id > lastFestiveId.current) {
+      lastFestiveId.current = newestFestive.id;
+      setSnowBurstKey(k => k + 1);
+    }
     const last = merged.filter(m => m.id > 0).at(-1);
     if (last && myUserId !== undefined) {
       void markThreadSeen(myUserId, thread, last.id);
     }
     setLoadError('');
-  }, [myUserId, thread]);
+  }, [myUserId, seasonal.isChristmas, thread]);
 
   const load = useCallback(async () => {
     if (!api) return;
@@ -302,6 +327,9 @@ export function PersonalConversation({
     }
     nearBottom.current = true;
     commitMessages(prev => [...(prev ?? []), optimistic]);
+    if (isFestiveMessageText(finalBody)) {
+      setSnowBurstKey(k => k + 1);
+    }
 
     void api.sendMessage(thread, finalBody, isPing, attachment, replySnapshot?.id ?? null)
       .then(created => {
@@ -548,54 +576,80 @@ export function PersonalConversation({
                         <MessageTicks receipt={m.receipt} mine={m.mine} />
                       </View>
                     </View>
-                  ) : m.postcard ? (
-                    <View style={[s.postcard, m.postcard.photo_data_url && s.postcardWithPhoto, m.mine && s.postcardMine]}>
-                      {m.postcard.photo_data_url ? (
-                        <PostcardPhoto uri={m.postcard.photo_data_url} />
-                      ) : null}
-                      <View style={s.postcardBody}>
-                        <Text style={s.postcardMeta} numberOfLines={1}>
-                          {[
-                            m.mine ? 'You' : m.sender_name,
-                            m.postcard.area || null,
-                            m.postcard.local_time || formatTime(m.sent_at),
-                          ].filter(Boolean).join(' · ')}
-                        </Text>
-                        {m.postcard.moment ? (
-                          <Text style={s.postcardMoment}>{m.postcard.moment}</Text>
-                        ) : null}
-                        {m.postcard.note ? (
-                          <Text style={s.postcardNote}>{m.postcard.note}</Text>
-                        ) : null}
-                        <View style={s.reactionRow}>
-                          {POSTCARD_REACTIONS.map(opt => {
-                            const reactionMap = m.reactions ?? {};
-                            const count = Object.values(reactionMap).filter(v => v === opt.id).length;
-                            const active = myUserId !== undefined && reactionMap[String(myUserId)] === opt.id;
-                            return (
-                              <Pressable
-                                key={opt.id}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: active }}
-                                accessibilityLabel={`React with ${opt.label}`}
-                                onPress={() => void toggleReaction(m, opt.id)}
-                                style={({ pressed }) => [
-                                  s.reactionPill,
-                                  active && s.reactionPillActive,
-                                  pressed && { opacity: 0.72 },
-                                ]}
-                              >
-                                <Text style={[s.reactionText, active && s.reactionTextActive]}>
-                                  {opt.label}{count > 0 ? ` ${count}` : ''}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
+                  ) : m.postcard ? (() => {
+                    const winterCard = isFestivePostcard(m.postcard, m.sent_at, seasonal.isChristmas);
+                    return (
+                      <Pressable
+                        onPress={winterCard ? () => { hapticLight(); setSnowBurstKey(k => k + 1); } : undefined}
+                        style={[
+                          s.postcard,
+                          m.postcard.photo_data_url && s.postcardWithPhoto,
+                          m.mine && s.postcardMine,
+                          winterCard && s.postcardWinterOuter,
+                        ]}
+                      >
+                        <View style={winterCard ? s.postcardWinterInner : undefined}>
+                          {m.postcard.photo_data_url ? (
+                            <View style={winterCard ? s.postcardWinterPhotoPad : undefined}>
+                              <View style={winterCard ? s.postcardWinterPhotoClip : undefined}>
+                                <PostcardPhoto uri={m.postcard.photo_data_url} />
+                              </View>
+                            </View>
+                          ) : null}
+                          <View style={[s.postcardBody, winterCard && { position: 'relative' }]}>
+                            {winterCard ? (
+                              <WinterPostcardStamp size={44} style={s.winterStampChat} />
+                            ) : null}
+                            <Text
+                              style={[s.postcardMeta, winterCard && { color: '#9B7526', paddingRight: 52 }]}
+                              numberOfLines={1}
+                            >
+                              {[
+                                m.mine ? 'You' : m.sender_name,
+                                m.postcard.area || null,
+                                m.postcard.local_time || formatTime(m.sent_at),
+                              ].filter(Boolean).join(' · ')}
+                            </Text>
+                            {m.postcard.moment ? (
+                              <Text style={[s.postcardMoment, winterCard && { paddingRight: 44 }]}>{m.postcard.moment}</Text>
+                            ) : null}
+                            {m.postcard.note ? (
+                              <Text style={s.postcardNote}>{m.postcard.note}</Text>
+                            ) : null}
+                            <View style={[s.reactionRow, winterCard && { borderColor: 'rgba(223, 196, 135, 0.5)' }]}>
+                              {POSTCARD_REACTIONS.map(opt => {
+                                const reactionMap = m.reactions ?? {};
+                                const count = Object.values(reactionMap).filter(v => v === opt.id).length;
+                                const active = myUserId !== undefined && reactionMap[String(myUserId)] === opt.id;
+                                return (
+                                  <Pressable
+                                    key={opt.id}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: active }}
+                                    accessibilityLabel={`React with ${opt.label}`}
+                                    onPress={() => void toggleReaction(m, opt.id)}
+                                    style={({ pressed }) => [
+                                      s.reactionPill,
+                                      active && s.reactionPillActive,
+                                      pressed && { opacity: 0.72 },
+                                    ]}
+                                  >
+                                    <Text style={[s.reactionText, active && s.reactionTextActive]}>
+                                      {opt.label}{count > 0 ? ` ${count}` : ''}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          </View>
                         </View>
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={[s.bubble, m.mine && s.mine, m.receipt === 'failed' && s.bubbleFailed]}>
+                      </Pressable>
+                    );
+                  })() : (
+                    <Pressable
+                      onPress={isFestiveMessageText(m.body) ? () => { hapticLight(); setSnowBurstKey(k => k + 1); } : undefined}
+                      style={[s.bubble, m.mine && s.mine, m.receipt === 'failed' && s.bubbleFailed]}
+                    >
                       {isGroup && !m.mine ? <Strong style={s.sender}>{m.sender_name}</Strong> : null}
                       {m.reply_to ? (
                         <QuotedReply
@@ -615,7 +669,7 @@ export function PersonalConversation({
                         </Text>
                         <MessageTicks receipt={m.receipt} mine={m.mine} />
                       </View>
-                    </View>
+                    </Pressable>
                   )}
                 </SwipeableMessageRow>
               )}
@@ -779,6 +833,7 @@ export function PersonalConversation({
           </Pressable>
         </Modal>
       ) : null}
+      <FestiveSnowBurst trigger={snowBurstKey} />
     </SafeAreaView>
   );
 }
@@ -960,6 +1015,34 @@ const s = StyleSheet.create({
   postcardMine: {
     alignSelf: 'flex-end',
     borderColor: '#D9CBE8',
+  },
+  postcardWinterOuter: {
+    backgroundColor: '#FCF7EE',
+    borderColor: '#E5CFA0',
+    padding: 6,
+    borderRadius: 22,
+    boxShadow: '0 8px 20px rgba(84, 58, 24, 0.10)',
+  },
+  postcardWinterInner: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 155, 60, 0.42)',
+    backgroundColor: '#FFFDFA',
+    overflow: 'hidden',
+  },
+  postcardWinterPhotoPad: {
+    padding: 6,
+    paddingBottom: 0,
+  },
+  postcardWinterPhotoClip: {
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  winterStampChat: {
+    position: 'absolute',
+    top: 8,
+    right: 4,
+    zIndex: 2,
   },
   postcardPhotoFrame: {
     width: '100%',

@@ -214,7 +214,7 @@ function Celebration({
   const ringStroke = festive ? CHRISTMAS_PALETTE.gold : violet;
   const innerHalo = festive ? accentSoft : '#E5DCF7';
   const coreFill = festive ? accent : violet;
-  const dotA = festive ? CHRISTMAS_PALETTE.berry : '#AD98EE';
+  const dotA = festive ? '#B9B2D6' : '#AD98EE';
   const dotB = festive ? CHRISTMAS_PALETTE.gold : '#B8A6F0';
 
   return (

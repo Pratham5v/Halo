@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { SavedTrip } from '../api';
-import { FestiveHollyCorner, FestiveSnowCap } from '../components/ChristmasDecor';
 import { DaybookRealMap } from '../components/DaybookRealMap';
 import { CrossFadeSlot } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
@@ -141,13 +140,7 @@ function DaybookContent() {
         </CrossFadeSlot>
       </DaybookRealMap>
       <View style={styles.actions} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
-        {trip ? <View style={[styles.sharing, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: seasonal.cardBorder, position: 'relative' }]}>
-          {seasonal.isChristmas ? (
-            <FestiveHollyCorner
-              size={19}
-              style={{ position: 'absolute', top: -8, right: 10, transform: [{ rotate: '12deg' }] }}
-            />
-          ) : null}
+        {trip ? <View style={[styles.sharing, seasonal.isChristmas && { backgroundColor: '#FFFFFF', borderColor: seasonal.cardBorder }]}>
           {names.length ? <AvatarStack names={names.slice(0, 2)} size={31} /> :
             <Icon name="people-outline" tint={color.violet} size={22} />}
           <View style={styles.sharingCopy}>
@@ -359,10 +352,8 @@ function JourneyChips({ onManage, trips, selected, onSelect, onAdd }: {
             styles.chip,
             seasonal.isChristmas && !current && { borderColor: seasonal.cardBorder, backgroundColor: CHRISTMAS_PALETTE.surface },
             current && (seasonal.isChristmas ? { backgroundColor: seasonal.accent, borderColor: seasonal.accent } : styles.selected),
-            current && seasonal.isChristmas && { overflow: 'visible' },
           ]}>
             <Strong style={current ? styles.selectedText : styles.chipText}>{label}</Strong>
-            {current && seasonal.isChristmas ? <FestiveSnowCap variant="chip" /> : null}
           </View>
         </Pressable>;
       })}

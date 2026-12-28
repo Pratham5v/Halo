@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -119,13 +119,15 @@ export function LiveJourney({
 
           <JourneyTimeline started={trip.started_at} expected={trip.expected_arrival_at} alert={trip.alert_at} elapsed={elapsed} />
 
-          <View style={styles.sharing}>
-            <AvatarStack names={names} />
-            <View style={styles.sharingCopy}>
-              <Strong style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
-              <View style={styles.privacy}>
-                <Icon name={trip.live_recipients.length ? 'locate-outline' : 'lock-closed-outline'} size={13} tint={color.muted} />
-                <Quiet style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
+          <View style={styles.sharingCard}>
+            <View style={styles.sharingRow}>
+              <AvatarStack names={names} />
+              <View style={styles.sharingCopy}>
+                <Strong style={styles.sharingTitle}>{names.length ? `Shared with ${sharedWith}` : 'Trip updates'}</Strong>
+                <View style={styles.privacy}>
+                  <Icon name={trip.live_recipients.length ? 'locate-outline' : 'lock-closed-outline'} size={13} tint={color.muted} />
+                  <Quiet style={styles.privacyText}>{trip.live_recipients.length ? 'Live sharing on' : trip.sharing_mode === 'demo_route' ? 'Demo route shared' : 'Live location stays private'}</Quiet>
+                </View>
               </View>
             </View>
             {api && trip.status === 'active' ? (
@@ -134,21 +136,18 @@ export function LiveJourney({
                 accessibilityLabel="Share expiring tracking link"
                 disabled={sharingLink}
                 onPress={shareTrackingLink}
-                style={({ pressed }) => [
-                  {
-                    paddingHorizontal: 11,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                    backgroundColor: seasonal.accentSoft,
-                    borderWidth: 1,
-                    borderColor: seasonal.accentBorder,
-                  },
-                  (pressed || sharingLink) && { opacity: 0.7 },
-                ]}
+                style={({ pressed }) => [styles.shareLinkRow, (pressed || sharingLink) && styles.pressed]}
               >
-                <Strong style={{ fontSize: 12, color: seasonal.accent }}>
-                  {sharingLink ? 'Creating…' : 'Share link'}
-                </Strong>
+                <View style={[styles.shareLinkIcon, { backgroundColor: seasonal.accentSoft }]}>
+                  <Icon name="copy-outline" size={16} tint={seasonal.accent} />
+                </View>
+                <View style={styles.sharingCopy}>
+                  <Strong style={styles.shareLinkTitle}>{sharingLink ? 'Creating link…' : 'Share tracking link'}</Strong>
+                  <Quiet style={styles.shareLinkSub}>Expiring web link · no app needed</Quiet>
+                </View>
+                {sharingLink
+                  ? <ActivityIndicator size="small" color={seasonal.accent} />
+                  : <Icon name="chevron-forward" size={16} tint={color.muted} />}
               </Pressable>
             ) : null}
           </View>
@@ -246,10 +245,15 @@ const styles = StyleSheet.create({
   timeLabel: { fontSize: 11, lineHeight: 16 },
   timeValue: { color: ink, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
   alertTime: { color: amber, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
-  sharing: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 17, minHeight: 63, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  sharingCopy: { flex: 1, minWidth: 0 },
+  sharingCard: { backgroundColor: '#FFFEFE', borderColor: '#ECE5F3', borderWidth: 1, borderRadius: 17, overflow: 'hidden' },
+  sharingRow: { minHeight: 62, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
   sharingTitle: { color: ink, fontSize: 14 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   privacyText: { fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  shareLinkRow: { minHeight: 54, paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F0EAF6', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shareLinkIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  shareLinkTitle: { color: ink, fontSize: 13.5 },
+  shareLinkSub: { fontSize: 11.5, lineHeight: 16 },
   arrive: { minHeight: 54, borderRadius: 15 },
 });

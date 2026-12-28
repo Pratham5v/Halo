@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Linking, NativeModules, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Journey, Place } from '../api';
+import { useSeasonalTheme, CHRISTMAS_PALETTE } from '../seasonal-theme';
+import { FestiveSleigh } from './ChristmasDecor';
 import { JourneyMapFallback } from './JourneyMapFallback';
 import { color, Icon, Quiet, Strong } from './ui';
 
@@ -72,6 +74,7 @@ export function RealJourneyMap({ trip, height, sosEdge }: Props) {
 
 function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
   const { width } = useWindowDimensions();
+  const seasonal = useSeasonalTheme();
   const [position, setPosition] = useState<Coordinate | null>(null);
   const [estimate, setEstimate] = useState('');
   const [route, setRoute] = useState<Coordinate[] | null>(null);
@@ -228,15 +231,47 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       }}>
       <Mapbox.Camera key={width + 'x' + height} {...camera} animationDuration={450} />
       {line && <Mapbox.ShapeSource id="journey-route" shape={line}>
+        <Mapbox.LineLayer
+          id="route-glow"
+          style={{
+            lineColor: CHRISTMAS_PALETTE.gold,
+            lineWidth: 16,
+            lineBlur: 6,
+            lineOpacity: seasonal.isChristmas ? 0.36 : 0,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }}
+        />
         <Mapbox.LineLayer id="route-casing" style={{ lineColor: '#FFFFFF', lineWidth: 10, lineCap: 'round', lineJoin: 'round' }} />
-        <Mapbox.LineLayer id="route-line" style={{ lineColor: color.violet, lineWidth: 5, lineCap: 'round', lineJoin: 'round' }} />
+        <Mapbox.LineLayer id="route-line" style={{ lineColor: seasonal.isChristmas ? seasonal.accent : color.violet, lineWidth: 5, lineCap: 'round', lineJoin: 'round' }} />
+        <Mapbox.LineLayer
+          id="route-stardust"
+          style={{
+            lineColor: '#FFF5D2',
+            lineWidth: 2.2,
+            lineDasharray: [0.18, 3.0],
+            lineOpacity: seasonal.isChristmas ? 0.85 : 0,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }}
+        />
       </Mapbox.ShapeSource>}
       <Mapbox.PointAnnotation id="destination" coordinate={end}>
-        <View collapsable={false} style={styles.destination}><Icon name={trip.saved_trip?.destination_label.toLowerCase() === 'home' ? 'home-outline' : 'pin-outline'} tint="white" size={18} /></View>
+        <View collapsable={false} style={[styles.destination, seasonal.isChristmas && { backgroundColor: seasonal.accent }]}>
+          <Icon name={trip.saved_trip?.destination_label.toLowerCase() === 'home' ? 'home-outline' : 'pin-outline'} tint="white" size={18} />
+        </View>
       </Mapbox.PointAnnotation>
-      {position && <Mapbox.PointAnnotation id="current-position" coordinate={position}>
-        <View collapsable={false} style={styles.position} />
-      </Mapbox.PointAnnotation>}
+      {position && (seasonal.isChristmas ? (
+        <Mapbox.MarkerView id="current-position-sleigh" coordinate={position} allowOverlap>
+          <View collapsable={false}>
+            <FestiveSleigh size={52} accent={seasonal.accent} />
+          </View>
+        </Mapbox.MarkerView>
+      ) : (
+        <Mapbox.PointAnnotation id="current-position" coordinate={position}>
+          <View collapsable={false} style={styles.position} />
+        </Mapbox.PointAnnotation>
+      ))}
     </Mapbox.MapView>
     {(settings || (!enabled && error)) ? (
       <Pressable accessibilityRole="button" style={styles.action} onPress={retry}>

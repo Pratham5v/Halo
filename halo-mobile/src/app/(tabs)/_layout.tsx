@@ -37,7 +37,7 @@ export default function TabLayout() {
   const useTravelPalette = travelActive && mode === 'personal' && !employee;
   const accent = useTravelPalette ? palette.accent : seasonal.isChristmas ? seasonal.accent : color.violet;
   const mist = useTravelPalette ? palette.mist : seasonal.isChristmas ? seasonal.accentSoft : color.lilac;
-  const unreadTint = seasonal.isChristmas && !useTravelPalette ? seasonal.berry : accent;
+  const unreadTint = accent;
   const barBg = seasonal.isChristmas && !useTravelPalette ? seasonal.paper : color.paper;
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();

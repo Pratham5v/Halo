@@ -14,7 +14,7 @@ import Animated, {
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polyline, RadialGradient, Rect, Stop, Text as MapText } from 'react-native-svg';
 
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
-import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
+import { FestiveSantaHat, FestiveSleigh, FestiveSnow } from './ChristmasDecor';
 import { AmbientBreath } from './Motion';
 import { Avatar, Quiet, Strong, color } from './ui';
 
@@ -63,8 +63,8 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
   const pulse = useSharedValue(0);
   const travel = useSharedValue(0);
   const seasonal = useSeasonalTheme();
-  const mapBase = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapBg : '#F1E8F5';
-  const mapGlow = seasonal.isChristmas ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA';
+  const mapBase = seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapBg : '#F1E8F5';
+  const mapGlow = seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA';
   const routeInk = seasonal.isChristmas ? seasonal.accent : color.violet;
   const sheenInk = seasonal.isChristmas ? '#F6D78E' : '#FFFFFF';
   const pinInk = seasonal.isChristmas ? seasonal.accent : color.violet;
@@ -122,7 +122,7 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
           <Rect y={drawingTop} width="390" height={drawingHeight} fill={mapBase} />
-          <G fill={seasonal.isChristmas ? CHRISTMAS_PALETTE.mapPark : '#E9E9D9'}>
+          <G fill={seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapPark : '#E9E9D9'}>
             <Path d="M19 98 Q43 88 62 94 L70 113 L55 135 L24 131 L13 116 Z" />
             <Path d="M274 19 L309 10 L324 18 L315 39 L285 41 Z" />
             <Path d="M285 161 L310 151 L326 164 L318 187 L290 187 L280 178 Z" />
@@ -166,10 +166,7 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
       {label ? <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
           {seasonal.isChristmas ? (
-            <>
-              <Path d={route.path} fill="none" stroke="#FFBE62" strokeOpacity={0.42} strokeWidth="28" strokeLinecap="round" strokeLinejoin="round" />
-              <Path d={route.path} fill="none" stroke="#FFD17A" strokeOpacity={0.55} strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
-            </>
+            <Path d={route.path} fill="none" stroke={CHRISTMAS_PALETTE.gold} strokeOpacity={0.32} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />
           ) : null}
           <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round" />
           <Path d={route.path} fill="none" stroke={routeInk} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
@@ -260,6 +257,7 @@ function JourneySurroundings() {
 }
 
 export function JourneyMap({ origin, destination, progress, height }: { origin: string; destination: string; progress: number; height?: number }) {
+  const seasonal = useSeasonalTheme();
   const [mapWidth, setMapWidth] = useState(390);
   const expanded = height !== undefined;
   const drawingHeight = expanded ? 390 * height / mapWidth : 116;
@@ -271,6 +269,8 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
   const fraction = step - index;
   const position = [x + (nextX - x) * fraction, y + (nextY - y) * fraction];
   const coveredRoute = [...journeyRoute.slice(0, index + 1), position].map(point => point.join(',')).join(' ');
+  const routeInk = seasonal.isChristmas ? seasonal.accent : color.violet;
+  const mapBg = seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapBg : '#EDE3F4';
 
   return (
     <View style={expanded ? { height, overflow: 'hidden' } : styles.journeyMap} accessibilityRole="image"
@@ -287,8 +287,13 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
             <Stop offset=".84" stopColor={color.paper} stopOpacity={0} />
             <Stop offset="1" stopColor={color.paper} />
           </LinearGradient>
+          <LinearGradient id="sleigh-trail-glow" x1="0%" y1="100%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor={CHRISTMAS_PALETTE.gold} stopOpacity={0} />
+            <Stop offset="55%" stopColor={CHRISTMAS_PALETTE.gold} stopOpacity={0.28} />
+            <Stop offset="100%" stopColor={CHRISTMAS_PALETTE.gold} stopOpacity={0.72} />
+          </LinearGradient>
         </Defs>
-        <Rect width="390" height={drawingHeight} fill="#EDE3F4" />
+        <Rect width="390" height={drawingHeight} fill={mapBg} />
         {expanded ? <JourneySurroundings /> : <>
           <Path d="M19 8l37 5 17 26-29 11-31-12zM280 17l32-5 19 19-9 19-31-6zM303 90l30-13 26 10 7 25-45 2z" fill="#DFE6D5" />
           <Path d="M421 45 C348 42 305 87 257 95 S170 96 125 119" fill="none" stroke="#D7CCEB" strokeWidth="12" />
@@ -301,16 +306,31 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
         <G transform={`translate(0 ${routeTop})`}>
           <Polyline points={wholeRoute} fill="none" stroke="#FFFCFA" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
           <Polyline points={wholeRoute} fill="none" stroke="#8069BA" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 5" />
-          <Polyline points={coveredRoute} fill="none" stroke={color.violet} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx="41" cy="80" r={expanded ? 7 : 5.2} fill={expanded ? color.white : color.violet}
-            stroke={expanded ? color.violet : color.white} strokeWidth="2" />
+          {seasonal.isChristmas ? (
+            <Polyline points={coveredRoute} fill="none" stroke="url(#sleigh-trail-glow)" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
+          ) : null}
+          <Polyline points={coveredRoute} fill="none" stroke={routeInk} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+          {seasonal.isChristmas ? (
+            <>
+              <Polyline points={coveredRoute} fill="none" stroke="#FFF6D6" strokeOpacity={0.82} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="0.2 9" />
+              <Circle cx={position[0] - 14} cy={position[1] + 2} r="2.2" fill={CHRISTMAS_PALETTE.gold} opacity="0.9" />
+              <Circle cx={position[0] - 22} cy={position[1] + 5} r="1.5" fill="#FFF3C8" opacity="0.78" />
+              <Circle cx={position[0] - 29} cy={position[1] + 3} r="1.1" fill={CHRISTMAS_PALETTE.gold} opacity="0.58" />
+            </>
+          ) : null}
+          <Circle cx="41" cy="80" r={expanded ? 7 : 5.2} fill={expanded ? color.white : routeInk}
+            stroke={expanded ? routeInk : color.white} strokeWidth="2" />
           <G transform="translate(338 20)">
-            {expanded ? <Circle r="25" fill="#CEC0F6" opacity=".65" /> : null}
-            <Circle r={expanded ? 16 : 10} fill={expanded ? color.violet : '#EDE4F9'} stroke={expanded ? color.white : '#7657BB'} strokeWidth={expanded ? 2 : 1.2} />
+            {expanded ? <Circle r="25" fill={seasonal.isChristmas ? CHRISTMAS_PALETTE.gold : '#CEC0F6'} opacity={seasonal.isChristmas ? '.32' : '.65'} /> : null}
+            <Circle r={expanded ? 16 : 10} fill={expanded ? routeInk : '#EDE4F9'} stroke={expanded ? color.white : '#7657BB'} strokeWidth={expanded ? 2 : 1.2} />
             <Path d="m-5 0 5-4 5 4m-9-1v6h8v-6" fill="none" stroke={expanded ? color.white : '#553897'} strokeWidth="1.3" strokeLinecap="round" />
         </G>
-        <Circle cx={position[0]} cy={position[1]} r="12" fill="#AE96FA" opacity=".55" />
-        <Circle cx={position[0]} cy={position[1]} r="6.5" fill={color.violet} stroke={color.white} strokeWidth="2" />
+        {!seasonal.isChristmas ? (
+          <>
+            <Circle cx={position[0]} cy={position[1]} r="12" fill="#AE96FA" opacity=".55" />
+            <Circle cx={position[0]} cy={position[1]} r="6.5" fill={color.violet} stroke={color.white} strokeWidth="2" />
+          </>
+        ) : null}
         {expanded ? <>
           <Rect x="9" y="94" width="64" height="19" rx="9.5" fill={color.white} />
           <Rect x="306" y="44" width="64" height="19" rx="9.5" fill={color.white} />
@@ -325,6 +345,17 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
         </MapText>
         </G>
       </Svg>
+      {seasonal.isChristmas ? (
+        <FestiveSleigh
+          size={expanded ? 52 : 40}
+          accent={routeInk}
+          style={{
+            position: 'absolute',
+            left: (position[0] / 390) * mapWidth - (expanded ? 26 : 20),
+            top: ((position[1] + routeTop) / drawingHeight) * (expanded ? height : 116) - (expanded ? 18 : 14),
+          }}
+        />
+      ) : null}
     </View>
   );
 }
