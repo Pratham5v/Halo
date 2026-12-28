@@ -1,5 +1,9 @@
 const isBeta = process.env.HALO_APP_VARIANT === "beta";
 const allowLocalHttp = process.env.HALO_LOCAL_HTTP === "1" || Boolean(process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN);
+const now = new Date();
+const isChristmasWindow = (now.getMonth() === 11 && now.getDate() >= 18) || (now.getMonth() === 0 && now.getDate() <= 2);
+const seasonalIconEnv = process.env.HALO_SEASONAL_ICON;
+const useChristmasIcon = seasonalIconEnv === "christmas" || (seasonalIconEnv !== "classic" && isChristmasWindow);
 
 module.exports = {
   name: isBeta ? "Halo Beta" : "Halo",
@@ -7,7 +11,7 @@ module.exports = {
   version: "1.1.0",
   scheme: "halo",
   orientation: "portrait",
-  icon: "./assets/icon.png",
+  icon: useChristmasIcon ? "./assets/icon-christmas.png" : "./assets/icon.png",
   splash: {
     image: "./assets/splash-icon.png",
     resizeMode: "contain",
@@ -20,7 +24,7 @@ module.exports = {
     permissions: ["android.permission.VIBRATE"],
     adaptiveIcon: {
       backgroundColor: "#1E1534",
-      foregroundImage: "./assets/halo-foreground.png",
+      foregroundImage: useChristmasIcon ? "./assets/icon-christmas.png" : "./assets/halo-foreground.png",
     },
     // The existing Firebase file belongs to the development application ID.
     ...(isBeta ? {} : { googleServicesFile: "./google-services.json" }),

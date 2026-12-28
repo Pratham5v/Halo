@@ -2,12 +2,11 @@ import { requireOptionalNativeModule } from 'expo';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
-import { FestiveSnowCap } from '../components/ChristmasDecor';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -326,41 +325,38 @@ function AccountContent() {
 
           {mode === 'personal' ? (
             <>
-              <View style={{ position: 'relative' }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Your Halo log"
-                  onPress={() => router.push('/halo-log')}
-                  style={({ pressed }) => [
-                    styles.logSpotlight,
-                    seasonal.isChristmas && { backgroundColor: seasonal.logNight },
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  <View style={[styles.logGlow, seasonal.isChristmas && { backgroundColor: 'rgba(212, 162, 76, 0.30)' }]} />
-                  <View style={styles.logCopy}>
-                    <Strong style={seasonal.isChristmas ? styles.logEyebrowChristmas : styles.logEyebrow}>
-                      {useSampleData ? '2026 RECAP · PERSONAL' : 'PERSONAL LOG'}
-                    </Strong>
-                    <Strong style={styles.logTitle}>Your Halo log</Strong>
-                    <Quiet style={styles.logSub}>
-                      {useSampleData
-                        ? '31 journeys safely home · Zero emergencies'
-                        : (() => {
-                            const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
-                            return arrived > 0
-                              ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
-                              : 'Your safe arrivals appear here';
-                          })()}
-                    </Quiet>
-                  </View>
-                  <View style={[styles.logPill, seasonal.isChristmas && { backgroundColor: '#FBF2DF' }]}>
-                    <Strong style={seasonal.isChristmas ? { fontSize: 12.5, color: seasonal.logNight } : styles.logPillText}>View</Strong>
-                    <Icon name="arrow-forward" size={14} tint={seasonal.isChristmas ? seasonal.logNight : '#231340'} />
-                  </View>
-                </Pressable>
-                {seasonal.isChristmas ? <FestiveSnowCap variant="card" /> : null}
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Your Halo log"
+                onPress={() => router.push('/halo-log')}
+                style={({ pressed }) => [
+                  styles.logSpotlight,
+                  seasonal.isChristmas && { backgroundColor: seasonal.logNight },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <View style={[styles.logGlow, seasonal.isChristmas && { backgroundColor: 'rgba(230, 196, 114, 0.28)' }]} />
+                <View style={styles.logCopy}>
+                  <Strong style={seasonal.isChristmas ? styles.logEyebrowChristmas : styles.logEyebrow}>
+                    {useSampleData ? '2026 RECAP · PERSONAL' : 'PERSONAL LOG'}
+                  </Strong>
+                  <Strong style={styles.logTitle}>Your Halo log</Strong>
+                  <Quiet style={styles.logSub}>
+                    {useSampleData
+                      ? '31 journeys safely home · Zero emergencies'
+                      : (() => {
+                          const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
+                          return arrived > 0
+                            ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
+                            : 'Your safe arrivals appear here';
+                        })()}
+                  </Quiet>
+                </View>
+                <View style={[styles.logPill, seasonal.isChristmas && { backgroundColor: '#FBF3E1' }]}>
+                  <Strong style={seasonal.isChristmas ? { fontSize: 12.5, color: seasonal.logNight } : styles.logPillText}>View</Strong>
+                  <Icon name="arrow-forward" size={14} tint={seasonal.isChristmas ? seasonal.logNight : '#231340'} />
+                </View>
+              </Pressable>
 
               <CollapsibleSection
                 title="Safety & SOS"
@@ -602,22 +598,31 @@ function AccountContent() {
           }}
         />
         <View style={styles.ambientWrap}>
-          <Strong style={styles.ambientTitle}>App theme</Strong>
-          <Quiet style={styles.ambientSub}>
-            {seasonal.mode === 'auto'
-              ? seasonal.isChristmas
-                ? 'Auto (Seasonal) · Silent Night active'
-                : 'Auto (Seasonal) · Classic active'
-              : seasonal.mode === 'christmas_violet'
-                ? 'Christmas (Classic Violet) locked on'
-                : seasonal.isChristmas
-                  ? 'Silent Night locked on'
-                  : 'Classic Halo locked on'}
-          </Quiet>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+            <Image
+              source={seasonal.isChristmas ? require('../../assets/icon-christmas.png') : require('../../assets/icon.png')}
+              style={{ width: 42, height: 42, borderRadius: 11, borderWidth: 1, borderColor: color.line }}
+              accessibilityLabel={seasonal.isChristmas ? 'Christmas Halo app icon preview' : 'Classic Halo app icon preview'}
+            />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Strong style={styles.ambientTitle}>App theme</Strong>
+              <Quiet style={styles.ambientSub}>
+                {seasonal.mode === 'auto'
+                  ? seasonal.isChristmas
+                    ? 'Auto (Seasonal) · Christmas active'
+                    : 'Auto (Seasonal) · Classic active'
+                  : seasonal.mode === 'christmas_violet'
+                    ? 'Christmas (Violet) locked on'
+                    : seasonal.isChristmas
+                      ? 'Christmas locked on'
+                      : 'Classic Halo locked on'}
+              </Quiet>
+            </View>
+          </View>
           <View style={styles.ambientRow}>
             {([
               { id: 'auto', label: 'Auto (Seasonal)' },
-              { id: 'christmas', label: 'Silent Night' },
+              { id: 'christmas', label: 'Christmas' },
               { id: 'christmas_violet', label: 'Christmas (Violet)' },
               { id: 'classic', label: 'Classic' },
             ] as { id: SeasonalThemeMode; label: string }[]).map(opt => {
