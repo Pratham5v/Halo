@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Circle, EmergencyContact } from '../api';
-import { Avatar, Button, Copy, Field, Notice, Page, Quiet, Row, Section, Title } from '../components/ui';
+import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useAction, useSession } from '../session';
 import { saveSOSPin } from '../sos-pin';
 
@@ -44,16 +44,24 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
   const contact = editor === 'new' ? undefined : editor ?? undefined;
   const normalize = phone.replace(/[()\s-]/g, '');
   const leaveEditor = () => { setEditor(null); setDeleteConfirm(false); action.clear(); pickAction.clear(); };
-  const openEditor = (value: EmergencyContact | 'new') => {
+  const openEditor = (value: EmergencyContact | 'new', preset?: { name: string; haloUserId: number; circleName?: string }) => {
     setEditor(value);
-    setName(value === 'new' ? '' : value.name);
+    setName(value === 'new' ? (preset?.name ?? '') : value.name);
     setPhone(value === 'new' ? '+91 ' : value.phone_number);
-    setRelationship(value === 'new' ? '' : value.relationship ?? '');
-    setLinked(value === 'new' ? null : value.halo_user_id ?? null);
+    setRelationship(value === 'new' ? (preset?.circleName ?? '') : value.relationship ?? '');
+    setLinked(value === 'new' ? (preset?.haloUserId ?? null) : value.halo_user_id ?? null);
     setChooseMember(false);
     action.clear();
     pickAction.clear();
   };
+  const addedUserIds = new Set(contacts.map(item => item.halo_user_id).filter((id): id is number => id != null));
+  const circleGroups = circles
+    .map(circle => ({
+      id: circle.id,
+      name: circle.name,
+      members: circle.members.filter(member => member.user_id !== data?.me.id),
+    }))
+    .filter(group => group.members.length > 0);
 
   const pickFromPhone = () => {
     if (!contactsSupported) return;
@@ -148,10 +156,51 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
           leading={<Avatar name={item.name} />} onPress={() => openEditor(item)} />,
       )}</Section> : <Quiet>No emergency contacts added yet.</Quiet>}
       <Button label="Add contact" icon="add" onPress={() => openEditor('new')} />
+      {circleGroups.length ? (
+        <Section title="Add from your Circles">
+          <Quiet style={styles.note}>Pick someone from a Circle to pre-fill and link them for in-app SOS alerts.</Quiet>
+          {circleGroups.map(group => (
+            <View key={group.id} style={styles.circleGroup}>
+              <Strong style={styles.circleGroupTitle}>{group.name}</Strong>
+              <View style={styles.circleGroupCard}>
+                {group.members.map(member => {
+                  const alreadyAdded = addedUserIds.has(member.user_id);
+                  return (
+                    <Row
+                      key={`${group.id}-${member.user_id}`}
+                      title={member.name || 'Circle member'}
+                      detail={alreadyAdded ? 'Already in emergency contacts' : 'Tap to add & link'}
+                      leading={<Avatar name={member.name} />}
+                      trailing={alreadyAdded ? <Icon name="checkmark-circle" tint="#167262" size={18} /> : undefined}
+                      onPress={alreadyAdded ? undefined : () => openEditor('new', {
+                        name: member.name || '',
+                        haloUserId: member.user_id,
+                        circleName: group.name,
+                      })}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </Section>
+      ) : null}
       <Row title={pin ? 'Change SOS PIN' : 'Set SOS PIN'} detail={isDemo && pin === '1234' ? 'Demo PIN is 1234' : 'Protect SOS cancellation'}
         leading={<Quiet>●●●●</Quiet>} onPress={() => { setPinForm(true); setCurrentPin(''); setNextPin(''); setConfirmPin(''); }} />
     </>}
   </Page>;
 }
 
-const styles = StyleSheet.create({ note: { paddingBottom: 10 }, group: { gap: 10 }, });
+const styles = StyleSheet.create({
+  note: { paddingBottom: 10 },
+  group: { gap: 10 },
+  circleGroup: { gap: 6, marginTop: 4 },
+  circleGroupTitle: { fontSize: 13.5, paddingHorizontal: 2 },
+  circleGroupCard: {
+    backgroundColor: '#FFFCFA',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    paddingHorizontal: 13,
+  },
+});
