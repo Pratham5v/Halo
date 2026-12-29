@@ -173,7 +173,6 @@ export function TravelNearbyScreen() {
         <View style={styles.titleBlock}>
           <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>TRAVEL TOOLS</Text>
           <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Nearby places.</Text>
-          <Quiet style={styles.lede}>Find a useful stop near you or along your route.</Quiet>
         </View>
 
         <View style={styles.filterRow}>

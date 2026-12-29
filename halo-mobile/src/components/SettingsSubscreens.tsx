@@ -45,7 +45,7 @@ export function PinSettings({
 
   return (
     <Page onBack={action.busy ? undefined : onBack} headerTitle="SOS PIN">
-      <Copy>By default, you can cancel an SOS with a simple confirmation. Turn this on if you want a 4-digit PIN required.</Copy>
+      <Copy>Require a 4-digit PIN to cancel an SOS.</Copy>
       <Notice text={action.error} />
 
       <Pressable
@@ -130,9 +130,7 @@ export function DuressPinSettings({
 
   return (
     <Page onBack={action.busy ? undefined : onBack} headerTitle={duressPin ? 'Duress PIN' : 'Set Duress PIN'}>
-      <Copy>
-        An optional second 4-digit PIN. Entering it on the SOS screen looks like a normal cancel on this phone, while silently keeping your alert and location active for your circle.
-      </Copy>
+      <Copy>Looks like a normal cancel, while silently keeping your alert and location active.</Copy>
       <View style={styles.noticeCard}>
         <Strong style={{ fontSize: 13.5, color: color.lilacText }}>
           {duressPin ? 'Duress PIN is enabled' : 'How it protects you'}
@@ -207,7 +205,7 @@ export function QuickMessagesSettings({
 
   return (
     <Page onBack={action.busy ? undefined : onBack} headerTitle="Quick messages">
-      <Copy>One-tap messages shown above your chat while an SOS is active.</Copy>
+      <Copy>One-tap replies during an SOS.</Copy>
       <Notice text={action.error} />
       <Section title={`Your messages (${items.length}/8)`} panel>
         {items.length ? items.map((msg, index) => (
@@ -271,7 +269,7 @@ export function PhoneVisibilitySettings({
 
   return (
     <Page onBack={action.busy ? undefined : onBack} headerTitle="Phone visibility">
-      <Copy>Choose which Circles can see your phone number so members can call you if a check-in is missed.</Copy>
+      <Copy>Only selected Circles can see your number.</Copy>
       <Notice text={action.error} />
       {!hasPhone ? (
         <View style={styles.noticeCard}>
@@ -411,9 +409,7 @@ export function TravelColorSettings({ onBack }: { onBack: () => void }) {
 
   return (
     <Page onBack={onBack} headerTitle="Travel colour">
-      <Copy>
-        Choose the accent palette used across Travel Mode. You can compare Halo Violet with Dusk Indigo live.
-      </Copy>
+      <Copy>Accent palette for Travel Mode.</Copy>
 
       <Section title="Palette" panel>
         {TRAVEL_COLOR_OPTIONS.map((option, index) => {

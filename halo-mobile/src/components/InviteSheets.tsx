@@ -181,7 +181,7 @@ export function InviteSheet({
               </View>
             ) : (
               <View style={styles.form}>
-                <Copy>Share a single-use QR code or link with someone you trust.</Copy>
+                <Copy>Share a QR code or link with someone you trust.</Copy>
                 <Button
                   label="Create QR & invite link"
                   icon="person-add-outline"

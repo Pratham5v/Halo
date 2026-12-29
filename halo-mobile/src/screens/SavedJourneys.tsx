@@ -36,7 +36,6 @@ export function SavedJourneys() {
     <Page onBack={back} headerTitle="Saved journeys" onRefresh={() => void refresh()} refreshing={refreshing} footer={<Dock>
       <Button label="New saved journey" icon="add" onPress={() => router.push('/save-journey')} />
     </Dock>}>
-      <Copy>Choose a journey to plan, or edit and remove defaults.</Copy>
       <SessionNotice />
       {data?.trips.length ? <View style={styles.list}>
         {data.trips.map(trip => (
@@ -202,7 +201,6 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
       <Button label={trip ? 'Save changes' : 'Save journey'} icon="checkmark" busy={action.busy}
         disabled={!from || !to || !durationValid || !graceValid || !hasName} onPress={save} />
     </Dock>}>
-      <Copy>Keep the places and defaults you use often.</Copy>
       <View style={styles.list}>
         <Row title="From" detail={from ? from.place?.address && from.place.address !== from.label ? `${from.label} · ${from.place.address}` : from.label : 'Choose a starting point'}
           leading={<Icon name="radio-button-on" tint={seasonal.accent} size={18} />} onPress={() => setPicker('from')} />

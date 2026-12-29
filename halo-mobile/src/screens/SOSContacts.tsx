@@ -167,7 +167,6 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
           setPinForm(false);
         })} />
     </> : <>
-      <Copy>Manage who you’d contact in an emergency.</Copy>
       {contacts.length ? <Section title="Your contacts" panel>{contacts.map(item =>
         <Row key={item.id} title={item.name} detail={item.halo_user_id ? 'Linked to Halo' : item.phone_number}
           leading={<Avatar name={item.name} />} onPress={() => openEditor(item)} />,

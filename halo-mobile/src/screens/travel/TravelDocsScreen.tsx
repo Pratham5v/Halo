@@ -81,9 +81,7 @@ export function TravelDocsScreen() {
             {docs.length} OF {TRIP_DOC_SLOTS.length} SAVED
           </Text>
           <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Trip docs.</Text>
-          <Quiet style={styles.lede}>
-            Keep key screenshots handy for immigration or check-in — stored only on this phone and cleared when your trip ends.
-          </Quiet>
+          <Quiet style={styles.lede}>On this phone only · cleared when your trip ends.</Quiet>
         </View>
 
         <Notice text={error} />

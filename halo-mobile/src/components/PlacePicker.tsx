@@ -15,7 +15,7 @@ import {
 } from '../user-preferences';
 import { PinDropMap } from './RealJourneyMap';
 import { SavePlaceSheet } from './SavePlaceSheet';
-import { Button, color, Copy, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong } from './ui';
+import { Button, color, Dock, Field, Icon, Notice, Page, Quiet, Row, Strong } from './ui';
 
 import { s, sf } from '../layout';
 export type JourneyStop = { label: string; place: Place | null; current?: boolean };
@@ -183,7 +183,6 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
   return (
     <Page onBack={manual ? () => setManual(false) : onBack} headerTitle={origin ? 'Starting point' : 'Destination'} footer={manual ? <Dock><Button label={presetLabel ? `Save as ${presetLabel}` : 'Use this place'} icon="arrow-forward"
       disabled={!manualName.trim()} onPress={() => void confirmManual()} /></Dock> : undefined}>
-      <Copy>{manual ? 'Use a name you’ll recognize.' : 'Search for a place or address.'}</Copy>
 
       {presetLabel ? (
         <View style={styles.presetBanner}>

@@ -131,9 +131,7 @@ export function TravelPlacesScreen() {
         <View style={styles.titleBlock}>
           <Text maxFontSizeMultiplier={1.12} style={styles.eyebrow}>PRIVATE TO THIS TRIP</Text>
           <Text maxFontSizeMultiplier={1.1} style={styles.headline}>My places.</Text>
-          <Quiet style={styles.lede}>
-            Your hotel, hostel or a relative’s place — saved offline and cleared when your trip ends.
-          </Quiet>
+          <Quiet style={styles.lede}>Saved offline · cleared when your trip ends.</Quiet>
         </View>
 
         <View style={styles.listPanel}>

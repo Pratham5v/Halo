@@ -389,9 +389,6 @@ function TravelPrepareForm() {
           <Text maxFontSizeMultiplier={1.1} style={styles.headline}>
             {scope === 'abroad' ? `${destinationPlace.name}, sorted.` : 'A few days away.'}
           </Text>
-          <Quiet style={styles.lede}>
-            Tap any place or stop to plan your trip.
-          </Quiet>
         </View>
 
         <View style={styles.scopeRow}>

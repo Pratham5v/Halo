@@ -119,7 +119,6 @@ export function ProfileSettings({
   if (section === 'details') {
     return (
       <Page onBack={action.busy ? undefined : () => { setSection('overview'); action.clear(); }} headerTitle="Personal details">
-        <Copy>Update how your Circles and emergency contacts reach you.</Copy>
         <Notice text={action.error} />
         <Field label="First name" value={firstName} onChangeText={setFirstName} maxLength={40} placeholder="e.g. Maya" />
         <Field label="Last name (optional)" value={lastName} onChangeText={setLastName} maxLength={40} placeholder="e.g. Rao" />
@@ -143,7 +142,7 @@ export function ProfileSettings({
   if (section === 'medical') {
     return (
       <Page onBack={action.busy ? undefined : () => { setSection('overview'); action.clear(); }} headerTitle="Medical ID">
-        <Copy>Kept private on this device and shown only if you share your Medical ID during an SOS.</Copy>
+        <Copy>Stored on this device only · shared only during SOS.</Copy>
         <Notice text={action.error} />
         <View style={{ gap: 8 }}>
           <Strong>Blood type</Strong>
@@ -184,7 +183,6 @@ export function ProfileSettings({
 
   return (
     <Page onBack={onBack} headerTitle="Profile & ID">
-      <Copy>View or update your details and Medical ID.</Copy>
       <Notice text={action.error} />
 
       <Section title="Photo & avatar">

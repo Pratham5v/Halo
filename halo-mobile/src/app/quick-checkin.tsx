@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySharingPicker';
-import { Button, color, Copy, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
+import { Button, color, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
 import { s } from '../layout';
@@ -64,7 +64,6 @@ export default function QuickCheckin() {
   };
   return (
     <Page onBack={back} headerTitle="Quick check-in" footer={<Dock><Notice text={action.error} /><Button label="Start check-in" onPress={start} busy={action.busy} disabled={!circle || !valid} /></Dock>}>
-      <Copy>Choose when you’ll check in and who should hear from you.</Copy>
       <Section title="Check in after">
         <View style={styles.options}>
           {[15, 30, 60].map(value => (
