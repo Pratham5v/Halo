@@ -1,15 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { JourneySummary } from '../api';
 import { BreathingDot, BreathingRing } from '../components/Motion';
+import { ScreenshotShareSheet } from '../components/ScreenshotShareSheet';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
 import { s, sf, useResponsiveLayout } from '../layout';
+import { hapticTap } from '../haptics';
+import { fromJourney, fromJourneySummary, useJourneyScreenshotListener, type ShareableJourney } from '../journey-share';
 import { useSeasonalTheme } from '../seasonal-theme';
-import { formatTime } from '../session';
+import { formatTime, useSession } from '../session';
 
 const tones = {
   normal: { surface: '#EEE6FA', ink: '#532C73' },
@@ -20,9 +24,40 @@ const tones = {
 export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing, children }: {
   journey: JourneySummary; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
 }) {
+  const { api } = useSession();
   const seasonal = useSeasonalTheme();
   const { short, compact } = useResponsiveLayout();
   const [now, setNow] = useState(Date.now);
+  const [focused, setFocused] = useState(false);
+  const [screenshotOpen, setScreenshotOpen] = useState(false);
+  const [enrichedTrip, setEnrichedTrip] = useState<ShareableJourney | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useJourneyScreenshotListener(
+    focused && Boolean(api && (journey.status === 'active' || journey.status === 'overdue') && !screenshotOpen),
+    () => {
+      hapticTap();
+      setEnrichedTrip(null);
+      setScreenshotOpen(true);
+    },
+  );
+
+  useEffect(() => {
+    if (!screenshotOpen || !api) return;
+    let current = true;
+    void api.journey(journey.id)
+      .then(detail => {
+        if (current) setEnrichedTrip(fromJourney(detail));
+      })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [api, journey.id, screenshotOpen]);
   useEffect(() => {
     if (journey.status !== 'active') return;
     const interval = setInterval(() => setNow(Date.now()), 15_000);
@@ -94,6 +129,11 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
       {children}
       <SessionNotice />
     </View>
+    <ScreenshotShareSheet
+      visible={screenshotOpen}
+      trip={enrichedTrip ?? fromJourneySummary(journey)}
+      onClose={() => setScreenshotOpen(false)}
+    />
   </View>;
 }
 

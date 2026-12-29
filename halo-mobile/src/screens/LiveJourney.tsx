@@ -1,17 +1,20 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { requireOptionalNativeModule } from 'expo';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
 import { hapticSafe, hapticStart, hapticTap } from '../haptics';
+import { fromJourney, shareTripContent, useJourneyScreenshotListener } from '../journey-share';
 import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useSession } from '../session';
 import { FloatingSOS } from '../components/FloatingSOS';
 import { BreathingDot } from '../components/Motion';
+import { ScreenshotShareSheet } from '../components/ScreenshotShareSheet';
 import { JourneyMap } from '../components/RouteArt';
 import { RealJourneyMap } from '../components/RealJourneyMap';
 import { AvatarStack, Button, color, Dock, Icon, Quiet, Strong } from '../components/ui';
@@ -31,20 +34,34 @@ export function LiveJourney({
   const { api } = useSession();
   const seasonal = useSeasonalTheme();
   const [sharingLink, setSharingLink] = useState(false);
+  const [screenshotOpen, setScreenshotOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [clock, setClock] = useState(Date.now);
+  const shareable = fromJourney(trip);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useJourneyScreenshotListener(
+    focused && Boolean(api && (trip.status === 'active' || trip.status === 'overdue') && !screenshotOpen && !sharingLink),
+    () => {
+      hapticTap();
+      setScreenshotOpen(true);
+    },
+  );
 
   const shareTrackingLink = () => {
     if (!api || sharingLink) return;
     setSharingLink(true);
     void api
-      .createShareLink(trip.id, trip.live_recipients.length > 0)
+      .createShareLink(trip.id, shareable.include_location)
       .then(async ({ share_url }) => {
         hapticStart();
-        const dest = trip.saved_trip?.destination_label ?? 'my destination';
-        await Share.share({
-          message: `Track my Halo trip to ${dest} (link expires automatically when I arrive): ${share_url}`,
-          url: share_url,
-        });
+        await shareTripContent(shareable, share_url);
       })
       .catch(() => undefined)
       .finally(() => setSharingLink(false));
@@ -171,6 +188,11 @@ export function LiveJourney({
         {error}
         <Button label="I’ve arrived" icon="checkmark" busy={busy} onPress={() => { hapticSafe(); onArrive(); }} style={styles.arrive} />
       </Dock>
+      <ScreenshotShareSheet
+        visible={screenshotOpen}
+        trip={shareable}
+        onClose={() => setScreenshotOpen(false)}
+      />
     </SafeAreaView>
   );
 }
