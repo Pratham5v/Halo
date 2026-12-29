@@ -7,7 +7,7 @@ import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
-import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary } from '../components/JourneySharingPicker';
 import { SlidingPill } from '../components/Motion';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SavePlaceSheet } from '../components/SavePlaceSheet';
@@ -279,35 +279,48 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         {circle ? <Quiet>Halo alerts {circle.name} if you miss the <Strong>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} check-in deadline.</Quiet> : null}
       </View>
 
-      <View style={styles.sharing}>
+      <Pressable
+        accessibilityRole={canChangeSharing ? 'button' : undefined}
+        disabled={!canChangeSharing}
+        onPress={() => setEditor('sharing')}
+        style={({ pressed }) => [styles.sharing, canChangeSharing && pressed && { opacity: 0.78 }]}
+      >
         <AvatarStack names={people} />
         <View style={styles.sharingText}>
-          <Strong>{circle?.name ?? 'Choose a circle'}</Strong>
-          <Quiet>{formatSharingSummary({ circle, ownerId, selectedMemberIds, extraPeople, extraRecipientIds, shareRoute, hasCircles: circles.length > 0 })}</Quiet>
+          <Strong numberOfLines={1}>{circle?.name ?? 'Choose a circle'}</Strong>
+          <Quiet numberOfLines={1} ellipsizeMode="tail">
+            {formatSharingSummary({ circle, ownerId, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: circles.length > 0 })}
+          </Quiet>
         </View>
-        {canChangeSharing ? <Button label={editor === 'sharing' ? 'Done' : circle ? 'Change' : 'Choose'} variant="link" style={styles.change}
-          onPress={() => toggleEditor('sharing')} /> : !circle ? <Button label="Circles" variant="link" style={styles.change}
-          onPress={() => {
-            savePlanDraft(draftKey, {
-              tripId,
-              circleId,
-              mode,
-              plate,
-              selectedCircle,
-              selectedMemberIds,
-              extraRecipientIds,
-              shareRoute,
-              grace,
-              eta,
-              from,
-              to,
-            });
-            setPlanReturnTarget(draftKey);
-            router.navigate('/circles');
-          }} /> : null}
-      </View>
-      {editor === 'sharing' && canChangeSharing ? (
-        <JourneySharingPicker
+        {canChangeSharing ? (
+          <Strong style={{ color: color.violet, fontSize: sf(14), paddingHorizontal: s(4) }}>
+            {circle ? 'Change' : 'Choose'}
+          </Strong>
+        ) : !circle ? (
+          <Button label="Circles" variant="link" style={styles.change}
+            onPress={() => {
+              savePlanDraft(draftKey, {
+                tripId,
+                circleId,
+                mode,
+                plate,
+                selectedCircle,
+                selectedMemberIds,
+                extraRecipientIds,
+                shareRoute,
+                grace,
+                eta,
+                from,
+                to,
+              });
+              setPlanReturnTarget(draftKey);
+              router.navigate('/circles');
+            }} />
+        ) : null}
+      </Pressable>
+      {canChangeSharing ? (
+        <JourneySharingSheet
+          visible={editor === 'sharing'}
           circles={circles}
           selectedCircle={circle}
           ownerId={ownerId}
@@ -327,9 +340,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           onToggleExtra={userId => {
             setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
           }}
-          canDemoRoute={canDemoRoute}
-          shareRoute={shareRoute}
-          onChangeShareRoute={setShareRoute}
+          onClose={() => setEditor(null)}
         />
       ) : null}
 

@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
-import { buildExtraPeople, JourneySharingPicker } from '../components/JourneySharingPicker';
-import { Button, color, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
+import { buildExtraPeople, formatSharingSummary, JourneySharingSheet } from '../components/JourneySharingPicker';
+import { AvatarStack, Button, color, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
 import { s } from '../layout';
@@ -19,6 +19,7 @@ export default function QuickCheckin() {
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
   const [extraRecipientIds, setExtraRecipientIds] = useState<number[]>([]);
   const [note, setNote] = useState('');
+  const [sharingOpen, setSharingOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 20000);
@@ -85,26 +86,50 @@ export default function QuickCheckin() {
       </Section>
       <Section title="Share with">
         {circles.length && data ? (
-          <JourneySharingPicker
-            circles={circles}
-            selectedCircle={circle}
-            ownerId={data.me.id}
-            selectedMemberIds={selectedMemberIds}
-            extraPeople={extraPeople}
-            extraRecipientIds={extraRecipientIds}
-            onSelectCircle={id => {
-              setCircleId(id);
-              setSelectedMemberIds([]);
-              setExtraRecipientIds([]);
-            }}
-            onToggleMember={userId => {
-              setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
-            }}
-            onSelectWholeCircle={() => setSelectedMemberIds([])}
-            onToggleExtra={userId => {
-              setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
-            }}
-          />
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSharingOpen(true)}
+              style={({ pressed }) => [styles.sharingRow, pressed && { opacity: 0.78 }]}
+            >
+              <AvatarStack
+                names={[
+                  ...(circle?.members.filter(m => m.user_id !== data.me.id && (!selectedMemberIds.length || selectedMemberIds.includes(m.user_id))).map(m => m.name || 'Member') ?? []),
+                  ...extraPeople.filter(p => extraRecipientIds.includes(p.userId)).map(p => p.name),
+                ]}
+                size={34}
+              />
+              <View style={styles.sharingCopy}>
+                <Strong numberOfLines={1}>{circle?.name ?? 'Choose a circle'}</Strong>
+                <Quiet numberOfLines={1} ellipsizeMode="tail">
+                  {formatSharingSummary({ circle, ownerId: data.me.id, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: true })}
+                </Quiet>
+              </View>
+              <Strong style={styles.changeLabel}>Change</Strong>
+            </Pressable>
+            <JourneySharingSheet
+              visible={sharingOpen}
+              circles={circles}
+              selectedCircle={circle}
+              ownerId={data.me.id}
+              selectedMemberIds={selectedMemberIds}
+              extraPeople={extraPeople}
+              extraRecipientIds={extraRecipientIds}
+              onSelectCircle={id => {
+                setCircleId(id);
+                setSelectedMemberIds([]);
+                setExtraRecipientIds([]);
+              }}
+              onToggleMember={userId => {
+                setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+              }}
+              onSelectWholeCircle={() => setSelectedMemberIds([])}
+              onToggleExtra={userId => {
+                setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+              }}
+              onClose={() => setSharingOpen(false)}
+            />
+          </>
         ) : <Quiet>Add someone to a circle before starting a check-in.</Quiet>}
       </Section>
       <View style={styles.noteWrap}>
@@ -134,6 +159,9 @@ export default function QuickCheckin() {
 }
 
 const styles = StyleSheet.create({
+  sharingRow: { flexDirection: 'row', alignItems: 'center', gap: s(11), borderWidth: 1, borderColor: color.line, borderRadius: s(15), backgroundColor: '#FFFCFA', paddingHorizontal: s(12), paddingVertical: s(10), minHeight: s(58) },
+  sharingCopy: { flex: 1, minWidth: 0, gap: 1 },
+  changeLabel: { color: color.violet, fontSize: 14, paddingHorizontal: s(4) },
   options: { flexDirection: 'row', gap: s(8) },
   option: { flex: 1, minHeight: s(48), borderWidth: 1, borderColor: color.line, borderRadius: s(24), alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: color.violet, borderColor: color.violet },

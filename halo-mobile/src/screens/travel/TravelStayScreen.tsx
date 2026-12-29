@@ -16,7 +16,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { scheduleCheckinReminder } from '../../checkin-notifications';
 import type { Place } from '../../api';
-import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary } from '../../components/JourneySharingPicker';
 import {
   TravelGlyph,
   TravelHeader,
@@ -374,18 +374,19 @@ export function TravelStayScreen() {
             <Strong style={{ fontSize: 14 }}>
               {primaryCircle ? primaryCircle.name : 'Choose a circle'}
             </Strong>
-            <Quiet style={{ fontSize: 12.5 }}>
+            <Quiet numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: 12.5 }}>
               {primaryCircle && data
                 ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
                 : 'Uses your Halo live Journey tracker once a circle is added'}
             </Quiet>
           </View>
           {personalCircles.length > 0 ? (
-            <Strong style={{ fontSize: 13, color: color.violet }}>{sharingOpen ? 'Done' : 'Change'}</Strong>
+            <Strong style={{ fontSize: 13, color: color.violet }}>Change</Strong>
           ) : null}
         </Pressable>
-        {sharingOpen && data && personalCircles.length > 0 ? (
-          <JourneySharingPicker
+        {data && personalCircles.length > 0 ? (
+          <JourneySharingSheet
+            visible={sharingOpen}
             circles={personalCircles}
             selectedCircle={primaryCircle}
             ownerId={data.me.id}
@@ -404,6 +405,7 @@ export function TravelStayScreen() {
             onToggleExtra={userId => {
               setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
             }}
+            onClose={() => setSharingOpen(false)}
           />
         ) : null}
 
