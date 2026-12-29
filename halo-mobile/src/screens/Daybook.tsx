@@ -83,8 +83,13 @@ function DaybookContent() {
   const openActive = () => { if (active) router.push({ pathname: '/journey/[id]', params: { id: active.id } }); };
   const startDock = data && (trip || active) ? <Dock aboveTabs>
     <Notice text={depart.action.error} />
-    <Button label={active ? 'Open journey' : 'Start journey'} icon="arrow-forward" busy={depart.action.busy}
-      onPress={() => active ? openActive() : trip && depart.start(trip, eta)} />
+    <Button
+      label={active ? 'Open journey' : 'Start journey'}
+      icon="arrow-forward"
+      busy={depart.action.busy}
+      festiveTrim={seasonal.isChristmas}
+      onPress={() => active ? openActive() : trip && depart.start(trip, eta)}
+    />
   </Dock> : null;
 
   const modePill = !employee && data ? (

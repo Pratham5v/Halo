@@ -148,6 +148,200 @@ export const FestiveSnow = memo(function FestiveSnow({
   );
 });
 
+// Balanced, warm festive top garland: smooth organic evergreen swag, two clean holly-and-berry bows
+// at the anchor peaks, and softly glowing warm champagne-gold fairy lights on ONE shared clock.
+type GarlandLight = {
+  xPct: number;
+  y: number;
+  phase: number;
+  size: number;
+};
+
+const GARLAND_LIGHTS: GarlandLight[] = [
+  { xPct: 7, y: 12, phase: 0.0, size: 5.2 },
+  { xPct: 19, y: 16, phase: 0.32, size: 4.8 },
+  { xPct: 37, y: 14, phase: 0.64, size: 4.8 },
+  { xPct: 50, y: 18, phase: 0.16, size: 5.6 },
+  { xPct: 63, y: 14, phase: 0.48, size: 4.8 },
+  { xPct: 81, y: 16, phase: 0.8, size: 4.8 },
+  { xPct: 93, y: 12, phase: 0.22, size: 5.2 },
+];
+
+function GarlandLightDot({ spec, pulse }: { spec: GarlandLight; pulse: SharedValue<number> }) {
+  const animStyle = useAnimatedStyle(() => {
+    const wave = 0.5 + 0.5 * Math.sin((pulse.get() + spec.phase) * Math.PI * 2);
+    return { opacity: 0.66 + 0.34 * wave };
+  });
+  const halo = spec.size * 3.1;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: `${spec.xPct}%`,
+          top: spec.y,
+          width: halo,
+          height: halo,
+          marginLeft: -halo / 2,
+          marginTop: -halo / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        animStyle,
+      ]}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          width: halo,
+          height: halo,
+          borderRadius: halo / 2,
+          backgroundColor: 'rgba(244, 204, 110, 0.38)',
+        }}
+      />
+      <View
+        style={{
+          width: spec.size,
+          height: spec.size + 1.4,
+          borderRadius: spec.size / 2,
+          backgroundColor: '#FFF1C6',
+          borderWidth: 0.6,
+          borderColor: 'rgba(220, 178, 86, 0.85)',
+        }}
+      />
+    </Animated.View>
+  );
+}
+
+function HollyBow({ x, y }: { x: number; y: number }) {
+  return (
+    <G transform={`translate(${x}, ${y})`}>
+      {/* Soft rounded evergreen holly leaves */}
+      <Path d="M0 0 C-7 -6, -14 -4, -15 2 C-10 4, -4 3, 0 0 Z" fill="#1F563F" />
+      <Path d="M0 0 C7 -6, 14 -4, 15 2 C10 4, 4 3, 0 0 Z" fill="#2E7155" />
+      <Path d="M0 0 C-4 5, -8 8, -10 10 C-5 9, -2 5, 0 0 Z" fill="#256248" />
+      <Path d="M0 0 C4 5, 8 8, 10 10 C5 9, 2 5, 0 0 Z" fill="#1F563F" />
+      {/* Tiny crimson berry cluster */}
+      <Circle cx={0} cy={0.5} r={2.3} fill={CHRISTMAS_PALETTE.berry} />
+      <Circle cx={-2.8} cy={2.1} r={1.7} fill="#CE4754" />
+      <Circle cx={2.8} cy={2.1} r={1.7} fill={CHRISTMAS_PALETTE.berry} />
+    </G>
+  );
+}
+
+export const FestiveGarland = memo(function FestiveGarland() {
+  const focused = useIsScreenFocused();
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (!focused) {
+      cancelAnimation(pulse);
+      return;
+    }
+    pulse.set(
+      withRepeat(
+        withTiming(1, {
+          duration: 3800,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.System,
+        }),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(pulse);
+  }, [focused, pulse]);
+
+  return (
+    <View pointerEvents="none" accessible={false} style={garlandStyles.wrap}>
+      <Svg width="100%" height={26} viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden>
+        {/* Soft continuous warm-pine 3-swag cord */}
+        <Path
+          d="M-2 5 Q54 20 112 7 Q200 24 288 7 Q346 20 402 5"
+          fill="none"
+          stroke="#274E3E"
+          strokeOpacity={0.62}
+          strokeWidth={1.6}
+          strokeLinecap="round"
+        />
+        {/* Delicate gold thread tucked right under the cord */}
+        <Path
+          d="M-2 6 Q54 21 112 8 Q200 25 288 8 Q346 21 402 6"
+          fill="none"
+          stroke={CHRISTMAS_PALETTE.gold}
+          strokeOpacity={0.48}
+          strokeWidth={0.9}
+          strokeLinecap="round"
+        />
+        {/* Two symmetrical holly-and-berry bows at the swag anchor peaks */}
+        <HollyBow x={112} y={7.5} />
+        <HollyBow x={288} y={7.5} />
+        {/* Tiny matte gold bauble dots nestled along the side swags */}
+        <Circle cx={52} cy={13.5} r={2.2} fill={CHRISTMAS_PALETTE.gold} />
+        <Circle cx={348} cy={13.5} r={2.2} fill={CHRISTMAS_PALETTE.gold} />
+      </Svg>
+      {GARLAND_LIGHTS.map((spec, idx) => (
+        <GarlandLightDot key={idx} spec={spec} pulse={pulse} />
+      ))}
+    </View>
+  );
+});
+
+// Warm, crafted interior botanical corner trim for the primary Burgundy `Start journey →` button.
+// Clean rounded holly leaves & matte gold/crimson baubles tucked neatly into each upper corner.
+export const FestiveButtonTrim = memo(function FestiveButtonTrim() {
+  return (
+    <View pointerEvents="none" accessible={false} style={garlandStyles.buttonTrim}>
+      <Svg width="100%" height={30} viewBox="0 0 340 30" preserveAspectRatio="none" aria-hidden>
+        {/* Subtle top warm satin highlight */}
+        <Path d="M0 0 H340 V4 Q170 8 0 4 Z" fill="rgba(255, 224, 158, 0.14)" />
+        {/* Left corner rounded holly cluster + warm gold & crimson baubles */}
+        <G>
+          <Path d="M-2 -1 C12 2, 24 8, 28 18 C16 17, 4 12, -2 -1 Z" fill="#1D503A" />
+          <Path d="M8 -2 C24 -1, 38 4, 46 13 C33 14, 19 9, 8 -2 Z" fill="#2B6B4F" />
+          <Path d="M-1 6 C8 12, 14 19, 16 26 C6 24, 0 18, -1 6 Z" fill="#255D45" />
+          <Circle cx={18} cy={11} r={4.0} fill={CHRISTMAS_PALETTE.gold} />
+          <Circle cx={16.6} cy={9.6} r={1.2} fill="#FFF7DC" />
+          <Circle cx={34} cy={8.5} r={3.1} fill={CHRISTMAS_PALETTE.berry} />
+          <Circle cx={33} cy={7.5} r={0.9} fill="#EE9AA3" />
+          <Circle cx={26} cy={15.5} r={2.2} fill="#FFF1C6" opacity={0.9} />
+        </G>
+        {/* Right corner mirrored holly cluster + warm gold & crimson baubles */}
+        <G>
+          <Path d="M342 -1 C328 2, 316 8, 312 18 C324 17, 336 12, 342 -1 Z" fill="#1D503A" />
+          <Path d="M332 -2 C316 -1, 302 4, 294 13 C307 14, 321 9, 332 -2 Z" fill="#2B6B4F" />
+          <Path d="M341 6 C332 12, 326 19, 324 26 C334 24, 340 18, 341 6 Z" fill="#255D45" />
+          <Circle cx={322} cy={11} r={4.0} fill={CHRISTMAS_PALETTE.gold} />
+          <Circle cx={320.6} cy={9.6} r={1.2} fill="#FFF7DC" />
+          <Circle cx={306} cy={8.5} r={3.1} fill={CHRISTMAS_PALETTE.berry} />
+          <Circle cx={305} cy={7.5} r={0.9} fill="#EE9AA3" />
+          <Circle cx={314} cy={15.5} r={2.2} fill="#FFF1C6" opacity={0.9} />
+        </G>
+      </Svg>
+    </View>
+  );
+});
+
+const garlandStyles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 26,
+    zIndex: 0,
+  },
+  buttonTrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 30,
+    zIndex: 0,
+  },
+});
+
 // Halo's signature seasonal touch: a tiny tilted Santa hat on the map avatar pin.
 export const FestiveSantaHat = memo(function FestiveSantaHat({
   size = 24,

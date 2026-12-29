@@ -371,9 +371,9 @@ export function DaybookRealMap({
                 id="daybook-route-glow"
                 style={{
                   lineColor: CHRISTMAS_PALETTE.gold,
-                  lineWidth: 16,
-                  lineBlur: 6,
-                  lineOpacity: seasonal.isChristmas ? 0.34 : 0,
+                  lineWidth: 22,
+                  lineBlur: 9,
+                  lineOpacity: seasonal.isChristmas ? 0.46 : 0,
                   lineCap: 'round',
                   lineJoin: 'round',
                 }}
@@ -444,8 +444,8 @@ export function DaybookRealMap({
           <Defs>
             <LinearGradient id="daybook-real-fade" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={seasonal.paper} stopOpacity={0.98} />
-              <Stop offset="26%" stopColor={seasonal.useFrostMap ? CHRISTMAS_PALETTE.mapGlow : '#DFD4FA'} stopOpacity={seasonal.useFrostMap ? 0.42 : 0.42} />
-              <Stop offset="48%" stopColor={seasonal.paper} stopOpacity={0} />
+              <Stop offset="28%" stopColor={seasonal.paper} stopOpacity={0.78} />
+              <Stop offset="50%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="86%" stopColor={seasonal.paper} stopOpacity={0} />
               <Stop offset="100%" stopColor={seasonal.paper} stopOpacity={0.24} />
             </LinearGradient>

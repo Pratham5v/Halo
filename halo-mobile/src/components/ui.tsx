@@ -8,6 +8,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import Svg, { Path, SvgXml } from 'react-native-svg';
 
 import { portraits } from '../avatars';
+import { FestiveButtonTrim, FestiveGarland } from './ChristmasDecor';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { hapticTap, hapticWarn } from '../haptics';
 import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
@@ -129,10 +130,11 @@ type ButtonProps = {
   icon?: IconName;
   busy?: boolean;
   disabled?: boolean;
+  festiveTrim?: boolean;
   style?: ViewStyle;
 };
 
-export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', icon, busy, disabled, festiveTrim = false, style }: ButtonProps) {
   const seasonal = useSeasonalTheme();
   const solid = variant === 'primary' || variant === 'danger';
   const tint = solid ? color.white : variant === 'link' ? seasonal.accent : color.ink;
@@ -163,6 +165,11 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
         style={({ pressed }) => [
           styleSheet.button,
           variant === 'primary' && { backgroundColor: seasonal.accent },
+          festiveTrim && variant === 'primary' && {
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(230, 196, 114, 0.44)',
+          },
           variant === 'danger' && { backgroundColor: color.red },
           variant === 'secondary' && { borderWidth: 1, borderColor: seasonal.isChristmas ? seasonal.accentBorder : '#BBA7C4' },
           variant === 'link' && { paddingHorizontal: 4 },
@@ -170,6 +177,7 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
           style,
         ]}
       >
+        {festiveTrim && variant === 'primary' ? <FestiveButtonTrim /> : null}
         {busy ? <ActivityIndicator color={tint} /> : icon && icon !== 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
         <Strong style={{ color: tint, fontSize: sf(16), textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>{label}</Strong>
         {!busy && icon === 'arrow-forward' ? <Icon name={icon} tint={tint} /> : null}
@@ -230,9 +238,13 @@ export function Page({
   const hasTrailingDot = Boolean(headerTitle && headerTitle.endsWith('.'));
   const headerBase = headerTitle && hasTrailingDot ? headerTitle.slice(0, -1) : headerTitle;
   const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
+  const showFestiveGarland =
+    seasonal.isChristmas &&
+    (showBrand || headerTitle === 'Circles.' || headerTitle === 'Inbox.' || headerTitle === 'You.');
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={[styleSheet.page, { backgroundColor: seasonal.paper }]}>
-      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, narrow && styleSheet.headerNarrow]}>
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, showFestiveGarland && styleSheet.headerFestive, narrow && styleSheet.headerNarrow]}>
+        {showFestiveGarland ? <FestiveGarland /> : null}
         <View style={styleSheet.brandGroup}>
           {onBack ? (
             <Pressable onPress={onBack} accessibilityLabel="Go back" accessibilityRole="button" style={styleSheet.back}>
@@ -398,6 +410,7 @@ const styleSheet = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   header: { paddingHorizontal: s(22), minHeight: s(64), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(10), position: 'relative', zIndex: 2 },
   headerCompact: { minHeight: s(54) },
+  headerFestive: { paddingTop: s(16), minHeight: s(74) },
   headerNarrow: { paddingHorizontal: s(18), minHeight: s(58), gap: s(8) },
   brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: s(4), zIndex: 2 },
   brand: { fontFamily: 'PlayfairDisplay_800ExtraBold', fontSize: sf(38), lineHeight: sf(46), color: color.ink, letterSpacing: -2 },

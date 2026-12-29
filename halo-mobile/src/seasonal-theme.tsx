@@ -5,25 +5,27 @@ import { Platform } from 'react-native';
 export type SeasonalThemeMode = 'auto' | 'christmas' | 'christmas_violet' | 'classic';
 
 // Cohesive seasonal palette tokens.
-// `christmas` uses deep winter indigo-plum + frosted lavender map so white dot snow pops.
-// `christmas_violet` keeps Halo's exact original #4720EA violet & #F1E8F5 map with the same minimal Christmas touches.
+// `christmas` uses the Velvet Mulled Berry / Burgundy palette + frosted lavender-blue map.
+// `christmas_violet` keeps Halo's exact original #4720EA violet & #F1E8F5 map with the same Christmas touches.
 export const CHRISTMAS_PALETTE = {
-  paper: '#FFF9F7',
+  paper: '#FFF8F6',
   surface: '#FFFDFA',
-  accent: '#3A2B66',       // Deep winter indigo-plum
-  accentDark: '#261C49',
-  accentSoft: '#EFEAF7',
-  accentBorder: '#D8CEE8',
-  gold: '#E6C472',         // Soft champagne gold (gliding sheen, arrival ring, sparkles, sleigh runners)
+  accent: '#7B265B',       // Velvet Mulled Berry / Burgundy
+  accentDark: '#631C48',
+  accentSoft: '#F5ECF2',
+  accentBorder: '#DFC6D6',
+  holly: '#2A6B4F',
+  hollyLight: '#3C7E62',
+  gold: '#E6C472',         // Soft champagne gold (gliding sheen, arrival ring, sparkles, baubles)
   goldInk: '#C89B3C',      // Higher-contrast warm gold for the tiny dot in halo. on light paper
   goldSoft: '#FBF3E1',
-  berry: '#B33A48',        // Reserved exclusively for tiny Santa hat & sleigh pack accent
-  line: '#E8DFEE',
-  mapBg: '#DAD7EA',        // Frosted dusk-lavender for `christmas`
-  mapGlow: '#E7E2F3',
-  mapPark: '#CCD7D5',
-  mapWater: '#BFC9E2',
-  logNight: '#261C49',
+  berry: '#B33A48',        // Reserved for tiny Santa hat, sleigh pack & garland baubles
+  line: '#E8DCE3',
+  mapBg: '#E4E2EF',        // Cool snowy lavender-blue mist
+  mapGlow: '#EAE7F2',
+  mapPark: '#D7DFDC',
+  mapWater: '#C8D1E6',
+  logNight: '#2C1532',     // Deep mulled-plum card for Your Halo log
 } as const;
 
 const STORAGE_KEY = 'halo.seasonal-theme.v1';
@@ -78,12 +80,12 @@ const defaultValue: SeasonalThemeContextValue = {
   isChristmas: activeByDefault,
   useFrostMap: activeByDefault,
   setMode: () => undefined,
-  paper: '#FFF9F7',
+  paper: activeByDefault ? CHRISTMAS_PALETTE.paper : '#FFF9F7',
   accent: activeByDefault ? CHRISTMAS_PALETTE.accent : '#4720EA',
   accentSoft: activeByDefault ? CHRISTMAS_PALETTE.accentSoft : '#F1ECF6',
   accentBorder: activeByDefault ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
   accentText: activeByDefault ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
-  cardBorder: activeByDefault ? '#E8DFEE' : '#E5DAEE',
+  cardBorder: activeByDefault ? '#E8DCE3' : '#E5DAEE',
   logNight: activeByDefault ? CHRISTMAS_PALETTE.logNight : '#231340',
   gold: CHRISTMAS_PALETTE.gold,
   goldInk: CHRISTMAS_PALETTE.goldInk,
@@ -115,12 +117,12 @@ export function SeasonalThemeProvider({ children }: { children: ReactNode }) {
     isChristmas,
     useFrostMap,
     setMode,
-    paper: '#FFF9F7',
+    paper: useFrostMap ? CHRISTMAS_PALETTE.paper : '#FFF9F7',
     accent: useFrostMap ? CHRISTMAS_PALETTE.accent : '#4720EA',
     accentSoft: useFrostMap ? CHRISTMAS_PALETTE.accentSoft : '#EEE6FA',
     accentBorder: useFrostMap ? CHRISTMAS_PALETTE.accentBorder : '#C9B7F1',
     accentText: useFrostMap ? CHRISTMAS_PALETTE.accentDark : '#4A319F',
-    cardBorder: useFrostMap ? '#E8DFEE' : '#E5DAEE',
+    cardBorder: useFrostMap ? '#E8DCE3' : '#E5DAEE',
     logNight: useFrostMap ? CHRISTMAS_PALETTE.logNight : '#231340',
     gold: CHRISTMAS_PALETTE.gold,
     goldInk: CHRISTMAS_PALETTE.goldInk,

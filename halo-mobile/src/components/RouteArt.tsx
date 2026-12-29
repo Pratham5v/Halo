@@ -170,7 +170,7 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
       {label ? <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg viewBox={`0 ${drawingTop} 390 ${drawingHeight}`} width="100%" height="100%" aria-hidden>
           {seasonal.isChristmas ? (
-            <Path d={route.path} fill="none" stroke={CHRISTMAS_PALETTE.gold} strokeOpacity={0.32} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={route.path} fill="none" stroke={CHRISTMAS_PALETTE.gold} strokeOpacity={0.38} strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" />
           ) : null}
           <Path d={route.path} fill="none" stroke="#FFFFFF" strokeWidth="10.5" strokeLinecap="round" strokeLinejoin="round" />
           <Path d={route.path} fill="none" stroke={routeInk} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
