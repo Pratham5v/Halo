@@ -354,7 +354,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
         'POST',
         body,
       ),
-    searchPlaces: (query: string) => request<Place[]>('/places/search/', 'POST', { query }),
+    searchPlaces: (query: string, near?: { latitude: number; longitude: number } | null) =>
+      request<Place[]>('/places/search/', 'POST', near ? { query, latitude: near.latitude, longitude: near.longitude } : { query }),
     resolveSharedLink: (url: string) =>
       request<{ resolved_url: string; title: string | null; latitude: number | null; longitude: number | null }>(
         '/places/resolve-link/',

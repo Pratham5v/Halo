@@ -47,6 +47,30 @@ export async function readSOSLocation(): Promise<SOSLocation> {
   return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, captured_at: new Date(timestamp).toISOString() };
 }
 
+/** Silently reads a coarse/cached coordinate when location permission is already granted. Never prompts. */
+export async function readQuietCoordinate(): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    const Location = await locationModule();
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (!permission.granted || !(await Location.hasServicesEnabledAsync())) return null;
+    const recent = await Location.getLastKnownPositionAsync({
+      maxAge: 10 * 60_000,
+      requiredAccuracy: 5000,
+    }).catch(() => null);
+    if (recent) {
+      return { latitude: recent.coords.latitude, longitude: recent.coords.longitude };
+    }
+    const { coords } = await within(
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low, mayShowUserSettingsDialog: false }),
+      2500,
+      'Location timed out.',
+    );
+    return { latitude: coords.latitude, longitude: coords.longitude };
+  } catch {
+    return null;
+  }
+}
+
 export async function findCurrentCoordinate(): Promise<{ latitude: number; longitude: number }> {
   const Location = await locationModule();
   const permission = await requestLocationPermission();

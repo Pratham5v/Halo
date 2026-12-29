@@ -19,6 +19,17 @@ OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 class SearchInput(serializers.Serializer):
     query = serializers.CharField(min_length=3, max_length=160)
+    latitude = serializers.FloatField(min_value=-90, max_value=90, required=False, allow_null=True)
+    longitude = serializers.FloatField(min_value=-180, max_value=180, required=False, allow_null=True)
+
+    def validate(self, attrs):
+        lat = attrs.get("latitude")
+        lon = attrs.get("longitude")
+        if (lat is None) != (lon is None):
+            raise serializers.ValidationError("Provide both latitude and longitude to bias search.")
+        if lat is not None and (not isfinite(lat) or not isfinite(lon)):
+            raise serializers.ValidationError("Provide valid coordinates.")
+        return attrs
 
 
 class NearbyInput(serializers.Serializer):
@@ -297,7 +308,20 @@ class PlaceSearchView(APIView):
         if not endpoint:
             raise PlaceSearchUnavailable()
 
-        params = urlencode({"q": search.validated_data["query"], "limit": 6, "lang": "en"})
+        lat = search.validated_data.get("latitude")
+        lon = search.validated_data.get("longitude")
+        has_bias = lat is not None and lon is not None
+        query_params = {
+            "q": search.validated_data["query"],
+            "limit": 15 if has_bias else 6,
+            "lang": "en",
+        }
+        if has_bias:
+            query_params["lat"] = f"{lat:.5f}"
+            query_params["lon"] = f"{lon:.5f}"
+            query_params["location_bias_scale"] = "0.25"
+
+        params = urlencode(query_params)
         upstream = Request(f"{endpoint}?{params}", headers={"Accept": "application/json", "User-Agent": "Halo/1.0"})
         try:
             with urlopen(upstream, timeout=7) as response:
@@ -307,8 +331,16 @@ class PlaceSearchView(APIView):
         except (URLError, TimeoutError, ValueError, KeyError, TypeError) as error:
             raise PlaceSearchUnavailable() from error
 
-        places = [place for feature in results[:6] if (place := normalize_place(feature)) is not None]
-        return Response(places)
+        normalized = [place for feature in results if (place := normalize_place(feature)) is not None]
+        if has_bias:
+            # Keep local metro/city results strictly ahead of distant global matches.
+            normalized.sort(
+                key=lambda item: (
+                    0 if _haversine_km(lat, lon, item["latitude"], item["longitude"]) <= 60 else 1,
+                    _haversine_km(lat, lon, item["latitude"], item["longitude"]),
+                )
+            )
+        return Response(normalized[:6])
 
 
 class NearbyPlacesView(APIView):

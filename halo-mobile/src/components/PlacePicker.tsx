@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Place } from '../api';
-import { findForegroundPlace, LocationPermissionError } from '../foreground-place';
+import { findForegroundPlace, LocationPermissionError, readQuietCoordinate } from '../foreground-place';
 import { useAction, useSession } from '../session';
 import {
   findMatchingSavedPlace,
@@ -26,6 +26,14 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
   const { api, data } = useSession();
   const userId = data?.me.id;
   const lookup = useAction();
+  const biasCoordRef = useRef<{ latitude: number; longitude: number } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void readQuietCoordinate().then(coord => {
+      if (active && coord) biasCoordRef.current = coord;
+    });
+    return () => { active = false; };
+  }, []);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[] | null>(null);
   const [located, setLocated] = useState<Place | null>(null);
@@ -144,7 +152,7 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
     setSettings(false);
     setLocated(null);
     setResults(null);
-    void lookup.run(async () => setResults(await api.searchPlaces(query.trim())));
+    void lookup.run(async () => setResults(await api.searchPlaces(query.trim(), biasCoordRef.current ?? located)));
   };
   const locate = () => {
     Keyboard.dismiss();
@@ -162,6 +170,15 @@ export function PlacePicker({ origin, allowRecurring = false, onChoose, onBack }
       }
     });
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !manual) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setManual(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [manual]);
 
   return (
     <Page onBack={manual ? () => setManual(false) : onBack} headerTitle={origin ? 'Starting point' : 'Destination'} footer={manual ? <Dock><Button label={presetLabel ? `Save as ${presetLabel}` : 'Use this place'} icon="arrow-forward"
