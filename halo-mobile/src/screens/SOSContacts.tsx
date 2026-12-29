@@ -5,11 +5,10 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import type { Circle, EmergencyContact } from '../api';
 import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong } from '../components/ui';
 import { useAction, useSession } from '../session';
-import { saveSOSPin } from '../sos-pin';
 
 import { s, sf } from '../layout';
 type Props = {
-  contacts: EmergencyContact[]; circles: Circle[]; pin: string | null; onPin: (pin: string) => void;
+  contacts: EmergencyContact[]; circles: Circle[];
   onChange: (contacts: EmergencyContact[]) => void; onBack: () => void;
 };
 
@@ -25,8 +24,8 @@ function normalizePickedNumber(raw?: string) {
   return cleaned;
 }
 
-export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }: Props) {
-  const { api, data, isDemo } = useSession();
+export function SOSContacts({ contacts, circles, onChange, onBack }: Props) {
+  const { api, data } = useSession();
   const action = useAction();
   const pickAction = useAction();
   const [editor, setEditor] = useState<EmergencyContact | 'new' | null>(null);
@@ -36,32 +35,23 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
   const [linked, setLinked] = useState<number | null>(null);
   const [chooseMember, setChooseMember] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const [pinForm, setPinForm] = useState(false);
-  const [currentPin, setCurrentPin] = useState('');
-  const [nextPin, setNextPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
   const members = [...new Map(circles.flatMap(circle => circle.members)
     .filter(member => member.user_id !== data?.me.id).map(member => [member.user_id, member])).values()];
   const contact = editor === 'new' ? undefined : editor ?? undefined;
   const normalize = phone.replace(/[()\s-]/g, '');
   const leaveEditor = () => { setEditor(null); setDeleteConfirm(false); action.clear(); pickAction.clear(); };
   useEffect(() => {
-    if (Platform.OS !== 'android' || (!editor && !pinForm)) return;
+    if (Platform.OS !== 'android' || !editor) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (action.busy) return true;
-      if (editor) {
-        setEditor(null);
-        setDeleteConfirm(false);
-        action.clear();
-        pickAction.clear();
-      } else if (pinForm) {
-        setPinForm(false);
-        action.clear();
-      }
+      setEditor(null);
+      setDeleteConfirm(false);
+      action.clear();
+      pickAction.clear();
       return true;
     });
     return () => sub.remove();
-  }, [editor, pinForm, action, pickAction]);
+  }, [editor, action, pickAction]);
   const openEditor = (value: EmergencyContact | 'new', preset?: { name: string; haloUserId: number; circleName?: string }) => {
     setEditor(value);
     setName(value === 'new' ? (preset?.name ?? '') : value.name);
@@ -108,7 +98,7 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
     });
   };
 
-  return <Page onBack={action.busy ? undefined : editor ? leaveEditor : pinForm ? () => { setPinForm(false); action.clear(); } : onBack} headerTitle={editor ? (contact ? 'Edit contact' : 'Add a contact') : pinForm ? 'SOS PIN' : 'Emergency contacts'}>
+  return <Page onBack={action.busy ? undefined : editor ? leaveEditor : onBack} headerTitle={editor ? (contact ? 'Edit contact' : 'Add a contact') : 'Emergency contacts'}>
     <Notice text={action.error || pickAction.error} />
     {editor ? <>
       {contactsSupported ? (
@@ -153,19 +143,6 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
         })} />
         <Button label="Keep contact" variant="link" onPress={() => setDeleteConfirm(false)} />
       </View> : <Button label="Remove contact" variant="link" onPress={() => setDeleteConfirm(true)} /> : null}
-    </> : pinForm ? <>
-      <Copy>Use four digits to cancel an SOS or confirm you’re safe on this device.</Copy>
-      {pin ? <Field label="Current PIN" value={currentPin} onChangeText={setCurrentPin} keyboardType="number-pad" maxLength={4} secureTextEntry /> : null}
-      <Field label="New PIN" value={nextPin} onChangeText={setNextPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
-      <Field label="Confirm new PIN" value={confirmPin} onChangeText={setConfirmPin} keyboardType="number-pad" maxLength={4} secureTextEntry />
-      <Button label="Save PIN" busy={action.busy} disabled={!/^\d{4}$/.test(nextPin) || nextPin !== confirmPin || !data}
-        onPress={() => void action.run(async () => {
-          if (!data) return;
-          if (pin && currentPin !== pin) throw new Error('The current PIN is incorrect.');
-          await saveSOSPin(data.me.id, nextPin);
-          onPin(nextPin);
-          setPinForm(false);
-        })} />
     </> : <>
       {contacts.length ? <Section title="Your contacts" panel>{contacts.map(item =>
         <Row key={item.id} title={item.name} detail={item.halo_user_id ? 'Linked to Halo' : item.phone_number}
@@ -201,8 +178,6 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
           ))}
         </Section>
       ) : null}
-      <Row title={pin ? 'Change SOS PIN' : 'Set SOS PIN'} detail={isDemo && pin === '1234' ? 'Demo PIN is 1234' : 'Protect SOS cancellation'}
-        leading={<Quiet>●●●●</Quiet>} onPress={() => { setPinForm(true); setCurrentPin(''); setNextPin(''); setConfirmPin(''); }} />
     </>}
   </Page>;
 }

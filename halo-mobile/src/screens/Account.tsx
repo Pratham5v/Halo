@@ -233,8 +233,6 @@ function AccountContent() {
       <SOSContacts
         contacts={contacts}
         circles={data?.circles ?? []}
-        pin={pin}
-        onPin={setPin}
         onChange={next => { setContacts(next); void refresh(); }}
         onBack={() => setSubscreen(null)}
       />
