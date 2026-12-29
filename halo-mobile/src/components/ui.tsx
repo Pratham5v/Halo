@@ -238,12 +238,13 @@ export function Page({
   const hasTrailingDot = Boolean(headerTitle && headerTitle.endsWith('.'));
   const headerBase = headerTitle && hasTrailingDot ? headerTitle.slice(0, -1) : headerTitle;
   const compactHeader = !showBrand && !headerTitle && Boolean(onBack);
+  const subscreenHeader = Boolean(onBack) && Boolean(headerTitle);
   const showFestiveGarland =
     seasonal.isChristmas &&
     (showBrand || headerTitle === 'Circles.' || headerTitle === 'Inbox.' || headerTitle === 'You.');
   return (
     <SafeAreaView edges={onBack && !footer ? ['top', 'bottom'] : ['top']} style={[styleSheet.page, { backgroundColor: seasonal.paper }]}>
-      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, showFestiveGarland && styleSheet.headerFestive, narrow && styleSheet.headerNarrow]}>
+      <View style={[styleSheet.header, compactHeader && styleSheet.headerCompact, subscreenHeader && styleSheet.headerSubscreen, showFestiveGarland && styleSheet.headerFestive, narrow && styleSheet.headerNarrow]}>
         {showFestiveGarland ? <FestiveGarland /> : null}
         <View style={styleSheet.brandGroup}>
           {onBack ? (
@@ -257,7 +258,7 @@ export function Page({
               {brandAccessory}
             </>
           ) : headerTitle ? (
-            <Text maxFontSizeMultiplier={FONT_SCALE.display} style={[styleSheet.headerTitle, narrow && styleSheet.headerTitleNarrow]} numberOfLines={1}>
+            <Text accessibilityRole={subscreenHeader ? 'header' : undefined} maxFontSizeMultiplier={subscreenHeader ? FONT_SCALE.ui : FONT_SCALE.display} adjustsFontSizeToFit={subscreenHeader} minimumFontScale={0.85} style={[styleSheet.headerTitle, narrow && styleSheet.headerTitleNarrow, subscreenHeader && styleSheet.headerTitleSubscreen, subscreenHeader && narrow && styleSheet.headerTitleSubscreenNarrow]} numberOfLines={1}>
               {headerBase}
               {hasTrailingDot ? <Text maxFontSizeMultiplier={FONT_SCALE.display} style={{ color: seasonal.isChristmas ? seasonal.goldInk : color.violet }}>.</Text> : null}
             </Text>
@@ -410,6 +411,7 @@ const styleSheet = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   header: { paddingHorizontal: s(22), minHeight: s(64), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(10), position: 'relative', zIndex: 2 },
   headerCompact: { minHeight: s(54) },
+  headerSubscreen: { minHeight: s(58) },
   headerFestive: { paddingTop: s(16), minHeight: s(74) },
   headerNarrow: { paddingHorizontal: s(18), minHeight: s(58), gap: s(8) },
   brandGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: s(4), zIndex: 2 },
@@ -417,6 +419,8 @@ const styleSheet = StyleSheet.create({
   brandNarrow: { fontSize: sf(33), lineHeight: sf(40), letterSpacing: -1.6 },
   headerTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(34), lineHeight: sf(40), color: color.ink, letterSpacing: -1.4, flexShrink: 1 },
   headerTitleNarrow: { fontSize: sf(29), lineHeight: sf(35), letterSpacing: -1.2 },
+  headerTitleSubscreen: { fontSize: sf(26), lineHeight: sf(32), letterSpacing: -0.9 },
+  headerTitleSubscreenNarrow: { fontSize: sf(22), lineHeight: sf(28), letterSpacing: -0.6 },
   back: { minWidth: s(44), minHeight: s(44), alignItems: 'center', justifyContent: 'center', marginLeft: s(-10) },
   sos: { minWidth: s(84), minHeight: s(44), paddingHorizontal: s(18), borderRadius: s(22),
     alignItems: 'center', justifyContent: 'center', zIndex: 2,

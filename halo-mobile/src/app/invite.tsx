@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { InvitePreview } from '../api';
 import { expiryLabel, extractInviteCode } from '../components/InviteSheets';
-import { Avatar, Button, color, Copy, Loading, Notice, Page, Quiet, Strong, Title } from '../components/ui';
+import { Avatar, Button, color, Copy, Loading, Notice, Page, Quiet, Strong } from '../components/ui';
 import { errorMessage, useAction, useSession } from '../session';
 
 import { s } from '../layout';
@@ -45,8 +45,7 @@ export default function InviteLink() {
   };
 
   return (
-    <Page onBack={() => router.canGoBack() ? router.back() : router.replace('/circles')}>
-      <Title compact>Circle invitation</Title>
+    <Page onBack={() => router.canGoBack() ? router.back() : router.replace('/circles')} headerTitle="Circle invitation">
       {loading ? <Loading /> : !account ? (
         <View style={styles.card}>
           <Copy>Sign in to Halo to preview and accept this invitation.</Copy>

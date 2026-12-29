@@ -33,13 +33,10 @@ export function SavedJourneys() {
     });
   };
   return (
-    <Page onBack={back} onRefresh={() => void refresh()} refreshing={refreshing} footer={<Dock>
+    <Page onBack={back} headerTitle="Saved journeys" onRefresh={() => void refresh()} refreshing={refreshing} footer={<Dock>
       <Button label="New saved journey" icon="add" onPress={() => router.push('/save-journey')} />
     </Dock>}>
-      <View style={styles.heading}>
-        <Title compact>Saved journeys</Title>
-        <Copy>Choose a journey to plan, or edit and remove defaults.</Copy>
-      </View>
+      <Copy>Choose a journey to plan, or edit and remove defaults.</Copy>
       <SessionNotice />
       {data?.trips.length ? <View style={styles.list}>
         {data.trips.map(trip => (
@@ -102,8 +99,7 @@ export function SaveJourney() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const { data, account } = useSession();
   const trip = data?.trips.find(item => item.id === tripId);
-  if (!data || (tripId && !trip)) return <Page onBack={back}>
-    <Title compact>{tripId ? 'Edit saved journey' : 'Save a journey'}</Title>
+  if (!data || (tripId && !trip)) return <Page onBack={back} headerTitle={tripId ? 'Edit saved journey' : 'Save a journey'}>
     {data ? <Notice text="This saved journey is no longer available." /> : <SessionNotice />}
   </Page>;
   return <JourneyEditor key={`${account}/${tripId ?? 'new'}`} trip={trip} circles={data.circles} />;
@@ -186,7 +182,7 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
   if (picker) return <PlacePicker origin={picker === 'from'} allowRecurring={picker === 'from'} onBack={() => setPicker(null)}
     onChoose={stop => { if (picker === 'from') setFrom(stop); else setTo(stop); setPicker(null); action.clear(); }} />;
 
-  if (deleting && trip) return <Page onBack={() => { setDeleting(false); action.clear(); }} footer={<Dock>
+  if (deleting && trip) return <Page onBack={() => { setDeleting(false); action.clear(); }} headerTitle="Delete journey" footer={<Dock>
     <Notice text={action.error} />
     <Button label="Delete saved journey" variant="danger" busy={action.busy} onPress={() => void action.run(async () => {
       if (!api) return;
@@ -201,15 +197,12 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
   </Page>;
 
   return (
-    <Page onBack={back} footer={<Dock>
+    <Page onBack={back} headerTitle={trip ? 'Edit saved journey' : 'Save a journey'} footer={<Dock>
       <Notice text={action.error} />
       <Button label={trip ? 'Save changes' : 'Save journey'} icon="checkmark" busy={action.busy}
         disabled={!from || !to || !durationValid || !graceValid || !hasName} onPress={save} />
     </Dock>}>
-      <View style={styles.heading}>
-        <Title compact>{trip ? 'Edit saved journey' : 'Save a journey'}</Title>
-        <Copy>Keep the places and defaults you use often.</Copy>
-      </View>
+      <Copy>Keep the places and defaults you use often.</Copy>
       <View style={styles.list}>
         <Row title="From" detail={from ? from.place?.address && from.place.address !== from.label ? `${from.label} · ${from.place.address}` : from.label : 'Choose a starting point'}
           leading={<Icon name="radio-button-on" tint={seasonal.accent} size={18} />} onPress={() => setPicker('from')} />

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { Avatar, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { Avatar, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
 import { useSession, useAction } from '../session';
 import { clock, demoReport, reasons, stats, type ShiftReport } from '../shift-report';
 import { profileRoute } from '../work-roster';
@@ -40,8 +40,7 @@ export default function Reports() {
   const reports = loaded && loaded.api === api && loaded.id === id ? loaded.reports : undefined;
   const status = failed ? <Notice text="Couldn’t load shift reports." onRetry={() => { setFailed(false); setRetry(retry + 1); }} />
     : !reports ? <Quiet>Loading reports…</Quiet> : null;
-  if (!id) return <Page onBack={back}>
-    <Title>Shift reports</Title>
+  if (!id) return <Page onBack={back} headerTitle="Shift reports">
     <Quiet>Completed journeys · Times in IST</Quiet>
     {status}
     {reports?.map(r => <Row key={r.id} title={r.label} detail={r.day + ' · ' + r.records.length + ' arrived safely'}
@@ -61,7 +60,7 @@ export default function Reports() {
     </View>
   </Page>;
   const report = id === 'demo' && complete ? demoReport : reports?.[0];
-  if (!report || !account) return <Page onBack={back}><Title>Shift report</Title>
+  if (!report || !account) return <Page onBack={back} headerTitle="Shift report">
     {id === 'demo' ? <Quiet>{ready ? 'This demo shift is still open.' : 'Loading…'}</Quiet> : status}</Page>;
   const { records, excluded } = report;
   const { first, last, delayed, resolved, average, summary } = stats(report);

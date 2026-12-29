@@ -66,8 +66,7 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
 
   if (!data) {
     return (
-      <Page onBack={back} contentStyle={styles.pageContent}>
-        <Title compact>Circle</Title>
+      <Page onBack={back} headerTitle="Circle" contentStyle={styles.pageContent}>
         <SessionNotice />
       </Page>
     );
@@ -75,8 +74,7 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
 
   if (!circle) {
     return (
-      <Page onBack={back} contentStyle={styles.pageContent}>
-        <Title compact>Circle not found</Title>
+      <Page onBack={back} headerTitle="Circle not found" contentStyle={styles.pageContent}>
         <Quiet>This circle may have been deleted or you no longer belong to it.</Quiet>
         <Button label="Back to Circles" onPress={() => router.replace('/circles')} />
       </Page>

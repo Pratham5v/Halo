@@ -103,8 +103,7 @@ function JourneyContent({ id }: { id?: string }) {
   const changeMode = (next: Mode) => { setMode(next); action.clear(); };
   if (!api || !id || !journey || !data) {
     return (
-      <Page onBack={leave}>
-        <Title>Journey.</Title>
+      <Page onBack={leave} headerTitle="Journey">
         {!api || !id ? <Copy>Open a journey from your Daybook or Inbox.</Copy> :
           failure || sessionError ? <Notice text={failure ?? sessionError} onRetry={() => { void load(); void refresh(); }} /> : <Loading />}
       </Page>

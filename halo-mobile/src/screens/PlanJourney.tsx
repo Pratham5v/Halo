@@ -6,7 +6,7 @@ import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } fro
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
-import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong, Title } from '../components/ui';
+import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
 import { buildExtraPeople, JourneySharingPicker, formatSharingSummary } from '../components/JourneySharingPicker';
 import { SlidingPill } from '../components/Motion';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
@@ -39,8 +39,7 @@ export default function PlanJourney() {
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
 
   if ((tripId && !trip) || !data) {
-    return <Page onBack={back}>
-      <Title compact>Plan your journey</Title>
+    return <Page onBack={back} headerTitle="Plan your journey">
       {data ? <Notice text="This saved journey is no longer available." /> : <SessionNotice />}
     </Page>;
   }
@@ -178,12 +177,11 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   }} />;
 
   return (
-    <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock>
+    <Page onBack={back} headerTitle="Plan your journey" footer={<Dock>
       <Notice text={action.error} />
       <Button label="Start journey" icon="arrow-forward" onPress={start} busy={action.busy}
         disabled={!circle || !ready || !validPlate || editor === 'eta'} />
     </Dock>}>
-      <Title compact>Plan your journey</Title>
       {importedLabel ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: color.lilac, borderWidth: 1, borderColor: '#DED1F2' }}>
           <Icon name="checkmark-circle" size={16} tint={color.violet} />

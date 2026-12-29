@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Circle, EmergencyContact } from '../api';
-import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
+import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong } from '../components/ui';
 import { useAction, useSession } from '../session';
 import { saveSOSPin } from '../sos-pin';
 
@@ -91,8 +91,7 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
     });
   };
 
-  return <Page onBack={action.busy ? undefined : editor ? leaveEditor : pinForm ? () => { setPinForm(false); action.clear(); } : onBack}>
-    <Title compact>{editor ? (contact ? 'Edit contact' : 'Add a contact') : pinForm ? 'SOS PIN' : 'Emergency contacts'}</Title>
+  return <Page onBack={action.busy ? undefined : editor ? leaveEditor : pinForm ? () => { setPinForm(false); action.clear(); } : onBack} headerTitle={editor ? (contact ? 'Edit contact' : 'Add a contact') : pinForm ? 'SOS PIN' : 'Emergency contacts'}>
     <Notice text={action.error || pickAction.error} />
     {editor ? <>
       {contactsSupported ? (

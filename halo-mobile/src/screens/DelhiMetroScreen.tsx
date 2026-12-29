@@ -174,14 +174,18 @@ export function DelhiMetroScreen() {
           <Icon name="chevron-back" size={20} tint={color.ink} />
         </Pressable>
         <Text maxFontSizeMultiplier={1.12} style={styles.headerTag}>{isDubai ? 'DUBAI METRO' : 'DELHI METRO'}</Text>
-        <Pressable
-          onPress={() => router.push('/sos')}
-          accessibilityRole="button"
-          accessibilityLabel="SOS"
-          style={({ pressed }) => [styles.sosPill, pressed && { opacity: 0.8 }]}
-        >
-          <Text maxFontSizeMultiplier={1.12} style={styles.sosPillText}>SOS</Text>
-        </Pressable>
+        {active ? (
+          <Pressable
+            onPress={() => router.push('/sos')}
+            accessibilityRole="button"
+            accessibilityLabel="SOS"
+            style={({ pressed }) => [styles.sosPill, pressed && { opacity: 0.8 }]}
+          >
+            <Text maxFontSizeMultiplier={1.12} style={styles.sosPillText}>SOS</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.backSpacer} />
+        )}
       </View>
 
       <ScrollView
@@ -651,6 +655,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
     color: color.muted,
   },
+  backSpacer: { width: s(38) },
   sosPill: {
     backgroundColor: color.red,
     paddingHorizontal: s(13),

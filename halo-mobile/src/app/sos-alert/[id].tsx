@@ -78,7 +78,7 @@ function IncidentDetails({ id }: { id: string }) {
   if (chatOpen && incident) {
     return <PersonalConversation thread={`dm:${incident.sender_id}`} title={name} subtitle="SOS · Direct message" avatarName={incident.sender_name || undefined} onBack={() => setChatOpen(false)} />;
   }
-  return <Page onBack={close}
+  return <Page onBack={close} headerTitle={incident ? undefined : 'SOS alert'}
     onRefresh={() => refresh.current()} refreshing={refreshing} contentStyle={styles.content}
     footer={incident ? <Dock>
       {active ? <View style={styles.dockActions}>
@@ -121,7 +121,7 @@ function IncidentDetails({ id }: { id: string }) {
         <Strong>Incident activity</Strong>
         <IncidentActivity incident={incident} />
       </View>
-    </> : <Title compact>SOS alert</Title>}
+    </> : null}
   </Page>;
 }
 

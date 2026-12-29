@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindo
 
 import { useSampleData, type NearbyTravelPlace } from '../api';
 import { NearbyHelpRealMap } from '../components/NearbyHelpRealMap';
-import { Button, color, Dock, Icon, Notice, Page, Quiet, Strong, Title } from '../components/ui';
+import { Button, color, Dock, Icon, Notice, Page, Quiet, Strong } from '../components/ui';
 import { findCurrentCoordinate } from '../foreground-place';
 import { gurgaonPlaces } from '../nearby-places';
 import { useSession } from '../session';
@@ -178,14 +178,13 @@ export function NearbyHelp({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Page onBack={onBack} contentStyle={styles.body} footer={
+    <Page onBack={onBack} headerTitle="Nearby help" contentStyle={styles.body} footer={
       <Dock>
         <Button label={`Call ${emergencyNumber}`} variant="danger" icon="call-outline" style={styles.emergency}
           onPress={callEmergencyServices} />
       </Dock>
     }>
       <View style={styles.heading}>
-        <Title compact>Nearby help</Title>
         <View style={styles.status}>
           <Icon name="locate-outline" size={15} tint="#554577" />
           <Quiet>{statusNote}</Quiet>

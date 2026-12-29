@@ -15,7 +15,7 @@ import {
   type JourneyPrefs,
   type TravelColorTheme,
 } from '../user-preferences';
-import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong, Title } from './ui';
+import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong } from './ui';
 
 import { s, sf } from '../layout';
 export function PinSettings({
@@ -44,8 +44,7 @@ export function PinSettings({
   };
 
   return (
-    <Page onBack={action.busy ? undefined : onBack}>
-      <Title compact>SOS cancellation PIN</Title>
+    <Page onBack={action.busy ? undefined : onBack} headerTitle="SOS PIN">
       <Copy>By default, you can cancel an SOS with a simple confirmation. Turn this on if you want a 4-digit PIN required.</Copy>
       <Notice text={action.error} />
 
@@ -130,8 +129,7 @@ export function DuressPinSettings({
   const [confirmPin, setConfirmPin] = useState('');
 
   return (
-    <Page onBack={action.busy ? undefined : onBack}>
-      <Title compact>{duressPin ? 'Duress PIN' : 'Set Duress PIN'}</Title>
+    <Page onBack={action.busy ? undefined : onBack} headerTitle={duressPin ? 'Duress PIN' : 'Set Duress PIN'}>
       <Copy>
         An optional second 4-digit PIN. Entering it on the SOS screen looks like a normal cancel on this phone, while silently keeping your alert and location active for your circle.
       </Copy>
@@ -208,8 +206,7 @@ export function QuickMessagesSettings({
   };
 
   return (
-    <Page onBack={action.busy ? undefined : onBack}>
-      <Title compact>Quick messages</Title>
+    <Page onBack={action.busy ? undefined : onBack} headerTitle="Quick messages">
       <Copy>One-tap messages shown above your chat while an SOS is active.</Copy>
       <Notice text={action.error} />
       <Section title={`Your messages (${items.length}/8)`} panel>
@@ -273,8 +270,7 @@ export function PhoneVisibilitySettings({
   const action = useAction();
 
   return (
-    <Page onBack={action.busy ? undefined : onBack}>
-      <Title compact>Phone visibility</Title>
+    <Page onBack={action.busy ? undefined : onBack} headerTitle="Phone visibility">
       <Copy>Choose which Circles can see your phone number so members can call you if a check-in is missed.</Copy>
       <Notice text={action.error} />
       {!hasPhone ? (
@@ -347,8 +343,7 @@ export function JourneyDefaultsSettings({
   };
 
   return (
-    <Page onBack={onBack}>
-      <Title compact>Travel defaults</Title>
+    <Page onBack={onBack} headerTitle="Travel defaults">
       <Copy>Pre-selected when you plan a new journey.</Copy>
       <Notice text={action.error} />
       <Section title="Usual travel mode">
@@ -415,8 +410,7 @@ export function TravelColorSettings({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <Page onBack={onBack}>
-      <Title compact>Travel colour.</Title>
+    <Page onBack={onBack} headerTitle="Travel colour">
       <Copy>
         Choose the accent palette used across Travel Mode. You can compare Halo Violet with Dusk Indigo live.
       </Copy>

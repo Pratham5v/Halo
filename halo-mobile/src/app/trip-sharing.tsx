@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { SessionNotice } from '../components/SessionNotice';
-import { AvatarStack, Button, color, Copy, Dock, Icon, Page, Quiet, Strong, Title } from '../components/ui';
+import { AvatarStack, Button, color, Copy, Dock, Icon, Page, Quiet, Strong } from '../components/ui';
 import { useSession } from '../session';
 
 import { s } from '../layout';
@@ -17,8 +17,7 @@ export default function TripSharing() {
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
 
   if (journeyId) return (
-    <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock><Button label="Done" onPress={back} /></Dock>}>
-      <Title compact>Trip sharing</Title>
+    <Page onBack={back} headerTitle="Trip sharing" footer={<Dock><Button label="Done" onPress={back} /></Dock>}>
       {!data ? <SessionNotice /> : journey ? <>
         <View style={styles.people}>
           <Icon name="people-outline" tint={color.violet} />
@@ -43,8 +42,7 @@ export default function TripSharing() {
   );
 
   return (
-    <Page onBack={back} onSos={() => router.push('/sos')} footer={<Dock><Button label="Done" onPress={back} /></Dock>}>
-      <Title>Trip sharing</Title>
+    <Page onBack={back} headerTitle="Trip sharing" footer={<Dock><Button label="Done" onPress={back} /></Dock>}>
       {!data ? <SessionNotice /> : circle && names.length ? (
         <View style={styles.people}>
           <AvatarStack names={names} />
