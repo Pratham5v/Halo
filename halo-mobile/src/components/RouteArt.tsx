@@ -55,8 +55,8 @@ export const surroundingRoads = [
   'M309 263 C332 300 293 372 329 429M366 262 C360 308 399 367 381 416',
 ];
 
-export function RouteArt({ origin, destination, profileName, variant, children, controls, heightLimit }: {
-  origin?: string; destination?: string; profileName?: string; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
+export function RouteArt({ origin, destination, profileName, profileAvatar, variant, children, controls, heightLimit }: {
+  origin?: string; destination?: string; profileName?: string; profileAvatar?: string | null; variant: number; children: ReactNode; controls: ReactNode; heightLimit?: number;
 }) {
   const { height, short, compact, tight } = useResponsiveLayout();
   const [layout, setLayout] = useState({ width: 390, height: 440 });
@@ -206,7 +206,7 @@ export function RouteArt({ origin, destination, profileName, variant, children, 
             }}
           >
             <View style={{ width: 32, height: 32, borderRadius: 16, overflow: 'hidden' }}>
-              <Avatar name={profileName} size={32} />
+              <Avatar name={profileName} size={32} portrait={profileAvatar ?? undefined} />
             </View>
             {seasonal.isChristmas ? (
               <FestiveSantaHat

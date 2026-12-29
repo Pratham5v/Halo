@@ -6,6 +6,7 @@ import { RouteArt } from './RouteArt';
 export function DaybookRealMap({
   trip,
   profileName,
+  profileAvatar,
   variant,
   children,
   controls,
@@ -13,6 +14,7 @@ export function DaybookRealMap({
 }: {
   trip?: SavedTrip;
   profileName?: string;
+  profileAvatar?: string | null;
   variant: number;
   children: ReactNode;
   controls: ReactNode;
@@ -23,6 +25,7 @@ export function DaybookRealMap({
       origin={trip?.origin_label ?? ''}
       destination={trip?.destination_label ?? ''}
       profileName={profileName}
+      profileAvatar={profileAvatar}
       variant={variant}
       controls={controls}
       heightLimit={heightLimit}

@@ -189,6 +189,7 @@ function frame(points: Coordinate[]) {
 export function DaybookRealMap({
   trip,
   profileName,
+  profileAvatar,
   variant,
   children,
   controls,
@@ -196,6 +197,7 @@ export function DaybookRealMap({
 }: {
   trip?: SavedTrip;
   profileName?: string;
+  profileAvatar?: string | null;
   variant: number;
   children: ReactNode;
   controls: ReactNode;
@@ -307,6 +309,7 @@ export function DaybookRealMap({
         origin={trip?.origin_label}
         destination={trip?.destination_label}
         profileName={profileName}
+        profileAvatar={profileAvatar}
         variant={variant}
         heightLimit={heightLimit}
         controls={controls}
@@ -405,7 +408,7 @@ export function DaybookRealMap({
             <View collapsable={false} style={{ width: 38, height: 52, paddingTop: 14, alignItems: 'center' }}>
               <View style={styles.originAvatarRing}>
                 {profileName ? (
-                  <Avatar name={profileName} size={32} />
+                  <Avatar name={profileName} size={32} portrait={profileAvatar ?? undefined} />
                 ) : (
                   <View style={styles.originDotInner} />
                 )}

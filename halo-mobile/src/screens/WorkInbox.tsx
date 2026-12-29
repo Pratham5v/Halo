@@ -20,7 +20,7 @@ const shiftOf = (feed:WorkFeed) => shifts[Number(feed.id.slice(5))];
 export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
   initialShift?: string; initialThread?: string; onClose?: () => void;
 } = {}) {
-  const { api, account, employee, data } = useSession();
+  const { api, account, employee, data, profileAvatar } = useSession();
   const { complete, ready, checking, acknowledge, mayaSafe } = useWorkMode();
   const { workContact, workShift, workThread } = useLocalSearchParams<{workContact?:string; workShift?:string; workThread?:string}>();
   const [tab,setTab] = useState<typeof tabs[number]>(employee?'Messages':'Alerts');
@@ -110,7 +110,7 @@ export function WorkInbox({ initialShift = '', initialThread = '', onClose }: {
     return <Conversation key={feed.id + thread} feed={feed} thread={thread} close={close} reload={reload} problem={problem}/>;
   }
   const sample = feed && isDemo(feed);
-  const avatar = (name:string) => <Avatar name={employee && name==='You'?data?.me.first_name:name.split(' ')[0]} size={39}/>;
+  const avatar = (name:string) => <Avatar name={employee && name==='You'?data?.me.first_name:name.split(' ')[0]} portrait={employee && name==='You'?profileAvatar ?? undefined:undefined} size={39}/>;
 
   function open(e:WorkEvent) {
     if (!feed) return;

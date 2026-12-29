@@ -99,7 +99,7 @@ export default function Account() {
 function AccountContent() {
   const { mode } = useWorkMode();
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
-  const { account, data, api, employee, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const { account, data, api, employee, profileAvatar, setProfileAvatar, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const seasonal = useSeasonalTheme();
   const switchAction = useAction();
   const navigation = useNavigation();
@@ -219,9 +219,9 @@ function AccountContent() {
       <ProfileSettings
         me={me}
         isCognito={!isDemo}
-        avatarChoice={avatarChoice}
+        avatarChoice={profileAvatar ?? avatarChoice}
         medicalId={medicalId}
-        onAvatarSaved={setAvatarChoice}
+        onAvatarSaved={choice => { setAvatarChoice(choice); setProfileAvatar(choice); }}
         onMedicalSaved={setMedicalId}
         onBack={() => setSubscreen(null)}
       />
@@ -308,7 +308,7 @@ function AccountContent() {
             ]}
           >
             <View style={[styles.avatarRing, seasonal.isChristmas && { backgroundColor: seasonal.accentSoft }]}>
-              <Avatar name={me.first_name} size={52} portrait={avatarChoice ?? undefined} />
+              <Avatar name={me.first_name} size={52} portrait={(profileAvatar ?? avatarChoice) ?? undefined} />
             </View>
             <View style={styles.identityCopy}>
               <Strong style={styles.identityName}>

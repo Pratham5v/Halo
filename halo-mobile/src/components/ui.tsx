@@ -219,10 +219,10 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 
 export function Page({
   children, onSos, onBack, onRefresh, refreshing = false, profile, onProfilePress, footer, contentStyle, brandAccessory,
-  onViewportHeight, scrollOnlyWhenNeeded = false, showBrand = false, headerTitle,
+  onViewportHeight, scrollOnlyWhenNeeded = false, showBrand = false, headerTitle, profileIconOnly = false, profileAvatar,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
-  onRefresh?: () => void; refreshing?: boolean; profile?: string; onProfilePress?: () => void; footer?: ReactNode;
+  onRefresh?: () => void; refreshing?: boolean; profile?: string; profileIconOnly?: boolean; profileAvatar?: string | null; onProfilePress?: () => void; footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   brandAccessory?: ReactNode;
   onViewportHeight?: (height: number) => void;
@@ -273,11 +273,11 @@ export function Page({
           onProfilePress ? (
             <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
               hitSlop={8} style={({ pressed }) => [styleSheet.profile, pressed && { opacity: 0.65 }]}>
-              <Avatar name={profile} size={narrow ? 32 : 35} />
-              <Strong numberOfLines={1}>{profile}</Strong>
+              <Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />
+              {profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}
             </Pressable>
           ) : (
-            <View style={styleSheet.profile}><Avatar name={profile} size={narrow ? 32 : 35} /><Strong numberOfLines={1}>{profile}</Strong></View>
+            <View style={styleSheet.profile}><Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />{profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}</View>
           )
         ) : null}
       </View>

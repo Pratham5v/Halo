@@ -22,7 +22,7 @@ export default function Daybook() {
 }
 
 function DaybookContent() {
-  const { api, data, refresh, refreshing, employee, account } = useSession();
+  const { api, data, profileAvatar, refresh, refreshing, employee, account } = useSession();
   const seasonal = useSeasonalTheme();
   const { narrow, compact } = useResponsiveLayout();
   const [menu, setMenu] = useState<SavedTrip>();
@@ -123,11 +123,12 @@ function DaybookContent() {
         <SessionNotice />
       </View>
     ) : active ?
-      <ActiveDaybook key={active.id} journey={active} viewportHeight={viewportHeight} variant={activeVariant}
+      <ActiveDaybook key={active.id} journey={active} savedTrip={data.trips.find(item => item.id === active.saved_trip_id)}
+        profileName={data.me.first_name || undefined} profileAvatar={profileAvatar} viewportHeight={viewportHeight} variant={activeVariant}
         onEditSharing={() => router.push({ pathname: '/trip-sharing', params: { circleId: active.circle_id, journeyId: active.id } })}>
         <Shortcut icon="book-outline" label="All journeys" onPress={allJourneys} />
       </ActiveDaybook> : <>
-      <DaybookRealMap trip={trip} profileName={data.me.first_name || undefined} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
+      <DaybookRealMap trip={trip} profileName={data.me.first_name || undefined} profileAvatar={profileAvatar} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
         heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
         controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
           setSelectedId(item.id);

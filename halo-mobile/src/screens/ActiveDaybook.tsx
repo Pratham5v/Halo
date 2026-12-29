@@ -3,9 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import type { JourneySummary } from '../api';
+import type { JourneySummary, SavedTrip } from '../api';
 import { BreathingDot, BreathingRing } from '../components/Motion';
 import { ScreenshotShareSheet } from '../components/ScreenshotShareSheet';
+import { DaybookRealMap } from '../components/DaybookRealMap';
 import { RouteArt } from '../components/RouteArt';
 import { SessionNotice } from '../components/SessionNotice';
 import { Button, color, Copy, Icon, Quiet, Strong, Title } from '../components/ui';
@@ -21,8 +22,8 @@ const tones = {
   overdue: { surface: '#FAE9E5', ink: '#972B33' },
 };
 
-export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing, children }: {
-  journey: JourneySummary; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
+export function ActiveDaybook({ journey, savedTrip, profileName, profileAvatar, viewportHeight, variant, onEditSharing, children }: {
+  journey: JourneySummary; savedTrip?: SavedTrip; profileName?: string; profileAvatar?: string | null; viewportHeight: number; variant: number; onEditSharing: () => void; children: ReactNode;
 }) {
   const { api } = useSession();
   const seasonal = useSeasonalTheme();
@@ -92,7 +93,7 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
   </>;
 
   return <View style={styles.content}>
-    {route ? <RouteArt origin={route.origin_label} destination={route.destination_label}
+    {route ? (savedTrip ? <DaybookRealMap trip={savedTrip} profileName={profileName} profileAvatar={profileAvatar}
       variant={variant}
       heightLimit={heroLimit}
       controls={<View style={styles.routeLabel}>
@@ -100,7 +101,17 @@ export function ActiveDaybook({ journey, viewportHeight, variant, onEditSharing,
         <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
       </View>}>
       {intro}
-    </RouteArt> : <View style={[styles.timerHero, { minHeight: Math.max(short ? 205 : compact ? 220 : 235, Math.min(390, (heroLimit ?? 320) - 4)) },
+    </DaybookRealMap> : <RouteArt origin={route.origin_label} destination={route.destination_label}
+      profileName={profileName}
+      profileAvatar={profileAvatar}
+      variant={variant}
+      heightLimit={heroLimit}
+      controls={<View style={styles.routeLabel}>
+        <Icon name="route-outline" size={16} tint={seasonal.accent} />
+        <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.routeText}>{route.origin_label} → {route.destination_label}</Strong>
+      </View>}>
+      {intro}
+    </RouteArt>) : <View style={[styles.timerHero, { minHeight: Math.max(short ? 205 : compact ? 220 : 235, Math.min(390, (heroLimit ?? 320) - 4)) },
       overdue && styles.overdueHero]}>
       <View style={styles.timerIntro}>{intro}</View>
       <CheckInTimer start={Date.parse(grace ? journey.expected_arrival_at : journey.started_at)}

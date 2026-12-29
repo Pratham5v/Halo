@@ -25,7 +25,7 @@ export default function Circles() {
 function CircleContent() {
   const navigation = useNavigation();
   const seasonal = useSeasonalTheme();
-  const { api, data, profileName, refresh, refreshing } = useSession();
+  const { api, data, profileName, profileAvatar, refresh, refreshing } = useSession();
   const [viewportHeight, setViewportHeight] = useState(0);
   const action = useAction();
   const [creating, setCreating] = useState(false);
@@ -102,7 +102,7 @@ function CircleContent() {
   };
 
   return (
-    <Page headerTitle="Circles" onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName}
+    <Page headerTitle="Circles" onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName} profileAvatar={profileAvatar} profileIconOnly
       onProfilePress={() => router.navigate('/account')}
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>

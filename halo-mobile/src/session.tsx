@@ -7,6 +7,7 @@ import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSi
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
+import { readAvatarChoice } from './user-preferences';
 
 import type { WorkFeed } from './work-inbox';
 
@@ -24,6 +25,8 @@ type Session = {
   api: ReturnType<typeof createApi> | null;
   account: string | null;
   profileName: string | undefined;
+  profileAvatar: string | null;
+  setProfileAvatar: (choice: string | null) => void;
   isDemo: boolean;
   signInCognito: (mode: Mode) => Promise<void>;
   signOutCognito: () => Promise<void>;
@@ -172,6 +175,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const isDemo = account?.kind === 'demo' && !account.name.startsWith('email:');
   const mode: Mode = work ? 'work' : 'personal';
   const profileName = data?.me.first_name || (account?.kind === 'demo' && !account.name.startsWith('email:') ? account.name : undefined);
+  const meUserId = data?.me.id;
+  const [avatarState, setAvatarState] = useState<{ userId: number; value: string | null } | null>(null);
+  useEffect(() => {
+    if (meUserId === undefined) return;
+    let active = true;
+    void readAvatarChoice(meUserId)
+      .then(choice => { if (active) setAvatarState({ userId: meUserId, value: choice }); })
+      .catch(() => { if (active) setAvatarState({ userId: meUserId, value: null }); });
+    return () => { active = false; };
+  }, [meUserId]);
+  const profileAvatar = meUserId !== undefined && avatarState?.userId === meUserId ? avatarState.value : null;
+  const setProfileAvatar = useCallback((choice: string | null) => {
+    if (meUserId !== undefined) setAvatarState({ userId: meUserId, value: choice });
+  }, [meUserId]);
   const needsOnboarding = Boolean(
     ready && account && !work && data &&
     onboardingState.account === account.name && !onboardingState.done &&
@@ -205,6 +222,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     api,
     account: accountName,
     profileName,
+    profileAvatar,
+    setProfileAvatar,
     isDemo,
     signInCognito: async (nextMode) => {
       const tokens = await authorizeWithCognito();
@@ -326,6 +345,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     mode,
     accountName,
     profileName,
+    profileAvatar,
+    setProfileAvatar,
     isDemo,
     needsOnboarding,
     error,
