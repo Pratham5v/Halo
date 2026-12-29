@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   Modal,
   Pressable,
   ScrollView,
@@ -92,6 +94,15 @@ export function TravelPlacesScreen() {
     void updateSafePlaces([...safePlaces, next]);
     setPickingKind(null);
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !pickingKind) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPickingKind(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [pickingKind]);
 
   if (pickingKind) {
     return (

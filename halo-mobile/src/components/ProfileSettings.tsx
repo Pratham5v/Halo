@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Me } from '../api';
 import { portraits } from '../avatars';
 import { useAction, useSession } from '../session';
-import { USER_COUNTRY_OPTIONS, readUserCountry, saveUserCountry, type UserCountryCode } from '../user-country';
 import { saveAvatarChoice, saveMedicalId, type MedicalId } from '../user-preferences';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong } from './ui';
 
@@ -34,18 +33,21 @@ export function ProfileSettings({
   const action = useAction();
   const [section, setSection] = useState<'overview' | 'details' | 'medical'>('overview');
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || section === 'overview') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (action.busy) return true;
+      setSection('overview');
+      action.clear();
+      return true;
+    });
+    return () => sub.remove();
+  }, [section, action]);
+
   const [firstName, setFirstName] = useState(me.first_name ?? '');
   const [lastName, setLastName] = useState(me.last_name ?? '');
   const [phone, setPhone] = useState(me.phone_number ?? '');
   const [email, setEmail] = useState(me.email ?? '');
-  const [country, setCountry] = useState<UserCountryCode>('IN');
-
-  useEffect(() => {
-    let active = true;
-    void readUserCountry(me.id).then(code => { if (active) setCountry(code); });
-    return () => { active = false; };
-  }, [me.id]);
-
   const [bloodType, setBloodType] = useState(medicalId.bloodType);
   const [allergies, setAllergies] = useState(medicalId.allergies);
   const [conditions, setConditions] = useState(medicalId.conditions);
@@ -222,97 +224,83 @@ export function ProfileSettings({
         </View>
       </Section>
 
-      <Section title="Personal details" panel>
-        <Row
-          title="Name"
-          detail={fullName || 'Not added'}
-          leading={<Icon name="person-circle-outline" tint={color.violet} />}
-          onPress={() => setSection('details')}
-        />
-        <Row
-          title="Phone number"
-          detail={me.phone_number || 'Not added'}
-          leading={<Icon name="call-outline" tint={color.violet} />}
-          onPress={() => setSection('details')}
-        />
-        <Row
-          title="Email"
-          detail={displayEmail || 'Not added'}
-          leading={<Icon name="mail-outline" tint={color.violet} />}
-          onPress={() => setSection('details')}
-        />
-      </Section>
-
-      <Section title="Home country" panel>
-        <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 10 }}>
-          {USER_COUNTRY_OPTIONS.map(opt => {
-            const active = country === opt.code;
-            return (
-              <Pressable
-                key={opt.code}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                onPress={() => {
-                  setCountry(opt.code);
-                  void saveUserCountry(me.id, opt.code).catch(() => undefined);
-                }}
-                style={{
-                  flex: 1,
-                  paddingVertical: 10,
-                  paddingHorizontal: 8,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: active ? color.violet : color.line,
-                  backgroundColor: active ? '#EEE6FA' : color.paper,
-                  alignItems: 'center',
-                  gap: 2,
-                }}
-              >
-                <Strong style={{ fontSize: 13, color: active ? color.violet : color.ink }}>{opt.name}</Strong>
-                <Quiet style={{ fontSize: 11 }}>{opt.city}</Quiet>
-              </Pressable>
-            );
-          })}
+      <View style={styles.sectionHeaderWrap}>
+        <View style={styles.sectionHeaderRow}>
+          <Text accessibilityRole="header" style={styles.sectionHeading}>Personal details</Text>
+          <Button
+            label="Edit"
+            variant="link"
+            style={styles.sectionEditBtn}
+            onPress={() => setSection('details')}
+          />
         </View>
-      </Section>
+        <View style={styles.summaryPanel}>
+          <Row
+            title="Name"
+            detail={fullName || 'Not added'}
+            leading={<Icon name="person-circle-outline" tint={color.violet} />}
+          />
+          <Row
+            title="Phone number"
+            detail={me.phone_number || 'Not added'}
+            leading={<Icon name="call-outline" tint={color.violet} />}
+          />
+          <Row
+            title="Email"
+            detail={displayEmail || 'Not added'}
+            leading={<Icon name="mail-outline" tint={color.violet} />}
+          />
+        </View>
+      </View>
 
-      <Section title="Medical ID" panel>
-        <Row
-          title="Blood type"
-          detail={medicalId.bloodType || 'Not added'}
-          leading={<Icon name="add" tint={color.violet} />}
-          onPress={() => setSection('medical')}
-        />
-        <Row
-          title="Allergies"
-          detail={medicalId.allergies || 'None listed'}
-          leading={<Icon name="warning-outline" tint={color.violet} />}
-          onPress={() => setSection('medical')}
-        />
-        <Row
-          title="Medical conditions"
-          detail={medicalId.conditions || 'None listed'}
-          leading={<Icon name="time-outline" tint={color.violet} />}
-          onPress={() => setSection('medical')}
-        />
-        <Row
-          title="Medication"
-          detail={medicalId.medication || 'None listed'}
-          leading={<Icon name="briefcase-outline" tint={color.violet} />}
-          onPress={() => setSection('medical')}
-        />
-        <Row
-          title="Emergency / landmark note"
-          detail={medicalId.emergencyNote || 'Not added'}
-          leading={<Icon name="pin-outline" tint={color.violet} />}
-          onPress={() => setSection('medical')}
-        />
-      </Section>
+      <View style={styles.sectionHeaderWrap}>
+        <View style={styles.sectionHeaderRow}>
+          <Text accessibilityRole="header" style={styles.sectionHeading}>Medical ID</Text>
+          <Button
+            label="Edit"
+            variant="link"
+            style={styles.sectionEditBtn}
+            onPress={() => setSection('medical')}
+          />
+        </View>
+        <View style={styles.summaryPanel}>
+          <Row
+            title="Blood type"
+            detail={medicalId.bloodType || 'Not added'}
+            leading={<Icon name="add" tint={color.violet} />}
+          />
+          <Row
+            title="Allergies"
+            detail={medicalId.allergies || 'None listed'}
+            leading={<Icon name="warning-outline" tint={color.violet} />}
+          />
+          <Row
+            title="Medical conditions"
+            detail={medicalId.conditions || 'None listed'}
+            leading={<Icon name="time-outline" tint={color.violet} />}
+          />
+          <Row
+            title="Medication"
+            detail={medicalId.medication || 'None listed'}
+            leading={<Icon name="briefcase-outline" tint={color.violet} />}
+          />
+          <Row
+            title="Emergency / landmark note"
+            detail={medicalId.emergencyNote || 'Not added'}
+            leading={<Icon name="pin-outline" tint={color.violet} />}
+          />
+        </View>
+      </View>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  sectionHeaderWrap: { gap: s(8), marginTop: 2 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionHeading: { fontFamily: 'DMSans_700Bold', color: color.ink, fontSize: sf(15), lineHeight: sf(20) },
+  sectionEditBtn: { minHeight: s(32), paddingVertical: s(2), paddingHorizontal: s(4) },
+  summaryPanel: { backgroundColor: '#FFFCFA', borderRadius: s(14), borderWidth: 1, borderColor: color.line, paddingHorizontal: s(13) },
   avatarCard: { backgroundColor: color.lilac, borderRadius: s(18), padding: s(14), gap: s(12) },
   avatarCurrent: { flexDirection: 'row', alignItems: 'center', gap: s(12) },
   avatarStrip: { gap: s(10), paddingVertical: 2 },

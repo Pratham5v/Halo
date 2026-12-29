@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -217,6 +217,15 @@ function TravelPrepareForm() {
     }
     setPickerTarget(null);
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !pickerTarget) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPickerTarget(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [pickerTarget]);
 
   if (pickerTarget) {
     return (

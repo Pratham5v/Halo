@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   Modal,
   Pressable,
   ScrollView,
@@ -154,6 +156,15 @@ export function DelhiMetroScreen() {
     setPickerTarget(null);
     setSearch('');
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !active) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setActive(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [active]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.page}>

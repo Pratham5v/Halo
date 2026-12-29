@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
-import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import type { Circle, EmergencyContact } from '../api';
 import { Avatar, Button, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong } from '../components/ui';
@@ -45,6 +45,23 @@ export function SOSContacts({ contacts, circles, pin, onPin, onChange, onBack }:
   const contact = editor === 'new' ? undefined : editor ?? undefined;
   const normalize = phone.replace(/[()\s-]/g, '');
   const leaveEditor = () => { setEditor(null); setDeleteConfirm(false); action.clear(); pickAction.clear(); };
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!editor && !pinForm)) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (action.busy) return true;
+      if (editor) {
+        setEditor(null);
+        setDeleteConfirm(false);
+        action.clear();
+        pickAction.clear();
+      } else if (pinForm) {
+        setPinForm(false);
+        action.clear();
+      }
+      return true;
+    });
+    return () => sub.remove();
+  }, [editor, pinForm, action, pickAction]);
   const openEditor = (value: EmergencyContact | 'new', preset?: { name: string; haloUserId: number; circleName?: string }) => {
     setEditor(value);
     setName(value === 'new' ? (preset?.name ?? '') : value.name);
