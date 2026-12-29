@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, ReduceMotion, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Circle, EmergencyContact } from '../api';
@@ -153,60 +151,9 @@ export function JourneySharingSheet({
   onToggleExtra?: (userId: number) => void;
   onClose: () => void;
 }) {
-  if (!visible) return null;
-  return (
-    <JourneySharingSheetBody
-      circles={circles}
-      selectedCircle={selectedCircle}
-      ownerId={ownerId}
-      selectedMemberIds={selectedMemberIds}
-      extraPeople={extraPeople}
-      extraRecipientIds={extraRecipientIds}
-      onSelectCircle={onSelectCircle}
-      onToggleMember={onToggleMember}
-      onSelectWholeCircle={onSelectWholeCircle}
-      onToggleExtra={onToggleExtra}
-      onClose={onClose}
-    />
-  );
-}
-
-function JourneySharingSheetBody({
-  circles,
-  selectedCircle,
-  ownerId,
-  selectedMemberIds,
-  extraPeople = [],
-  extraRecipientIds = [],
-  onSelectCircle,
-  onToggleMember,
-  onSelectWholeCircle,
-  onToggleExtra,
-  onClose,
-}: {
-  circles: Circle[];
-  selectedCircle?: Circle;
-  ownerId: number;
-  selectedMemberIds: number[];
-  extraPeople?: ExtraPersonOption[];
-  extraRecipientIds?: number[];
-  onSelectCircle: (circleId: string) => void;
-  onToggleMember: (userId: number) => void;
-  onSelectWholeCircle: () => void;
-  onToggleExtra?: (userId: number) => void;
-  onClose: () => void;
-}) {
   const seasonal = useSeasonalTheme();
   const { bottom } = useSafeAreaInsets();
   const [extrasExpanded, setExtrasExpanded] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const exitProgress = useSharedValue(1);
-  const scrimExitStyle = useAnimatedStyle(() => ({
-    opacity: exitProgress.get(),
-  }));
-  const sheetExitStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - exitProgress.get()) * 420 }],
-  }));
 
   // Use one unified accent tone across pills, icons, count badge, and primary CTA.
   const accent = seasonal.accent;
@@ -229,48 +176,25 @@ function JourneySharingSheetBody({
   const peopleLabel = `${recipientCount} ${recipientCount === 1 ? 'person' : 'people'}`;
 
   const handleClose = () => {
-    if (closing) return;
-    setClosing(true);
     hapticTap();
-    exitProgress.set(
-      withTiming(
-        0,
-        { duration: 190, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System },
-        finished => {
-          if (finished) scheduleOnRN(onClose);
-        },
-      ),
-    );
+    onClose();
   };
 
   return (
     <Modal
       transparent
-      visible
-      animationType="none"
-      statusBarTranslucent
+      visible={visible}
+      animationType="fade"
       onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
-        <Animated.View
-          entering={FadeIn.duration(200).easing(Easing.out(Easing.quad)).reduceMotion(ReduceMotion.System)}
-          style={[styles.scrim, scrimExitStyle]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close sharing options"
-            style={StyleSheet.absoluteFill}
-            onPress={handleClose}
-          />
-        </Animated.View>
-        <Animated.View
-          entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
-          style={[
-            styles.sheet,
-            { paddingBottom: Math.max(s(20), bottom + s(12)) },
-            sheetExitStyle,
-          ]}
-        >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close sharing options"
+          style={styles.dismissArea}
+          onPress={handleClose}
+        />
+        <View style={[styles.sheet, { paddingBottom: Math.max(s(20), bottom + s(12)) }]}>
           <View style={styles.handle} />
 
           <View style={styles.headerRow}>
@@ -490,7 +414,7 @@ function JourneySharingSheetBody({
             label={recipientCount > 0 ? `Done · ${peopleLabel}` : 'Done'}
             onPress={handleClose}
           />
-        </Animated.View>
+        </View>
       </View>
     </Modal>
   );
@@ -500,10 +424,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(26, 23, 54, 0.38)',
   },
-  scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(26, 23, 54, 0.36)',
+  dismissArea: {
+    flex: 1,
   },
   sheet: {
     backgroundColor: color.paper,
