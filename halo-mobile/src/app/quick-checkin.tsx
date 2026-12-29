@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
-import { buildExtraPeople, formatSharingSummary, JourneySharingSheet } from '../components/JourneySharingPicker';
+import { buildExtraPeople, formatSharingSummary, JourneySharingSheet, toggleMemberSelection } from '../components/JourneySharingPicker';
 import { AvatarStack, Button, color, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
@@ -121,7 +121,8 @@ export default function QuickCheckin() {
                 setExtraRecipientIds([]);
               }}
               onToggleMember={userId => {
-                setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+                const memberIds = circle?.members.filter(member => member.user_id !== data.me.id).map(member => member.user_id) ?? [];
+                setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
               }}
               onSelectWholeCircle={() => setSelectedMemberIds([])}
               onToggleExtra={userId => {

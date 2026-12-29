@@ -7,7 +7,7 @@ import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
-import { buildExtraPeople, JourneySharingSheet, formatSharingSummary } from '../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, toggleMemberSelection } from '../components/JourneySharingPicker';
 import { SlidingPill } from '../components/Motion';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SavePlaceSheet } from '../components/SavePlaceSheet';
@@ -334,7 +334,8 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
             setShareRoute(false);
           }}
           onToggleMember={userId => {
-            setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            const memberIds = allCircleMembers.map(member => member.user_id);
+            setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
           }}
           onSelectWholeCircle={() => setSelectedMemberIds([])}
           onToggleExtra={userId => {

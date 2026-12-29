@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeIn, ReduceMotion, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Circle, EmergencyContact } from '../api';
@@ -15,6 +17,19 @@ export type ExtraPersonOption = {
   name: string;
   source: string;
 };
+
+export function toggleMemberSelection(
+  prev: number[],
+  userId: number,
+  allMemberIds: number[],
+): number[] {
+  const next = prev.length === 0
+    ? allMemberIds.filter(id => id !== userId)
+    : prev.includes(userId)
+      ? prev.filter(id => id !== userId)
+      : [...prev, userId];
+  return next.length === 0 || next.length === allMemberIds.length ? [] : next;
+}
 
 export function buildExtraPeople({
   allCircles,
@@ -138,9 +153,67 @@ export function JourneySharingSheet({
   onToggleExtra?: (userId: number) => void;
   onClose: () => void;
 }) {
+  if (!visible) return null;
+  return (
+    <JourneySharingSheetBody
+      circles={circles}
+      selectedCircle={selectedCircle}
+      ownerId={ownerId}
+      selectedMemberIds={selectedMemberIds}
+      extraPeople={extraPeople}
+      extraRecipientIds={extraRecipientIds}
+      onSelectCircle={onSelectCircle}
+      onToggleMember={onToggleMember}
+      onSelectWholeCircle={onSelectWholeCircle}
+      onToggleExtra={onToggleExtra}
+      onClose={onClose}
+    />
+  );
+}
+
+function JourneySharingSheetBody({
+  circles,
+  selectedCircle,
+  ownerId,
+  selectedMemberIds,
+  extraPeople = [],
+  extraRecipientIds = [],
+  onSelectCircle,
+  onToggleMember,
+  onSelectWholeCircle,
+  onToggleExtra,
+  onClose,
+}: {
+  circles: Circle[];
+  selectedCircle?: Circle;
+  ownerId: number;
+  selectedMemberIds: number[];
+  extraPeople?: ExtraPersonOption[];
+  extraRecipientIds?: number[];
+  onSelectCircle: (circleId: string) => void;
+  onToggleMember: (userId: number) => void;
+  onSelectWholeCircle: () => void;
+  onToggleExtra?: (userId: number) => void;
+  onClose: () => void;
+}) {
   const seasonal = useSeasonalTheme();
   const { bottom } = useSafeAreaInsets();
   const [extrasExpanded, setExtrasExpanded] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const exitProgress = useSharedValue(1);
+  const scrimExitStyle = useAnimatedStyle(() => ({
+    opacity: exitProgress.get(),
+  }));
+  const sheetExitStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - exitProgress.get()) * 420 }],
+  }));
+
+  // Use one unified accent tone across pills, icons, count badge, and primary CTA.
+  const accent = seasonal.accent;
+  const accentSoft = seasonal.accentSoft;
+  const accentBorder = seasonal.useFrostMap ? seasonal.accentBorder : '#C4B0F6';
+  const accentText = seasonal.useFrostMap ? seasonal.accentText : '#3B19C8';
+  const countMutedActive = seasonal.useFrostMap ? seasonal.accentText : '#5E42C7';
 
   const members = selectedCircle?.members.filter(member => member.user_id !== ownerId) ?? [];
   const wholeCircle = selectedMemberIds.length === 0;
@@ -153,37 +226,58 @@ export function JourneySharingSheet({
     selectedMemberIds,
     extraRecipientIds,
   });
+  const peopleLabel = `${recipientCount} ${recipientCount === 1 ? 'person' : 'people'}`;
 
   const handleClose = () => {
+    if (closing) return;
+    setClosing(true);
     hapticTap();
-    onClose();
+    exitProgress.set(
+      withTiming(
+        0,
+        { duration: 190, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System },
+        finished => {
+          if (finished) scheduleOnRN(onClose);
+        },
+      ),
+    );
   };
 
   return (
     <Modal
       transparent
-      visible={visible}
-      animationType="slide"
+      visible
+      animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close sharing options"
-          style={styles.scrim}
-          onPress={handleClose}
-        />
-        <View style={[styles.sheet, { paddingBottom: Math.max(s(20), bottom + s(12)) }]}>
+        <Animated.View
+          entering={FadeIn.duration(200).easing(Easing.out(Easing.quad)).reduceMotion(ReduceMotion.System)}
+          style={[styles.scrim, scrimExitStyle]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close sharing options"
+            style={StyleSheet.absoluteFill}
+            onPress={handleClose}
+          />
+        </Animated.View>
+        <Animated.View
+          entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(s(20), bottom + s(12)) },
+            sheetExitStyle,
+          ]}
+        >
           <View style={styles.handle} />
 
           <View style={styles.headerRow}>
             <Text accessibilityRole="header" style={styles.title}>Who gets updates?</Text>
             {recipientCount > 0 ? (
-              <View style={[styles.countPill, { backgroundColor: seasonal.accentSoft }]}>
-                <Strong style={{ ...styles.countText, color: seasonal.accentText }}>
-                  {recipientCount} {recipientCount === 1 ? 'person' : 'people'}
-                </Strong>
+              <View style={[styles.countPill, { backgroundColor: accentSoft }]}>
+                <Strong style={{ ...styles.countText, color: accentText }}>{peopleLabel}</Strong>
               </View>
             ) : null}
           </View>
@@ -214,8 +308,8 @@ export function JourneySharingSheet({
                         style={({ pressed }) => [
                           styles.circlePill,
                           active && {
-                            backgroundColor: seasonal.accentSoft,
-                            borderColor: seasonal.accentBorder,
+                            backgroundColor: accentSoft,
+                            borderColor: accentBorder,
                           },
                           pressed && styles.pressed,
                         ]}
@@ -223,20 +317,25 @@ export function JourneySharingSheet({
                         <Icon
                           name={active ? 'checkmark-circle' : 'radio-button-off'}
                           size={16}
-                          tint={active ? seasonal.accent : color.muted}
+                          tint={active ? accent : color.muted}
                         />
                         <Strong
                           numberOfLines={1}
                           style={{
                             ...styles.circlePillName,
-                            color: active ? seasonal.accentText : ink,
+                            color: active ? accentText : ink,
                           }}
                         >
                           {item.name}
                         </Strong>
-                        <View style={[styles.circleCountBadge, active && { backgroundColor: color.white }]}>
-                          <Quiet style={styles.circleCountText}>{count}</Quiet>
-                        </View>
+                        <Quiet
+                          style={{
+                            ...styles.circleCountInline,
+                            color: active ? countMutedActive : color.muted,
+                          }}
+                        >
+                          · {count}
+                        </Quiet>
                       </Pressable>
                     );
                   })}
@@ -258,54 +357,56 @@ export function JourneySharingSheet({
                     }}
                     style={[
                       styles.allToggle,
-                      wholeCircle && {
-                        backgroundColor: seasonal.accentSoft,
-                        borderColor: seasonal.accentBorder,
-                      },
+                      wholeCircle
+                        ? { backgroundColor: accentSoft, borderColor: accentBorder }
+                        : styles.allToggleIdle,
                     ]}
                   >
                     <Strong
                       style={{
                         ...styles.allToggleText,
-                        color: wholeCircle ? seasonal.accentText : color.muted,
+                        color: wholeCircle ? accentText : accent,
                       }}
                     >
-                      Everyone
+                      {wholeCircle ? 'Everyone' : 'Select all'}
                     </Strong>
                   </Pressable>
                 </View>
                 <View style={styles.chips}>
                   {members.map(member => {
-                    const active = selectedMemberIds.includes(member.user_id);
+                    const included = wholeCircle || selectedMemberIds.includes(member.user_id);
                     const name = member.name || 'Member';
                     return (
                       <Pressable
                         key={member.user_id}
                         accessibilityRole="checkbox"
-                        accessibilityState={{ checked: active }}
+                        accessibilityState={{ checked: included }}
                         onPress={() => {
                           hapticTick();
                           onToggleMember(member.user_id);
                         }}
                         style={({ pressed }) => [
                           styles.personChip,
-                          active && {
-                            backgroundColor: seasonal.accentSoft,
-                            borderColor: seasonal.accentBorder,
+                          included && {
+                            backgroundColor: accentSoft,
+                            borderColor: accentBorder,
                           },
                           pressed && styles.pressed,
                         ]}
                       >
-                        <Avatar name={name} size={24} />
+                        <View style={[styles.avatarRing, included && styles.avatarRingActive]}>
+                          <Avatar name={name} size={24} />
+                        </View>
                         <Strong
                           numberOfLines={1}
                           style={{
                             ...styles.personName,
-                            color: active ? seasonal.accentText : ink,
+                            color: included ? accentText : ink,
                           }}
                         >
                           {name}
                         </Strong>
+                        {included ? <Icon name="checkmark" size={14} tint={accent} /> : null}
                       </Pressable>
                     );
                   })}
@@ -314,7 +415,7 @@ export function JourneySharingSheet({
             ) : null}
 
             {showExtras ? (
-              <View style={styles.extrasCard}>
+              <View style={styles.extrasSection}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: extrasOpen }}
@@ -324,15 +425,12 @@ export function JourneySharingSheet({
                   }}
                   style={({ pressed }) => [styles.extrasHeader, pressed && styles.pressed]}
                 >
-                  <View style={[styles.extrasIcon, { backgroundColor: seasonal.accentSoft }]}>
-                    <Icon name="person-add-outline" size={16} tint={seasonal.accent} />
+                  <View style={[styles.extrasIcon, { backgroundColor: accentSoft }]}>
+                    <Icon name="person-add-outline" size={16} tint={accent} />
                   </View>
-                  <View style={styles.extrasCopy}>
-                    <Strong style={styles.extrasTitle}>Add someone else</Strong>
-                    <Quiet style={styles.extrasSub}>Other circles & SOS contacts</Quiet>
-                  </View>
+                  <Strong style={styles.extrasTitle}>Add someone else</Strong>
                   {extraRecipientIds.length > 0 ? (
-                    <View style={[styles.extrasBadge, { backgroundColor: seasonal.accent }]}>
+                    <View style={[styles.extrasBadge, { backgroundColor: accent }]}>
                       <Strong style={styles.extrasBadgeText}>+{extraRecipientIds.length}</Strong>
                     </View>
                   ) : null}
@@ -355,19 +453,21 @@ export function JourneySharingSheet({
                             style={({ pressed }) => [
                               styles.personChip,
                               active && {
-                                backgroundColor: seasonal.accentSoft,
-                                borderColor: seasonal.accentBorder,
+                                backgroundColor: accentSoft,
+                                borderColor: accentBorder,
                               },
                               pressed && styles.pressed,
                             ]}
                           >
-                            <Avatar name={person.name} size={24} />
+                            <View style={[styles.avatarRing, active && styles.avatarRingActive]}>
+                              <Avatar name={person.name} size={24} />
+                            </View>
                             <View style={styles.extraPersonText}>
                               <Strong
                                 numberOfLines={1}
                                 style={{
                                   ...styles.personName,
-                                  color: active ? seasonal.accentText : ink,
+                                  color: active ? accentText : ink,
                                 }}
                               >
                                 {person.name}
@@ -386,8 +486,11 @@ export function JourneySharingSheet({
             ) : null}
           </ScrollView>
 
-          <Button label="Done" onPress={handleClose} />
-        </View>
+          <Button
+            label={recipientCount > 0 ? `Done · ${peopleLabel}` : 'Done'}
+            onPress={handleClose}
+          />
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -397,10 +500,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(26, 23, 54, 0.36)',
   },
   scrim: {
     ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(26, 23, 54, 0.36)',
   },
   sheet: {
     backgroundColor: color.paper,
@@ -448,7 +551,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: s(16),
-    paddingBottom: s(4),
+    paddingBottom: s(2),
   },
   section: {
     gap: s(9),
@@ -474,10 +577,9 @@ const styles = StyleSheet.create({
   circlePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: s(7),
+    gap: s(6),
     minHeight: s(42),
-    paddingLeft: s(11),
-    paddingRight: s(8),
+    paddingHorizontal: s(12),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: color.line,
@@ -489,28 +591,19 @@ const styles = StyleSheet.create({
     lineHeight: sf(18),
     flexShrink: 1,
   },
-  circleCountBadge: {
-    minWidth: s(22),
-    height: s(22),
-    borderRadius: s(11),
-    paddingHorizontal: s(6),
-    backgroundColor: '#F3EEF6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circleCountText: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: sf(11.5),
-    lineHeight: sf(14),
-    color: color.muted,
+  circleCountInline: {
+    fontSize: sf(12.5),
+    lineHeight: sf(16),
   },
   allToggle: {
     paddingHorizontal: s(10),
     paddingVertical: s(4),
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.white,
+  },
+  allToggleIdle: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
   },
   allToggleText: {
     fontSize: sf(12),
@@ -527,13 +620,19 @@ const styles = StyleSheet.create({
     gap: s(7),
     minHeight: s(40),
     paddingLeft: s(7),
-    paddingRight: s(12),
+    paddingRight: s(11),
     paddingVertical: s(5),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.white,
     maxWidth: '100%',
+  },
+  avatarRing: {
+    borderRadius: 999,
+  },
+  avatarRingActive: {
+    backgroundColor: color.white,
   },
   personName: {
     fontSize: sf(13.5),
@@ -549,20 +648,17 @@ const styles = StyleSheet.create({
     lineHeight: sf(13),
     color: color.muted,
   },
-  extrasCard: {
-    borderRadius: s(16),
-    borderWidth: 1,
+  extrasSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
-    backgroundColor: color.white,
-    overflow: 'hidden',
+    paddingTop: s(10),
   },
   extrasHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: s(10),
-    minHeight: s(56),
-    paddingHorizontal: s(12),
-    paddingVertical: s(9),
+    minHeight: s(44),
+    paddingVertical: s(4),
   },
   extrasIcon: {
     width: s(32),
@@ -571,20 +667,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  extrasCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 1,
-  },
   extrasTitle: {
+    flex: 1,
     fontSize: sf(14),
     lineHeight: sf(18),
     color: ink,
-  },
-  extrasSub: {
-    fontSize: sf(12),
-    lineHeight: sf(16),
-    color: color.muted,
   },
   extrasBadge: {
     minWidth: s(24),
@@ -600,10 +687,7 @@ const styles = StyleSheet.create({
     lineHeight: sf(14),
   },
   extrasBody: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    paddingHorizontal: s(12),
-    paddingVertical: s(11),
+    paddingTop: s(10),
   },
   pressed: {
     opacity: 0.72,

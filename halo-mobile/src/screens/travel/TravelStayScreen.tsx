@@ -16,7 +16,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { scheduleCheckinReminder } from '../../checkin-notifications';
 import type { Place } from '../../api';
-import { buildExtraPeople, JourneySharingSheet, formatSharingSummary } from '../../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, toggleMemberSelection } from '../../components/JourneySharingPicker';
 import {
   TravelGlyph,
   TravelHeader,
@@ -399,7 +399,8 @@ export function TravelStayScreen() {
               setExtraRecipientIds([]);
             }}
             onToggleMember={userId => {
-              setSelectedMemberIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+              const memberIds = primaryCircle?.members.filter(member => member.user_id !== data.me.id).map(member => member.user_id) ?? [];
+              setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
             }}
             onSelectWholeCircle={() => setSelectedMemberIds([])}
             onToggleExtra={userId => {
