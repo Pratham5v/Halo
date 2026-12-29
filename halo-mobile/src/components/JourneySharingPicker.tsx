@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Circle, EmergencyContact } from '../api';
-import { hapticTap, hapticTick } from '../haptics';
+import { hapticTap, hapticTick, hapticWarn } from '../haptics';
 import { s, sf } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { Avatar, Button, color, Icon, Quiet, Strong } from './ui';
@@ -16,17 +16,58 @@ export type ExtraPersonOption = {
   source: string;
 };
 
+export function getCircleMemberIds(circle: Circle | undefined, ownerId: number): number[] {
+  if (!circle) return [];
+  const seen = new Set<number>();
+  const ids: number[] = [];
+  for (const member of circle.members) {
+    if (member.user_id === ownerId || seen.has(member.user_id)) continue;
+    seen.add(member.user_id);
+    ids.push(member.user_id);
+  }
+  return ids;
+}
+
+export function resolveSelectedMemberIds(
+  selectedMemberIds: number[],
+  allMemberIds: number[],
+): number[] {
+  const uniqueAll = Array.from(new Set(allMemberIds));
+  if (uniqueAll.length === 0 || selectedMemberIds.length === 0) return [];
+  const allowed = new Set(uniqueAll);
+  const valid = Array.from(new Set(selectedMemberIds)).filter(id => allowed.has(id));
+  if (valid.length === 0 || valid.length === uniqueAll.length) return [];
+  return valid;
+}
+
+export function resolveExtraRecipientIds(
+  extraRecipientIds: number[],
+  extraPeople?: ExtraPersonOption[],
+): number[] {
+  const unique = Array.from(new Set(extraRecipientIds));
+  if (!extraPeople) return unique;
+  const allowed = new Set(extraPeople.map(person => person.userId));
+  return unique.filter(id => allowed.has(id));
+}
+
 export function toggleMemberSelection(
   prev: number[],
   userId: number,
   allMemberIds: number[],
 ): number[] {
-  const next = prev.length === 0
-    ? allMemberIds.filter(id => id !== userId)
-    : prev.includes(userId)
-      ? prev.filter(id => id !== userId)
-      : [...prev, userId];
-  return next.length === 0 || next.length === allMemberIds.length ? [] : next;
+  const uniqueAll = Array.from(new Set(allMemberIds));
+  if (uniqueAll.length === 0) return [];
+  const normalized = resolveSelectedMemberIds(prev, uniqueAll);
+  if (!uniqueAll.includes(userId)) return normalized;
+  const current = normalized.length === 0 ? uniqueAll : normalized;
+  if (current.includes(userId)) {
+    // Keep at least one member from the active circle; never wrap back to whole circle.
+    if (current.length <= 1) return current.length === uniqueAll.length ? [] : current;
+    const next = current.filter(id => id !== userId);
+    return next.length === uniqueAll.length ? [] : next;
+  }
+  const next = [...current, userId];
+  return next.length === uniqueAll.length ? [] : next;
 }
 
 export function buildExtraPeople({
@@ -68,22 +109,34 @@ export function buildExtraPeople({
   return Array.from(byId.values());
 }
 
+function getUniqueCircleMembers(circle: Circle | undefined, ownerId: number) {
+  if (!circle) return [];
+  const seen = new Set<number>();
+  return circle.members.filter(member => {
+    if (member.user_id === ownerId || seen.has(member.user_id)) return false;
+    seen.add(member.user_id);
+    return true;
+  });
+}
+
 export function getRecipientCount({
   circle,
   ownerId,
   selectedMemberIds,
+  extraPeople,
   extraRecipientIds = [],
 }: {
   circle?: Circle;
   ownerId: number;
   selectedMemberIds: number[];
+  extraPeople?: ExtraPersonOption[];
   extraRecipientIds?: number[];
 }): number {
-  const members = circle?.members.filter(member => member.user_id !== ownerId) ?? [];
-  const baseCount = selectedMemberIds.length
-    ? members.filter(member => selectedMemberIds.includes(member.user_id)).length
-    : members.length;
-  return baseCount + extraRecipientIds.length;
+  const memberIds = getCircleMemberIds(circle, ownerId);
+  const effectiveSelected = resolveSelectedMemberIds(selectedMemberIds, memberIds);
+  const baseCount = effectiveSelected.length > 0 ? effectiveSelected.length : memberIds.length;
+  const effectiveExtras = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
+  return baseCount + effectiveExtras.length;
 }
 
 export function formatSharingSummary({
@@ -104,9 +157,13 @@ export function formatSharingSummary({
   if (!circle) {
     return hasCircles ? 'Choose a circle' : 'Add someone in Circles';
   }
-  const members = circle.members.filter(member => member.user_id !== ownerId);
-  const chosen = selectedMemberIds.length
-    ? members.filter(member => selectedMemberIds.includes(member.user_id))
+  const members = getUniqueCircleMembers(circle, ownerId);
+  const effectiveSelected = resolveSelectedMemberIds(
+    selectedMemberIds,
+    members.map(member => member.user_id),
+  );
+  const chosen = effectiveSelected.length
+    ? members.filter(member => effectiveSelected.includes(member.user_id))
     : [];
   const baseWho = chosen.length
     ? chosen.length <= 2
@@ -115,7 +172,8 @@ export function formatSharingSummary({
     : members.length === 1
       ? (members[0].name || '1 person')
       : 'Whole circle';
-  const extras = extraPeople.filter(person => extraRecipientIds.includes(person.userId));
+  const effectiveExtras = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
+  const extras = extraPeople.filter(person => effectiveExtras.includes(person.userId));
   const extraLabel = extras.length
     ? extras.length === 1
       ? ` + ${extras[0].name}`
@@ -162,16 +220,21 @@ export function JourneySharingSheet({
   const accentText = seasonal.useFrostMap ? seasonal.accentText : '#3B19C8';
   const countMutedActive = seasonal.useFrostMap ? seasonal.accentText : '#5E42C7';
 
-  const members = selectedCircle?.members.filter(member => member.user_id !== ownerId) ?? [];
-  const wholeCircle = selectedMemberIds.length === 0;
+  const members = getUniqueCircleMembers(selectedCircle, ownerId);
+  const memberIds = members.map(member => member.user_id);
+  const effectiveSelected = resolveSelectedMemberIds(selectedMemberIds, memberIds);
+  const wholeCircle = effectiveSelected.length === 0;
+  const onlyOneLeft = !wholeCircle && effectiveSelected.length === 1;
+  const effectiveExtras = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
   const showMembers = Boolean(selectedCircle && members.length > 1);
   const showExtras = Boolean(selectedCircle && extraPeople.length > 0 && onToggleExtra);
-  const extrasOpen = extrasExpanded || extraRecipientIds.length > 0;
+  const extrasOpen = extrasExpanded || effectiveExtras.length > 0;
   const recipientCount = getRecipientCount({
     circle: selectedCircle,
     ownerId,
-    selectedMemberIds,
-    extraRecipientIds,
+    selectedMemberIds: effectiveSelected,
+    extraPeople,
+    extraRecipientIds: effectiveExtras,
   });
   const peopleLabel = `${recipientCount} ${recipientCount === 1 ? 'person' : 'people'}`;
 
@@ -197,14 +260,7 @@ export function JourneySharingSheet({
         <View style={[styles.sheet, { paddingBottom: Math.max(s(20), bottom + s(12)) }]}>
           <View style={styles.handle} />
 
-          <View style={styles.headerRow}>
-            <Text accessibilityRole="header" style={styles.title}>Who gets updates?</Text>
-            {recipientCount > 0 ? (
-              <View style={[styles.countPill, { backgroundColor: accentSoft }]}>
-                <Strong style={{ ...styles.countText, color: accentText }}>{peopleLabel}</Strong>
-              </View>
-            ) : null}
-          </View>
+          <Text accessibilityRole="header" style={styles.title}>Who gets updates?</Text>
 
           <ScrollView
             style={styles.scroll}
@@ -217,7 +273,7 @@ export function JourneySharingSheet({
                 <View style={styles.circleWrap}>
                   {circles.map(item => {
                     const active = item.id === selectedCircle?.id;
-                    const count = Math.max(0, item.members.filter(m => m.user_id !== ownerId).length);
+                    const count = getCircleMemberIds(item, ownerId).length;
                     return (
                       <Pressable
                         key={item.id}
@@ -273,39 +329,36 @@ export function JourneySharingSheet({
                   <Quiet style={styles.sectionLabel}>IN {selectedCircle.name.toUpperCase()}</Quiet>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ selected: wholeCircle }}
+                    accessibilityState={{ disabled: wholeCircle, selected: wholeCircle }}
+                    disabled={wholeCircle}
                     hitSlop={8}
                     onPress={() => {
                       hapticTick();
                       onSelectWholeCircle();
                     }}
-                    style={[
-                      styles.allToggle,
-                      wholeCircle
-                        ? { backgroundColor: accentSoft, borderColor: accentBorder }
-                        : styles.allToggleIdle,
-                    ]}
+                    style={({ pressed }) => [styles.selectAllLink, pressed && !wholeCircle && styles.pressed]}
                   >
-                    <Strong
-                      style={{
-                        ...styles.allToggleText,
-                        color: wholeCircle ? accentText : accent,
-                      }}
-                    >
-                      {wholeCircle ? 'Everyone' : 'Select all'}
+                    <Strong style={{ ...styles.selectAllText, color: wholeCircle ? color.muted : accent }}>
+                      Select all
                     </Strong>
                   </Pressable>
                 </View>
                 <View style={styles.chips}>
                   {members.map(member => {
-                    const included = wholeCircle || selectedMemberIds.includes(member.user_id);
+                    const included = wholeCircle || effectiveSelected.includes(member.user_id);
+                    const isLastSelected = onlyOneLeft && included;
                     const name = member.name || 'Member';
                     return (
                       <Pressable
                         key={member.user_id}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: included }}
+                        accessibilityHint={isLastSelected ? 'At least one person must stay selected.' : undefined}
                         onPress={() => {
+                          if (isLastSelected) {
+                            hapticWarn();
+                            return;
+                          }
                           hapticTick();
                           onToggleMember(member.user_id);
                         }}
@@ -335,6 +388,9 @@ export function JourneySharingSheet({
                     );
                   })}
                 </View>
+                {onlyOneLeft ? (
+                  <Quiet style={styles.minNote}>Keep at least 1 person from {selectedCircle.name}.</Quiet>
+                ) : null}
               </View>
             ) : null}
 
@@ -353,9 +409,9 @@ export function JourneySharingSheet({
                     <Icon name="person-add-outline" size={16} tint={accent} />
                   </View>
                   <Strong style={styles.extrasTitle}>Add someone else</Strong>
-                  {extraRecipientIds.length > 0 ? (
+                  {effectiveExtras.length > 0 ? (
                     <View style={[styles.extrasBadge, { backgroundColor: accent }]}>
-                      <Strong style={styles.extrasBadgeText}>+{extraRecipientIds.length}</Strong>
+                      <Strong style={styles.extrasBadgeText}>+{effectiveExtras.length}</Strong>
                     </View>
                   ) : null}
                   <Icon name={extrasOpen ? 'chevron-up' : 'chevron-down'} size={17} tint={color.muted} />
@@ -364,7 +420,7 @@ export function JourneySharingSheet({
                   <View style={styles.extrasBody}>
                     <View style={styles.chips}>
                       {extraPeople.map(person => {
-                        const active = extraRecipientIds.includes(person.userId);
+                        const active = effectiveExtras.includes(person.userId);
                         return (
                           <Pressable
                             key={person.userId}
@@ -447,12 +503,6 @@ const styles = StyleSheet.create({
     borderRadius: s(2),
     backgroundColor: '#D6CADC',
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: s(10),
-  },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: sf(25),
@@ -460,15 +510,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
     color: ink,
     flexShrink: 1,
-  },
-  countPill: {
-    paddingHorizontal: s(10),
-    paddingVertical: s(4),
-    borderRadius: 999,
-  },
-  countText: {
-    fontSize: sf(12),
-    lineHeight: sf(16),
   },
   scroll: {
     flexGrow: 0,
@@ -519,24 +560,23 @@ const styles = StyleSheet.create({
     fontSize: sf(12.5),
     lineHeight: sf(16),
   },
-  allToggle: {
-    paddingHorizontal: s(10),
-    paddingVertical: s(4),
-    borderRadius: 999,
-    borderWidth: 1,
+  selectAllLink: {
+    paddingVertical: s(2),
+    paddingHorizontal: s(2),
   },
-  allToggleIdle: {
-    backgroundColor: 'transparent',
-    borderColor: 'transparent',
-  },
-  allToggleText: {
-    fontSize: sf(12),
+  selectAllText: {
+    fontSize: sf(12.5),
     lineHeight: sf(16),
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: s(8),
+  },
+  minNote: {
+    fontSize: sf(12),
+    lineHeight: sf(16),
+    color: color.muted,
   },
   personChip: {
     flexDirection: 'row',

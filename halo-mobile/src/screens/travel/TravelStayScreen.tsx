@@ -16,7 +16,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { scheduleCheckinReminder } from '../../checkin-notifications';
 import type { Place } from '../../api';
-import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, toggleMemberSelection } from '../../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, getCircleMemberIds, resolveExtraRecipientIds, resolveSelectedMemberIds, toggleMemberSelection } from '../../components/JourneySharingPicker';
 import {
   TravelGlyph,
   TravelHeader,
@@ -180,6 +180,8 @@ export function TravelStayScreen() {
     personalCircles.find(c => audience.selectedCircleIds.includes(c.id)) ??
     personalCircles[0] ??
     undefined;
+  const primaryMemberIds = data ? getCircleMemberIds(primaryCircle, data.me.id) : [];
+  const effectiveMemberIds = resolveSelectedMemberIds(selectedMemberIds, primaryMemberIds);
   const extraPeople = data
     ? buildExtraPeople({
         allCircles: personalCircles,
@@ -188,14 +190,12 @@ export function TravelStayScreen() {
         ownerId: data.me.id,
       })
     : [];
+  const effectiveExtraIds = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
   const circleMemberNames = [
-    ...(primaryCircle
-      ? primaryCircle.members
-          .filter(m => m.user_id !== data?.me.id)
-          .filter(m => selectedMemberIds.length === 0 || selectedMemberIds.includes(m.user_id))
-          .map(m => m.name)
-      : []),
-    ...extraPeople.filter(p => extraRecipientIds.includes(p.userId)).map(p => p.name),
+    ...primaryMemberIds
+      .filter(id => effectiveMemberIds.length === 0 || effectiveMemberIds.includes(id))
+      .map(id => primaryCircle?.members.find(m => m.user_id === id)?.name || 'Member'),
+    ...extraPeople.filter(p => effectiveExtraIds.includes(p.userId)).map(p => p.name),
   ];
 
   const arrivalTime = etaMinutes === null ? null : new Date(nowMs + etaMinutes * 60_000).toLocaleTimeString([], {
@@ -221,8 +221,8 @@ export function TravelStayScreen() {
       const expected = new Date(Date.now() + Math.max(5, etaMinutes) * 60_000).toISOString();
       const result = await api.start({
         circle_id: primaryCircle.id,
-        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
-        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
+        ...(effectiveMemberIds.length ? { recipient_ids: effectiveMemberIds } : {}),
+        ...(effectiveExtraIds.length ? { extra_recipient_ids: effectiveExtraIds } : {}),
         route: {
           origin_label: localOrigin.name || 'Current location',
           origin_place: localOrigin,
@@ -376,7 +376,7 @@ export function TravelStayScreen() {
             </Strong>
             <Quiet numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: 12.5 }}>
               {primaryCircle && data
-                ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
+                ? `${formatSharingSummary({ circle: primaryCircle, ownerId: data.me.id, selectedMemberIds: effectiveMemberIds, extraPeople, extraRecipientIds: effectiveExtraIds, hasCircles: true })} · ETA ${arrivalTime ?? '—'}`
                 : 'Uses your Halo live Journey tracker once a circle is added'}
             </Quiet>
           </View>
@@ -390,21 +390,20 @@ export function TravelStayScreen() {
             circles={personalCircles}
             selectedCircle={primaryCircle}
             ownerId={data.me.id}
-            selectedMemberIds={selectedMemberIds}
+            selectedMemberIds={effectiveMemberIds}
             extraPeople={extraPeople}
-            extraRecipientIds={extraRecipientIds}
+            extraRecipientIds={effectiveExtraIds}
             onSelectCircle={id => {
               setSelectedCircleId(id);
               setSelectedMemberIds([]);
               setExtraRecipientIds([]);
             }}
             onToggleMember={userId => {
-              const memberIds = primaryCircle?.members.filter(member => member.user_id !== data.me.id).map(member => member.user_id) ?? [];
-              setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
+              setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, primaryMemberIds));
             }}
             onSelectWholeCircle={() => setSelectedMemberIds([])}
             onToggleExtra={userId => {
-              setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+              setExtraRecipientIds(prev => { const clean = resolveExtraRecipientIds(prev, extraPeople); return clean.includes(userId) ? clean.filter(id => id !== userId) : [...clean, userId]; });
             }}
             onClose={() => setSharingOpen(false)}
           />

@@ -7,7 +7,7 @@ import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
 import type { Circle, SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
-import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, toggleMemberSelection } from '../components/JourneySharingPicker';
+import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, getCircleMemberIds, resolveExtraRecipientIds, resolveSelectedMemberIds, toggleMemberSelection } from '../components/JourneySharingPicker';
 import { SlidingPill } from '../components/Motion';
 import { PlacePicker, type JourneyStop } from '../components/PlacePicker';
 import { SavePlaceSheet } from '../components/SavePlaceSheet';
@@ -101,9 +101,15 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
     return () => { active = false; };
   }, [ownerId, picker]);
   const circle = journeyCircle(circles, selectedCircle);
-  const allCircleMembers = circle?.members.filter(member => member.user_id !== ownerId) ?? [];
-  const activeMembers = selectedMemberIds.length
-    ? allCircleMembers.filter(member => selectedMemberIds.includes(member.user_id))
+  const allCircleMemberIds = getCircleMemberIds(circle, ownerId);
+  const allCircleMembers = circle
+    ? allCircleMemberIds
+        .map(id => circle.members.find(member => member.user_id === id))
+        .filter((member): member is NonNullable<typeof member> => Boolean(member))
+    : [];
+  const effectiveMemberIds = resolveSelectedMemberIds(selectedMemberIds, allCircleMemberIds);
+  const activeMembers = effectiveMemberIds.length
+    ? allCircleMembers.filter(member => effectiveMemberIds.includes(member.user_id))
     : allCircleMembers;
   const extraPeople = buildExtraPeople({
     allCircles: circles,
@@ -111,7 +117,8 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
     selectedCircle: circle,
     ownerId,
   });
-  const activeExtras = extraPeople.filter(person => extraRecipientIds.includes(person.userId));
+  const effectiveExtraIds = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
+  const activeExtras = extraPeople.filter(person => effectiveExtraIds.includes(person.userId));
   const people = [
     ...activeMembers.map(member => member.name || 'Circle member'),
     ...activeExtras.map(person => person.name),
@@ -146,8 +153,8 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
       const result = await api.start({
         work_shift_id: data?.shift?.id,
         circle_id: circle.id,
-        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
-        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
+        ...(effectiveMemberIds.length ? { recipient_ids: effectiveMemberIds } : {}),
+        ...(effectiveExtraIds.length ? { extra_recipient_ids: effectiveExtraIds } : {}),
         ...(trip ? { saved_trip_id: trip.id, ...(trip.origin_current && from ? { origin_label: from.label } : {}) }
           : from && to ? { route: {
             origin_label: from.label, origin_place: from.place,
@@ -169,8 +176,8 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
       });
       trackEvent('journey_started', {
         mode,
-        has_extras: extraRecipientIds.length > 0,
-        filtered_members: selectedMemberIds.length > 0,
+        has_extras: effectiveExtraIds.length > 0,
+        filtered_members: effectiveMemberIds.length > 0,
       });
       clearPlanDraft(draftKey);
       void refresh();
@@ -289,7 +296,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         <View style={styles.sharingText}>
           <Strong numberOfLines={1}>{circle?.name ?? 'Choose a circle'}</Strong>
           <Quiet numberOfLines={1} ellipsizeMode="tail">
-            {formatSharingSummary({ circle, ownerId, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: circles.length > 0 })}
+            {formatSharingSummary({ circle, ownerId, selectedMemberIds: effectiveMemberIds, extraPeople, extraRecipientIds: effectiveExtraIds, hasCircles: circles.length > 0 })}
           </Quiet>
         </View>
         {canChangeSharing ? (
@@ -305,8 +312,8 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
                 mode,
                 plate,
                 selectedCircle,
-                selectedMemberIds,
-                extraRecipientIds,
+                selectedMemberIds: effectiveMemberIds,
+                extraRecipientIds: effectiveExtraIds,
                 shareRoute,
                 grace,
                 eta,
@@ -324,9 +331,9 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           circles={circles}
           selectedCircle={circle}
           ownerId={ownerId}
-          selectedMemberIds={selectedMemberIds}
+          selectedMemberIds={effectiveMemberIds}
           extraPeople={extraPeople}
-          extraRecipientIds={extraRecipientIds}
+          extraRecipientIds={effectiveExtraIds}
           onSelectCircle={id => {
             setSelectedCircle(id);
             setSelectedMemberIds([]);
@@ -334,12 +341,11 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
             setShareRoute(false);
           }}
           onToggleMember={userId => {
-            const memberIds = allCircleMembers.map(member => member.user_id);
-            setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
+            setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, allCircleMemberIds));
           }}
           onSelectWholeCircle={() => setSelectedMemberIds([])}
           onToggleExtra={userId => {
-            setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+            setExtraRecipientIds(prev => { const clean = resolveExtraRecipientIds(prev, extraPeople); return clean.includes(userId) ? clean.filter(id => id !== userId) : [...clean, userId]; });
           }}
           onClose={() => setEditor(null)}
         />

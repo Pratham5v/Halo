@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
-import { buildExtraPeople, formatSharingSummary, JourneySharingSheet, toggleMemberSelection } from '../components/JourneySharingPicker';
+import { buildExtraPeople, formatSharingSummary, getCircleMemberIds, JourneySharingSheet, resolveExtraRecipientIds, resolveSelectedMemberIds, toggleMemberSelection } from '../components/JourneySharingPicker';
 import { AvatarStack, Button, color, Dock, Field, Notice, Page, Quiet, Section, Strong } from '../components/ui';
 import { formatTime, useAction, useSession } from '../session';
 
@@ -28,6 +28,8 @@ export default function QuickCheckin() {
   const retry = useRef<{ options: string; eta: string } | null>(null);
   const circles = data?.circles.filter(circle => circle.members.some(member => member.user_id !== data.me.id)) ?? [];
   const circle = circles.find(item => item.id === circleId) ?? circles[0];
+  const circleMemberIds = data ? getCircleMemberIds(circle, data.me.id) : [];
+  const effectiveMemberIds = resolveSelectedMemberIds(selectedMemberIds, circleMemberIds);
   const extraPeople = data
     ? buildExtraPeople({
         allCircles: circles,
@@ -36,21 +38,22 @@ export default function QuickCheckin() {
         ownerId: data.me.id,
       })
     : [];
+  const effectiveExtraIds = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
   const duration = Number(minutes);
   const valid = Number.isInteger(duration) && duration >= 1 && duration <= 1439;
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const start = () => {
     if (!api || !circle || !valid) return;
     void action.run(async () => {
-      const options = JSON.stringify([circle.id, selectedMemberIds, extraRecipientIds, duration, note.trim()]);
+      const options = JSON.stringify([circle.id, effectiveMemberIds, effectiveExtraIds, duration, note.trim()]);
       if (retry.current?.options !== options) retry.current = { options, eta: new Date(Date.now() + duration * 60000).toISOString() };
       const result = await api.startCheckin({
         circle_id: circle.id,
         expected_arrival_at: retry.current.eta,
         is_checkin: true,
         note: note.trim(),
-        ...(selectedMemberIds.length ? { recipient_ids: selectedMemberIds } : {}),
-        ...(extraRecipientIds.length ? { extra_recipient_ids: extraRecipientIds } : {}),
+        ...(effectiveMemberIds.length ? { recipient_ids: effectiveMemberIds } : {}),
+        ...(effectiveExtraIds.length ? { extra_recipient_ids: effectiveExtraIds } : {}),
       });
       void scheduleCheckinReminder({
         journeyId: result.id,
@@ -94,15 +97,17 @@ export default function QuickCheckin() {
             >
               <AvatarStack
                 names={[
-                  ...(circle?.members.filter(m => m.user_id !== data.me.id && (!selectedMemberIds.length || selectedMemberIds.includes(m.user_id))).map(m => m.name || 'Member') ?? []),
-                  ...extraPeople.filter(p => extraRecipientIds.includes(p.userId)).map(p => p.name),
+                  ...(circleMemberIds
+                    .filter(id => !effectiveMemberIds.length || effectiveMemberIds.includes(id))
+                    .map(id => circle?.members.find(m => m.user_id === id)?.name || 'Member')),
+                  ...extraPeople.filter(p => effectiveExtraIds.includes(p.userId)).map(p => p.name),
                 ]}
                 size={34}
               />
               <View style={styles.sharingCopy}>
                 <Strong numberOfLines={1}>{circle?.name ?? 'Choose a circle'}</Strong>
                 <Quiet numberOfLines={1} ellipsizeMode="tail">
-                  {formatSharingSummary({ circle, ownerId: data.me.id, selectedMemberIds, extraPeople, extraRecipientIds, hasCircles: true })}
+                  {formatSharingSummary({ circle, ownerId: data.me.id, selectedMemberIds: effectiveMemberIds, extraPeople, extraRecipientIds: effectiveExtraIds, hasCircles: true })}
                 </Quiet>
               </View>
               <Strong style={styles.changeLabel}>Change</Strong>
@@ -112,21 +117,20 @@ export default function QuickCheckin() {
               circles={circles}
               selectedCircle={circle}
               ownerId={data.me.id}
-              selectedMemberIds={selectedMemberIds}
+              selectedMemberIds={effectiveMemberIds}
               extraPeople={extraPeople}
-              extraRecipientIds={extraRecipientIds}
+              extraRecipientIds={effectiveExtraIds}
               onSelectCircle={id => {
                 setCircleId(id);
                 setSelectedMemberIds([]);
                 setExtraRecipientIds([]);
               }}
               onToggleMember={userId => {
-                const memberIds = circle?.members.filter(member => member.user_id !== data.me.id).map(member => member.user_id) ?? [];
-                setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, memberIds));
+                setSelectedMemberIds(prev => toggleMemberSelection(prev, userId, circleMemberIds));
               }}
               onSelectWholeCircle={() => setSelectedMemberIds([])}
               onToggleExtra={userId => {
-                setExtraRecipientIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
+                setExtraRecipientIds(prev => { const clean = resolveExtraRecipientIds(prev, extraPeople); return clean.includes(userId) ? clean.filter(id => id !== userId) : [...clean, userId]; });
               }}
               onClose={() => setSharingOpen(false)}
             />
