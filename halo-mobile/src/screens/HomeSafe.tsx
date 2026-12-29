@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -35,31 +35,20 @@ const violet = '#4527E7';
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
 export function HomeSafe({ trip, onDone }: { trip: Journey; onDone: () => void }) {
-  const { api, data, refresh } = useSession();
+  const { refresh } = useSession();
   const seasonal = useSeasonalTheme();
   const [postcardOpen, setPostcardOpen] = useState(false);
   const [postcardSent, setPostcardSent] = useState(false);
-  const autoSavedRef = useRef(false);
   const { width, height, compact: layoutCompact } = useResponsiveLayout();
 
   useEffect(() => {
     hapticSafe();
   }, []);
 
-  // For new users, automatically save their first 2 unique completed trips as Daybook quick chips.
   useEffect(() => {
-    if (autoSavedRef.current || !api || !data) return;
-    if (trip.is_checkin || trip.saved_trip) return;
-    const quickTrips = data.trips.filter(t => t.quick_access !== false);
-    if (quickTrips.length >= 2) return;
-    autoSavedRef.current = true;
-    void api
-      .saveRecentJourney(trip.id)
-      .then(() => refresh())
-      .catch(() => {
-        autoSavedRef.current = false;
-      });
-  }, [api, data, refresh, trip.id, trip.is_checkin, trip.saved_trip]);
+    // Pick up any auto-saved quick chip created on arrival by the backend.
+    void refresh();
+  }, [refresh]);
   const compact = layoutCompact || height < 740;
   const room = Math.min(1.1, Math.max(0, (height - 740) / 140));
   const size = Math.min(compact ? 142 : 186 + room * 16, width * 0.52);

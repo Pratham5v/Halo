@@ -157,6 +157,44 @@ def start_journey(
     return journey
 
 
+AUTO_QUICK_TRIP_LIMIT = 2
+
+
+def _ensure_saved_trip_from_journey(journey, *, auto_only=False):
+    if journey.is_checkin or journey.saved_trip_id:
+        return journey.saved_trip
+    snapshot = journey.trip_snapshot or {}
+    origin_label = (snapshot.get("origin_label") or "").strip()
+    destination_label = (snapshot.get("destination_label") or "").strip()
+    estimated_minutes = snapshot.get("estimated_minutes")
+    if not origin_label or not destination_label or not estimated_minutes:
+        return None
+    existing = SavedTrip.objects.filter(
+        owner_id=journey.sender_id,
+        origin_label__iexact=origin_label,
+        destination_label__iexact=destination_label,
+    ).first()
+    if existing:
+        journey.saved_trip = existing
+        journey.save(update_fields=["saved_trip"])
+        return existing
+    if auto_only and SavedTrip.objects.filter(owner_id=journey.sender_id, quick_access=True).count() >= AUTO_QUICK_TRIP_LIMIT:
+        return None
+    circle = journey.circle if Membership.objects.filter(circle=journey.circle, user_id=journey.sender_id, active=True).exists() else None
+    name = (snapshot.get("name") or f"{origin_label} to {destination_label}")[:80]
+    trip = SavedTrip.objects.create(
+        owner_id=journey.sender_id, name=name, origin_label=origin_label,
+        destination_label=destination_label, estimated_minutes=max(1, min(1440, int(estimated_minutes))),
+        origin_place=snapshot.get("origin_place"), destination_place=snapshot.get("destination_place"),
+        default_circle=circle, default_mode=journey.travel_mode or Journey.TravelMode.CAB,
+        default_grace_minutes=max(1, round((journey.alert_at - journey.expected_arrival_at).total_seconds() / 60)),
+        quick_access=True,
+    )
+    journey.saved_trip = trip
+    journey.save(update_fields=["saved_trip"])
+    return trip
+
+
 @transaction.atomic
 def save_recent_journey(owner, journey_id):
     get_user_model().objects.select_for_update().get(pk=owner.pk)
@@ -165,19 +203,11 @@ def save_recent_journey(owner, journey_id):
         raise ValidationError("Choose a completed journey with a route to save.")
     if journey.saved_trip_id:
         return journey.saved_trip
-    snapshot = journey.trip_snapshot
-    if not snapshot:
+    if not journey.trip_snapshot:
         raise ValidationError("This journey has no route to save.")
-    circle = journey.circle if Membership.objects.filter(circle=journey.circle, user=owner, active=True).exists() else None
-    trip = SavedTrip.objects.create(
-        owner=owner, name=snapshot["name"], origin_label=snapshot["origin_label"],
-        destination_label=snapshot["destination_label"], estimated_minutes=snapshot["estimated_minutes"],
-        origin_place=snapshot.get("origin_place"), destination_place=snapshot.get("destination_place"),
-        default_circle=circle, default_mode=journey.travel_mode or Journey.TravelMode.CAB,
-        default_grace_minutes=round((journey.alert_at - journey.expected_arrival_at).total_seconds() / 60),
-    )
-    journey.saved_trip = trip
-    journey.save(update_fields=["saved_trip"])
+    trip = _ensure_saved_trip_from_journey(journey, auto_only=False)
+    if not trip:
+        raise ValidationError("This journey has no route to save.")
     return trip
 
 
@@ -212,6 +242,8 @@ def close_journey(journey, status, actor):
     journey.follow_ups.exclude(status=FollowUp.Status.RESOLVED).update(status=FollowUp.Status.RESOLVED)
     record_event(journey, JourneyEvent.Kind(status), actor)
     if status == Journey.Status.ARRIVED:
+        # Automatically save a new user's first 2 unique completed trips as Daybook quick chips.
+        _ensure_saved_trip_from_journey(journey, auto_only=True)
         from .reports import on_arrival
         on_arrival(journey)
 
