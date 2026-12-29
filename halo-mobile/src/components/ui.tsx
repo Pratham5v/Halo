@@ -272,12 +272,12 @@ export function Page({
         ) : profile ? (
           onProfilePress ? (
             <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
-              hitSlop={8} style={({ pressed }) => [styleSheet.profile, pressed && { opacity: 0.65 }]}>
+              hitSlop={8} style={({ pressed }) => [styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly, pressed && { opacity: 0.65 }]}>
               <Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />
               {profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}
             </Pressable>
           ) : (
-            <View style={styleSheet.profile}><Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />{profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}</View>
+            <View style={[styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly]}><Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />{profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}</View>
           )
         ) : null}
       </View>
@@ -430,6 +430,7 @@ const styleSheet = StyleSheet.create({
   sosLabel: { fontFamily: 'DMSans_700Bold', color: color.white, fontSize: sf(17), lineHeight: sf(22), letterSpacing: 1.6 },
   sosLabelNarrow: { fontSize: sf(15), lineHeight: sf(20), letterSpacing: 1.3 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: s(7), flexShrink: 1, paddingLeft: s(12) },
+  profileIconOnly: { paddingLeft: 0, marginRight: s(15) },
   scroll: { flex: 1, minHeight: 0 },
   body: { paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(28), gap: s(16) },
   bodyNarrow: { paddingHorizontal: s(18) },

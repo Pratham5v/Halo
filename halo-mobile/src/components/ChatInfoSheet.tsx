@@ -24,8 +24,11 @@ export function ChatInfoView({
   title,
   subtitle,
   avatarName,
-  messages,
+  messages = null,
   onBack,
+  onMessage,
+  backLabel = 'Back to chat',
+  showMedia = true,
   onPing,
   pingDisabled,
 }: {
@@ -33,8 +36,11 @@ export function ChatInfoView({
   title: string;
   subtitle: string;
   avatarName?: string;
-  messages: CircleMessage[] | null;
+  messages?: CircleMessage[] | null;
   onBack: () => void;
+  onMessage?: () => void;
+  backLabel?: string;
+  showMedia?: boolean;
   onPing?: () => void;
   pingDisabled?: boolean;
 }) {
@@ -89,7 +95,7 @@ export function ChatInfoView({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={s.page}>
       <View style={s.header}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chat" style={s.back}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel} style={s.back}>
           <Icon name="chevron-back" size={22} />
         </Pressable>
         <Strong style={s.headerTitle}>{isGroup ? 'Circle info' : 'Contact info'}</Strong>
@@ -122,7 +128,7 @@ export function ChatInfoView({
 
         {/* Quick actions row */}
         <View style={s.actionsRow}>
-          <ActionTile icon="message-outline" label="Message" onPress={onBack} />
+          <ActionTile icon="message-outline" label="Message" onPress={onMessage ?? onBack} />
           {isGroup ? (
             <>
               <ActionTile
@@ -232,23 +238,25 @@ export function ChatInfoView({
         ) : null}
 
         {/* Shared media & postcards summary */}
-        <View style={s.card}>
-          <Strong style={s.sectionTitle}>Media &amp; postcards</Strong>
-          {mediaItems.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.mediaRow}>
-              {mediaItems.slice(-8).reverse().map(m => {
-                const raw = m.postcard?.photo_data_url || m.media?.data_url || '';
-                const uri = normalizePostcardImage(raw);
-                return (
-                  <Image key={m.id} source={{ uri }} style={s.mediaThumb} resizeMode="cover" />
-                );
-              })}
-            </ScrollView>
-          ) : null}
-          <Quiet style={s.rowSub}>
-            {`${messages?.length ?? 0} messages · ${postcardCount} ${postcardCount === 1 ? 'postcard' : 'postcards'} · ${mediaItems.length} ${mediaItems.length === 1 ? 'photo' : 'photos'} · ${voiceCount} voice`}
-          </Quiet>
-        </View>
+        {showMedia ? (
+          <View style={s.card}>
+            <Strong style={s.sectionTitle}>Media &amp; postcards</Strong>
+            {mediaItems.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.mediaRow}>
+                {mediaItems.slice(-8).reverse().map(m => {
+                  const raw = m.postcard?.photo_data_url || m.media?.data_url || '';
+                  const uri = normalizePostcardImage(raw);
+                  return (
+                    <Image key={m.id} source={{ uri }} style={s.mediaThumb} resizeMode="cover" />
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            <Quiet style={s.rowSub}>
+              {`${messages?.length ?? 0} messages · ${postcardCount} ${postcardCount === 1 ? 'postcard' : 'postcards'} · ${mediaItems.length} ${mediaItems.length === 1 ? 'photo' : 'photos'} · ${voiceCount} voice`}
+            </Quiet>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

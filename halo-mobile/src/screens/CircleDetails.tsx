@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Circle, PendingCircleInvite } from '../api';
+import { ChatInfoView } from '../components/ChatInfoSheet';
 import { expiryLabel, formatInviteCode, InviteSheet, type ActiveInviteShare } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
 import { Avatar, AvatarStack, Button, color, Field, Icon, Notice, Page, Quiet, Strong, Title } from '../components/ui';
@@ -23,6 +24,7 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [editingMembers, setEditingMembers] = useState(false);
+  const [selectedMember, setSelectedMember] = useState<{ userId: number; name: string } | null>(null);
   const [confirmAction, setConfirmAction] = useState<
     | { kind: 'delete'; circle: Circle }
     | { kind: 'leave'; circle: Circle }
@@ -85,6 +87,33 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
     .filter(journey => journey.circle_id === circle.id)
     .slice(0, 3);
   const memberNames = circle.members.map(person => person.name || 'Circle member');
+
+  if (selectedMember) {
+    return (
+      <ChatInfoView
+        thread={`dm:${selectedMember.userId}`}
+        title={selectedMember.name}
+        subtitle="Circle member"
+        avatarName={selectedMember.name}
+        showMedia={false}
+        backLabel="Back to circle"
+        onBack={() => setSelectedMember(null)}
+        onMessage={() => {
+          const target = selectedMember;
+          setSelectedMember(null);
+          router.push({
+            pathname: '/conversation',
+            params: {
+              thread: `dm:${target.userId}`,
+              title: target.name,
+              subtitle: 'Direct message',
+              avatarName: target.name,
+            },
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <Page
@@ -207,7 +236,7 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
               accessibilityRole="button"
               hitSlop={8}
               onPress={() => setEditingMembers(prev => !prev)}
-              style={({ pressed }) => pressed && styles.pressed}
+              style={({ pressed }) => [styles.editMembersBtn, pressed && styles.pressed]}
             >
               <Strong style={styles.editMembersLink}>{editingMembers ? 'Done' : 'Edit'}</Strong>
             </Pressable>
@@ -219,22 +248,14 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
             const isCircleOwner = person.user_id === circle.owner_id;
             const showRemove = editingMembers && isOwner && !isCircleOwner;
             const displayName = person.name || 'Circle member';
-            const openDm = () => router.push({
-              pathname: '/conversation',
-              params: {
-                thread: `dm:${person.user_id}`,
-                title: displayName,
-                subtitle: 'Direct message',
-                avatarName: displayName,
-              },
-            });
+            const openProfile = () => setSelectedMember({ userId: person.user_id, name: displayName });
             return (
               <View key={person.user_id} style={[styles.memberRow, idx > 0 && styles.divider]}>
                 <Pressable
                   accessibilityRole={isSelf || showRemove ? undefined : 'button'}
-                  accessibilityLabel={isSelf || showRemove ? undefined : `Message ${displayName}`}
+                  accessibilityLabel={isSelf || showRemove ? undefined : `View ${displayName}’s profile`}
                   disabled={isSelf || showRemove}
-                  onPress={isSelf || showRemove ? undefined : openDm}
+                  onPress={isSelf || showRemove ? undefined : openProfile}
                   style={({ pressed }) => [styles.memberMainTap, !isSelf && !showRemove && pressed && styles.pressed]}
                 >
                   <Avatar name={person.name} size={36} />
@@ -278,9 +299,9 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
                     {!isSelf ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Open chat with ${displayName}`}
+                        accessibilityLabel={`View ${displayName}’s profile`}
                         hitSlop={8}
-                        onPress={openDm}
+                        onPress={openProfile}
                         style={({ pressed }) => [styles.memberArrow, pressed && styles.pressed]}
                       >
                         <Icon name="chevron-forward" size={16} tint={color.muted} />
@@ -573,6 +594,7 @@ const styles = StyleSheet.create({
   section: { gap: s(8) },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
+  editMembersBtn: { paddingLeft: s(6), paddingRight: s(14), paddingVertical: s(2) },
   editMembersLink: { fontSize: sf(13.5), color: color.violet },
   sectionTitle: { fontSize: sf(15.5), color: color.ink },
   countBadge: { backgroundColor: color.lilac, paddingHorizontal: s(9), paddingVertical: s(3), borderRadius: 999 },
