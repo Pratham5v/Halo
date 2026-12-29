@@ -76,9 +76,15 @@ export function RealJourneyMap({ trip, height, sosEdge }: Props) {
 function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
   const { width } = useWindowDimensions();
   const seasonal = useSeasonalTheme();
-  const [position, setPosition] = useState<Coordinate | null>(null);
+  const [position, setPosition] = useState<Coordinate | null>(() => {
+    const lp = trip.live_point;
+    if (!lp || !valid([lp.longitude, lp.latitude])) return null;
+    if (Date.now() - Date.parse(lp.captured_at) > 5 * 60_000) return null;
+    return [lp.longitude, lp.latitude];
+  });
   const [estimate, setEstimate] = useState('');
   const [route, setRoute] = useState<Coordinate[] | null>(null);
+  const [routeError, setRouteError] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [failed, setFailed] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -180,14 +186,13 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       if (current) {
         setEstimate(minutes + ' min · ETA ' + new Date(Date.now() + minutes * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
         setRoute(points);
+        setRouteError('');
         setError('');
       }
     }).catch(() => {
       if (current) {
-        setRoute(null);
-        setPosition(null);
-        setEnabled(false);
-        setError('Route unavailable. Your check-in stays active.');
+        // Keep the live GPS dot and watcher running even if routing fails temporarily.
+        setRouteError('Route unavailable · showing your live position');
       }
     }).finally(() => clearTimeout(timer));
     return () => { current = false; clearTimeout(timer); controller.abort(); };
@@ -208,6 +213,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       return;
     }
     setRoute(null);
+    setRouteError('');
     setPosition(null);
     setError('');
     setEnabled(true);
@@ -222,7 +228,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
 
   const info = error || (!position ? 'Finding your position…'
     : transit ? 'Position and destination only · Transit routing unavailable'
-    : !route ? 'Finding your route…' : estimate);
+    : !route ? (routeError || 'Finding your route…') : (estimate || routeError));
   return <View style={{ height, backgroundColor: '#EFEAF8' }}>
     <Mapbox.MapView style={StyleSheet.absoluteFill} styleJSON={mapStyle} surfaceView={false}
       logoEnabled attributionEnabled logoPosition={{ bottom: 28, left: 10 }} attributionPosition={{ bottom: 28, left: 106 }}
@@ -279,7 +285,11 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
         <Strong style={styles.label}>{settings ? 'Settings' : 'Retry'}</Strong>
       </Pressable>
     ) : null}
-    {!!info && <View pointerEvents="none" style={[styles.info, sosEdge === 'left' && { left: 108, right: 12 }]}><Quiet style={styles.caption}>{info}</Quiet></View>}
+    {!!info && (
+      <View pointerEvents="none" style={[styles.infoWrap, sosEdge === 'left' && styles.infoWrapLeft]}>
+        <View style={styles.infoPill}><Quiet style={styles.caption}>{info}</Quiet></View>
+      </View>
+    )}
   </View>;
 }
 
@@ -287,6 +297,9 @@ const styles = StyleSheet.create({
   action: { position: 'absolute', right: 16, top: 14, minHeight: s(44), backgroundColor: 'white', borderRadius: s(24),
     justifyContent: 'center', paddingHorizontal: s(16), boxShadow: '0 3px 12px rgba(48,19,51,0.12)' },
   label: { color: color.violet, fontSize: sf(14) },
+  infoWrap: { position: 'absolute', bottom: 54, left: 12, right: 108, alignItems: 'flex-start' },
+  infoWrapLeft: { left: 108, right: 12, alignItems: 'flex-end' },
+  infoPill: { maxWidth: '100%', paddingVertical: s(6), paddingHorizontal: s(11), backgroundColor: '#FFFCFAF5', borderRadius: s(14) },
   info: { position: 'absolute', bottom: 54, left: 12, right: 108, paddingVertical: s(6), paddingHorizontal: s(10), backgroundColor: '#FFFCFAF5', borderRadius: s(14) },
   caption: { fontSize: sf(12), lineHeight: sf(16), color: color.ink },
   destination: { width: s(36), height: s(36), borderRadius: s(18), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3, justifyContent: 'center', alignItems: 'center' },

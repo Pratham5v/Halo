@@ -16,8 +16,7 @@ import { HomeSafe } from './HomeSafe';
 import { LiveJourney } from './LiveJourney';
 
 import { s, sf } from '../layout';
-type Mode = 'trip' | 'eta' | 'follow-up' | 'cancel' | 'circle-preview';
-const demoTripDuration = 90_000;
+type Mode = 'trip' | 'eta' | 'follow-up' | 'cancel';
 const eventLabels: Record<string, string> = {
   departed: 'Departure shared', eta_updated: 'ETA updated', arrived: 'Arrival recorded',
   overdue: 'Overdue update shared', cancelled: 'Journey cancelled', contact_attempt: 'Contact attempt recorded',
@@ -31,7 +30,7 @@ export default function JourneyScreen() {
 }
 
 function JourneyContent({ id }: { id?: string }) {
-  const { account, api, data, isDemo, profileName, refresh, error: sessionError } = useSession();
+  const { account, api, data, profileName, refresh, error: sessionError } = useSession();
   const action = useAction();
   const [journey, setJourney] = useState<TripJourney | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -39,9 +38,7 @@ function JourneyContent({ id }: { id?: string }) {
   const [mode, setMode] = useState<Mode>('trip');
   const [extra, setExtra] = useState(15);
   const [recipient, setRecipient] = useState<number | null>(null);
-  const [advanced, setAdvanced] = useState(false);
-  const [demoArrived, setDemoArrived] = useState(false);
-  const [arrivalDeferred, setArrivalDeferred] = useState(false);
+
   const sequence = useRef(0);
   const openSOS = useCallback(() => router.push('/sos'), []);
 
@@ -88,17 +85,6 @@ function JourneyContent({ id }: { id?: string }) {
     return () => back.remove();
   }, [mode]);
 
-  const plannedActive = Boolean((isDemo && journey?.travel_mode && !journey.uses_real_places) || journey?.route_labels)
-    && journey?.status === 'active';
-  const isOwner = Boolean(journey && data && journey.sender_id === data.me.id);
-  const startedAt = journey?.started_at;
-  useEffect(() => {
-    if (!isOwner || !plannedActive || !startedAt || advanced || arrivalDeferred || mode !== 'trip') return;
-    const remaining = Math.max(0, Date.parse(startedAt) + demoTripDuration - Date.now());
-    const timer = setTimeout(() => setDemoArrived(true), remaining);
-    return () => clearTimeout(timer);
-  }, [isOwner, plannedActive, startedAt, advanced, arrivalDeferred, mode]);
-
   const leave = () => router.canGoBack() ? router.back() : router.replace('/');
   const changeMode = (next: Mode) => { setMode(next); action.clear(); };
   if (!api || !id || !journey || !data) {
@@ -128,7 +114,6 @@ function JourneyContent({ id }: { id?: string }) {
     return <HomeSafe trip={trip} onDone={() => router.dismissTo('/')} />;
   }
   const routeShared = trip.sharing_mode === 'demo_route';
-  const arrivalSuggested = owner && plannedActive && (advanced || demoArrived) && !arrivalDeferred && mode === 'trip';
   const eligible = trip.recipients.filter(member => member.id !== data.me.id);
   const attempts = trip.events.filter(event => event.kind === 'contact_attempt')
     .sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
@@ -161,39 +146,6 @@ function JourneyContent({ id }: { id?: string }) {
     onSos: owner ? openSOS : undefined,
     profile: owner ? undefined : profileName,
   };
-
-  if (arrivalSuggested) {
-    const stayOnTrip = () => { setArrivalDeferred(true); action.clear(); };
-    return (
-      <Page {...pageProps} onBack={stayOnTrip} footer={<Dock>
-        {error}
-        <Button label={goingHome ? 'Yes, I’m home' : 'Yes, I’ve arrived'} icon="checkmark"
-          onPress={() => handler(async () => {
-            const next = await api.arrive(trip.id);
-            void cancelCheckinReminder(trip.id);
-            hapticSuccess();
-            trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
-            return next;
-          })} busy={action.busy} />
-        <Button label="Still on my way" variant="link" onPress={stayOnTrip} disabled={action.busy} />
-      </Dock>}>
-        <Title>{goingHome ? 'Are you home?' : 'Have you arrived?'}</Title>
-        <Copy>Confirm to end your journey and send {trip.circle_name} your arrival update.</Copy>
-        <Status label="Destination reached in this demo" detail={trip.saved_trip?.destination_label} icon="home-outline" />
-        {syncNotice}
-      </Page>
-    );
-  }
-
-  if (mode === 'circle-preview' && owner && active) {
-    return (
-      <Page {...pageProps} footer={<Dock><Button label="Back to my journey" onPress={() => changeMode('trip')} /></Dock>}>
-        <Quiet>Circle preview · {trip.circle_name}</Quiet>
-        {!!trip.live_recipients.length && <Quiet>Only {trip.recipients.filter(p => trip.live_recipients.includes(p.id)).map(p => p.name).join(', ')} can see the live position.</Quiet>}
-        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} advanced={advanced} />
-      </Page>
-    );
-  }
 
   if (mode === 'eta' && owner && active) {
     const nextEta = new Date(Date.parse(trip.expected_arrival_at) + extra * 60_000).toISOString();
@@ -240,12 +192,6 @@ function JourneyContent({ id }: { id?: string }) {
     <Disclosure title="Trip details" icon="time-outline">
       {active && trip.travel_mode ? <Row title="Travel mode" detail={trip.travel_mode[0].toUpperCase() + trip.travel_mode.slice(1)}
         trailing={trip.vehicle_plate ? <Quiet>{trip.vehicle_plate}</Quiet> : null} /> : null}
-      {plannedActive ? <>
-        <Button label="Preview Circle update" variant="link" style={styles.quietAction} onPress={() => changeMode('circle-preview')} />
-        <Button label="Advance to destination" variant="link" style={styles.quietAction} onPress={() => {
-          setAdvanced(true); setArrivalDeferred(false); action.clear();
-        }} />
-      </> : null}
       <Button label="Cancel journey" variant="link" style={styles.quietAction} onPress={() => changeMode('cancel')} />
       {activityRows}
     </Disclosure>
@@ -253,7 +199,7 @@ function JourneyContent({ id }: { id?: string }) {
 
   if (owner && active && trip.saved_trip) {
     return (
-      <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith} advanced={advanced} simulated={plannedActive}
+      <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')} onArrive={() => handler(async () => {
           const next = await api.arrive(trip.id);
@@ -383,7 +329,7 @@ function JourneyContent({ id }: { id?: string }) {
           {!footer ? error : null}
         </>
       ) : (
-        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} advanced={advanced} />
+        <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} />
       )}
       {activity.length && !(owner && open) && !overdue ? (
         <Disclosure title={arrival ? 'Earlier on this trip' : 'Activity'} icon="time-outline">
@@ -394,16 +340,15 @@ function JourneyContent({ id }: { id?: string }) {
   );
 }
 
-function CircleTripView({ trip, sender, expected, lastUpdated, advanced }: {
-  trip: TripJourney; sender: string; expected: string; lastUpdated: string; advanced: boolean;
+function CircleTripView({ trip, sender, expected, lastUpdated }: {
+  trip: TripJourney; sender: string; expected: string; lastUpdated: string;
 }) {
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
     if (trip.status !== 'active') return;
-    const timer = setInterval(() => setClock(Date.now()), trip.route_labels ? 500 : 5000);
+    const timer = setInterval(() => setClock(Date.now()), 5000);
     return () => clearInterval(timer);
-  }, [trip.status, trip.route_labels]);
-  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / demoTripDuration, 1));
+  }, [trip.status]);
   const first = sender.split(' ')[0];
   const quick = Boolean(trip.is_checkin);
   const route = trip.route_labels;
@@ -420,7 +365,7 @@ function CircleTripView({ trip, sender, expected, lastUpdated, advanced }: {
         <Quiet>Destination · {trip.sender_destination.name}</Quiet>
       </View>
     ) : route ? <>
-      <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={progress} />
+      <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={0} />
       <Quiet>Demo route · Shared by {first}</Quiet>
     </> : <>
       {!quick ? <Milestones left={formatTime(trip.started_at)} right={expected} /> : null}

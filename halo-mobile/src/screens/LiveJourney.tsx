@@ -25,9 +25,9 @@ const amber = '#8B4D09';
 const sheetOverlap = 20;
 
 export function LiveJourney({
-  trip, names, sharedWith, advanced, simulated, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
+  trip, names, sharedWith, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
 }: {
-  trip: Journey; names: string[]; sharedWith: string; advanced: boolean; simulated: boolean; goingHome: boolean; busy: boolean;
+  trip: Journey; names: string[]; sharedWith: string; goingHome: boolean; busy: boolean;
   onBack: () => void; onSos: () => void; onLate: () => void; onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
 }) {
   const { api } = useSession();
@@ -67,10 +67,9 @@ export function LiveJourney({
   };
   useEffect(() => {
     if (trip.status !== 'active') return;
-    const timer = setInterval(() => setClock(Date.now()), simulated ? 500 : 5000);
+    const timer = setInterval(() => setClock(Date.now()), 5000);
     return () => clearInterval(timer);
-  }, [trip.status, simulated]);
-  const progress = advanced ? 1 : Math.max(0, Math.min((clock - Date.parse(trip.started_at)) / 90_000, 1));
+  }, [trip.status]);
   const { height, narrow, compact, tight } = useResponsiveLayout();
   const [holdingSOS, setHoldingSOS] = useState(false);
   const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');
@@ -82,7 +81,9 @@ export function LiveJourney({
   const due = Date.parse(trip.expected_arrival_at);
   const left = Date.parse(trip.started_at);
   const minutes = Math.max(0, Math.ceil((due - clock) / 60_000));
-  const status = minutes > 0 ? (trip.uses_real_places ? 'In progress' : 'On time') : clock < Date.parse(trip.alert_at) ? 'Grace period' : 'Check-in due';
+  const isOverdue = trip.status === 'overdue' || (minutes === 0 && clock >= Date.parse(trip.alert_at));
+  const isGrace = !isOverdue && minutes === 0;
+  const status = isOverdue ? 'Check-in due' : isGrace ? 'Grace period' : trip.uses_real_places ? 'In progress' : 'On time';
   const elapsed = Math.min(1, Math.max(0, (clock - left) / Math.max(1, due - left)));
   const origin = trip.saved_trip?.origin_label ?? 'Start';
   const destination = trip.saved_trip?.destination_label ?? 'Destination';
@@ -94,7 +95,7 @@ export function LiveJourney({
         <View>
           {trip.uses_real_places
             ? <RealJourneyMap sosEdge={sosEdge} trip={trip} height={mapHeight} />
-            : <JourneyMap origin={origin} destination={destination} progress={simulated ? progress : 0} height={mapHeight} />}
+            : <JourneyMap origin={origin} destination={destination} progress={0} height={mapHeight} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Icon name="chevron-back" size={21} tint={ink} />
@@ -104,12 +105,19 @@ export function LiveJourney({
 
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
           <View style={styles.badges}>
-            <View style={[styles.status, minutes === 0 && styles.grace]}>
-              <BreathingDot size={7} color={minutes === 0 ? '#B9610A' : color.violet} duration={minutes === 0 ? 1500 : 2400} />
-              <Strong numberOfLines={1} style={minutes === 0 ? styles.lateText : styles.onTime}>{status}</Strong>
+            <View style={[styles.status, isGrace && styles.grace, isOverdue && styles.overdue]}>
+              <BreathingDot size={6.5} color={isOverdue ? color.red : isGrace ? '#B9610A' : color.violet} duration={isGrace || isOverdue ? 1500 : 2400} />
+              <Strong numberOfLines={1} style={isOverdue ? styles.overdueText : isGrace ? styles.graceText : styles.onTime}>{status}</Strong>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => { hapticTap(); onLate(); }} style={({ pressed }) => [styles.late, compact && styles.lateCompact, pressed && styles.pressed]}>
-              <Icon name="time-outline" size={15} tint={amber} /><Strong numberOfLines={1} style={styles.lateText}>Running late?</Strong>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Running late? Update your arrival time"
+              onPress={() => { hapticTap(); onLate(); }}
+              style={({ pressed }) => [styles.lateButton, compact && styles.lateButtonCompact, pressed && styles.lateButtonPressed]}
+            >
+              <Icon name="time-outline" size={15} tint={ink} />
+              <Strong numberOfLines={1} style={styles.lateButtonText}>Running late?</Strong>
+              <Icon name="chevron-forward" size={14} tint={color.muted} />
             </Pressable>
           </View>
           <View style={styles.eta}>
@@ -236,14 +244,21 @@ const styles = StyleSheet.create({
   sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: s(28), borderTopRightRadius: s(28), backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(17), paddingBottom: s(16), gap: s(13) },
   sheetCompact: { paddingHorizontal: s(18), paddingTop: s(11), paddingBottom: s(10), gap: s(8) },
   badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: s(8) },
-  status: { minHeight: s(32), paddingHorizontal: s(11), borderRadius: s(20), backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: s(6) },
-  statusDot: { width: s(7), height: s(7), borderRadius: s(4), backgroundColor: color.violet },
-  onTime: { color: '#4320BD', fontSize: sf(13) },
+  status: { minHeight: s(28), paddingHorizontal: s(10), borderRadius: s(14), backgroundColor: '#EEE8FC', flexDirection: 'row', alignItems: 'center', gap: s(6) },
+  onTime: { color: '#4320BD', fontSize: sf(12) },
   grace: { backgroundColor: '#FFF0D7' },
-  graceDot: { backgroundColor: '#B9610A' },
-  late: { minHeight: s(42), paddingHorizontal: s(11), borderRadius: s(21), backgroundColor: '#FFF0D7', flexDirection: 'row', alignItems: 'center', gap: s(6) },
-  lateCompact: { minHeight: s(38), paddingHorizontal: s(10) },
-  lateText: { color: amber, fontSize: sf(13) },
+  graceText: { color: amber, fontSize: sf(12) },
+  overdue: { backgroundColor: color.rose },
+  overdueText: { color: color.red, fontSize: sf(12) },
+  lateButton: {
+    minHeight: s(40), paddingHorizontal: s(12), borderRadius: s(20),
+    backgroundColor: color.white, borderWidth: 1, borderColor: '#D7C9E2',
+    flexDirection: 'row', alignItems: 'center', gap: s(5),
+    boxShadow: '0 2px 8px rgba(33, 25, 61, 0.08)',
+  },
+  lateButtonCompact: { minHeight: s(36), paddingHorizontal: s(10) },
+  lateButtonPressed: { backgroundColor: '#F6F1FA', opacity: 0.9 },
+  lateButtonText: { color: ink, fontSize: sf(13) },
   pressed: { opacity: 0.7 },
   eta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: s(9) },
   etaValue: { color: ink, fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(50), lineHeight: sf(56), letterSpacing: -1, flexShrink: 1 },
