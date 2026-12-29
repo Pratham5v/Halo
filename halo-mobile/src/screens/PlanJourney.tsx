@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
@@ -80,6 +80,13 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
     return () => { active = false; };
   }, [initialDraft, ownerId, trip]);
   const [eta, setEta] = useState(() => initialDraft?.eta ?? estimateArrival(trip?.estimated_minutes ?? 20));
+  const etaCustomizedRef = useRef(Boolean(initialDraft?.eta));
+  const handleRouteEta = useCallback((nextEta: number, force = false) => {
+    if (force || !etaCustomizedRef.current) {
+      etaCustomizedRef.current = false;
+      setEta(nextEta);
+    }
+  }, []);
   const [editor, setEditor] = useState<Editor | null>(showSharing ? 'sharing' : null);
   const [from, setFrom] = useState<JourneyStop | null>(initialDraft?.from ?? null);
   const [to, setTo] = useState<JourneyStop | null>(initialDraft?.to ?? null);
@@ -172,6 +179,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   }
 
   if (picker) return <PlacePicker origin={picker === 'from'} onBack={() => setPicker(null)} onChoose={stop => {
+    etaCustomizedRef.current = false;
     if (picker === 'from') setFrom(stop); else setTo(stop);
     setPicker(null);
   }} />;
@@ -251,7 +259,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
 
       <View style={styles.group}>
         {mode === 'transit' ? <Quiet>Set your arrival time manually for Metro rides.</Quiet> :
-          origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} setEta={setEta} /> :
+          origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} currentEta={eta} onApplyEta={handleRouteEta} /> :
           ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
         <Animated.View layout={LinearTransition.duration(210).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)} style={styles.timingWrap}>
           <View style={styles.timing}>
@@ -260,7 +268,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           </View>
           {editor === 'eta' ? <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.etaPopover}>
             <View pointerEvents="none" style={styles.etaNotch} />
-            <TimeWheelPicker timestamp={eta} onChange={setEta} />
+            <TimeWheelPicker timestamp={eta} onChange={next => { etaCustomizedRef.current = true; setEta(next); }} />
           </Animated.View> : editor === 'grace' ? <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(110)} style={styles.graceOptions} accessibilityRole="radiogroup" accessibilityLabel="Grace time">
             {availableGrace.map(minutes => <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: minutes === grace }}
               onPress={() => { setGrace(minutes); setEditor(null); }} style={[styles.graceChoice, minutes === grace && styles.selected]}>
@@ -501,32 +509,40 @@ const styles = StyleSheet.create({
   saveStripAction: { fontSize: sf(13), lineHeight: sf(18), color: color.violet },
 });
 
-function PlanPreview({ from, to, walking, setEta }: {
+function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
   from: { latitude: number; longitude: number }; to: { latitude: number; longitude: number };
-  walking: boolean; setEta: (value: number) => void;
+  walking: boolean; currentEta: number; onApplyEta: (value: number, force?: boolean) => void;
 }) {
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(1);
   const [result, setResult] = useState<(Route & { eta: number }) | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (!attempt) return;
     const controller = new AbortController();
     let current = true;
     const timer = setTimeout(() => controller.abort(), 12000);
     void directions([from.longitude, from.latitude], [to.longitude, to.latitude], walking, controller.signal)
-      .then(route => { if (current) setResult({ ...route, eta: estimateArrival(route.minutes) }); })
+      .then(route => {
+        if (!current) return;
+        const routeEta = estimateArrival(route.minutes);
+        setResult({ ...route, eta: routeEta });
+        onApplyEta(routeEta);
+      })
       .catch(() => { if (current) setError(true); }).finally(() => clearTimeout(timer));
     return () => { current = false; clearTimeout(timer); controller.abort(); };
-  }, [attempt, from.latitude, from.longitude, to.latitude, to.longitude, walking]);
-  const busy = !!attempt && !error && !result;
+  }, [attempt, from.latitude, from.longitude, to.latitude, to.longitude, walking, onApplyEta]);
+  const busy = !error && !result;
+  const etaDiffers = Boolean(result && Math.abs(result.eta - currentEta) >= 60_000);
   return <View style={{ gap: 8 }}>
     {result && <>
       <PreviewMap points={result.points} />
       <Strong>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
-      <Button variant="secondary" label={'Use ETA · ' + formatTime(new Date(result.eta).toISOString())} onPress={() => setEta(result.eta)} />
+      {etaDiffers ? (
+        <Button variant="secondary" label={'Use route ETA · ' + formatTime(new Date(result.eta).toISOString())} onPress={() => onApplyEta(result.eta, true)} />
+      ) : null}
     </>}
+    {busy ? <Quiet>Fetching route ETA…</Quiet> : null}
     {!result && error ? <Quiet>Route unavailable. You can still set an arrival time.</Quiet> : null}
-    <Button label={result ? 'Refresh estimate' : error ? 'Retry route' : 'Preview route'} variant={result ? 'link' : 'secondary'}
-      busy={busy} onPress={() => { setResult(null); setError(false); setAttempt(attempt + 1); }} />
+    <Button label={result ? 'Refresh estimate' : error ? 'Retry route' : 'Fetching route…'} variant={result ? 'link' : 'secondary'}
+      busy={busy} disabled={busy} onPress={() => { setResult(null); setError(false); setAttempt(attempt + 1); }} />
   </View>;
 }

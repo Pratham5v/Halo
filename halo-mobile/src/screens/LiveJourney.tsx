@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { requireOptionalNativeModule } from 'expo';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -75,23 +74,6 @@ export function LiveJourney({
   const { height, narrow, compact, tight } = useResponsiveLayout();
   const [holdingSOS, setHoldingSOS] = useState(false);
   const [sosEdge, setSosEdge] = useState<'left' | 'right'>('right');
-  const [battery, setBattery] = useState<number | null>(null);
-  useEffect(() => {
-    if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoBattery')) return;
-    let active = true;
-    let sub: { remove: () => void } | undefined;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const Battery: typeof import('expo-battery') = require('expo-battery');
-      void Battery.getBatteryLevelAsync().then(level => {
-        if (active && level >= 0 && level <= 1) setBattery(Math.round(level * 100));
-      }).catch(() => undefined);
-      sub = Battery.addBatteryLevelListener(({ batteryLevel }) => {
-        if (active && batteryLevel >= 0 && batteryLevel <= 1) setBattery(Math.round(batteryLevel * 100));
-      });
-    } catch {}
-    return () => { active = false; sub?.remove(); };
-  }, []);
   const hasShareLink = Boolean(api && trip.status === 'active');
   const mapShare = hasShareLink
     ? (tight ? 0.38 : compact ? 0.42 : 0.47)
@@ -117,9 +99,6 @@ export function LiveJourney({
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Icon name="chevron-back" size={21} tint={ink} />
           </Pressable>
-          {battery !== null ? <View style={[styles.battery, compact && styles.batteryCompact]} accessible accessibilityLabel={`Battery, ${battery} percent`}>
-            <Icon name="battery-outline" size={15} tint={ink} /><Strong style={styles.batteryText}>{battery}%</Strong>
-          </View> : null}
           <FloatingSOS onEdgeChange={setSosEdge} mapHeight={mapHeight} bottomClearance={sheetOverlap + (trip.uses_real_places ? 36 : 12)} onPress={onSos} onHoldChange={setHoldingSOS} />
         </View>
 
@@ -254,9 +233,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   scrollContent: { flexGrow: 1 },
   back: { position: 'absolute', top: 14, left: 20, width: s(44), height: s(44), borderRadius: s(22), backgroundColor: color.white, alignItems: 'center', justifyContent: 'center' },
-  battery: { position: 'absolute', top: 18, right: 20, flexDirection: 'row', alignItems: 'center', gap: s(5), minHeight: s(34), paddingHorizontal: s(10), borderRadius: s(18), backgroundColor: color.white },
-  batteryCompact: { top: 9, minHeight: s(28) },
-  batteryText: { color: ink, fontSize: sf(12) },
   sheet: { flexGrow: 1, marginTop: -sheetOverlap, borderTopLeftRadius: s(28), borderTopRightRadius: s(28), backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(17), paddingBottom: s(16), gap: s(13) },
   sheetCompact: { paddingHorizontal: s(18), paddingTop: s(11), paddingBottom: s(10), gap: s(8) },
   badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: s(8) },

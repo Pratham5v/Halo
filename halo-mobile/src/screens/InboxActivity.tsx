@@ -105,6 +105,11 @@ export function InboxActivity({ alerts, updates, circles, error, ready }: {
 
   return <>
     <View style={styles.filters}>
+      <Pressable accessibilityRole="button" aria-pressed={!activeOnly && !circle}
+        onPress={() => { setActiveOnly(false); chooseScope(null); }}
+        style={[styles.allChip, !activeOnly && !circle && styles.allSelected]}>
+        <Strong style={!activeOnly && !circle ? styles.whiteLabel : styles.allLabel}>All</Strong>
+      </Pressable>
       <Pressable accessibilityRole="button" aria-pressed={activeOnly} onPress={() => setActiveOnly(value => !value)}
         style={[styles.activeChip, activeOnly && styles.activeSelected]}>
         <Strong style={activeOnly ? styles.whiteLabel : styles.redLabel}>SOS active</Strong>
@@ -177,6 +182,10 @@ function ActivityRow({ entry, earlier }: { entry: ActivityEntry; earlier?: boole
 
 const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(8) },
+  allChip: { minHeight: s(44), borderRadius: s(22), borderWidth: 1, borderColor: color.line, backgroundColor: color.white,
+    paddingHorizontal: s(15), alignItems: 'center', justifyContent: 'center' },
+  allSelected: { backgroundColor: color.violet, borderColor: color.violet },
+  allLabel: { color: color.ink, fontSize: sf(13) },
   activeChip: { minHeight: s(44), borderRadius: s(22), borderWidth: 1, borderColor: '#E8BDC1', backgroundColor: color.white,
     paddingHorizontal: s(13), alignItems: 'center', justifyContent: 'center' },
   activeSelected: { backgroundColor: color.red, borderColor: color.red },
