@@ -284,7 +284,11 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
             </Pressable>)}
           </Animated.View> : null}
         </Animated.View>
-        {circle ? <Quiet>Halo alerts {circle.name} if you miss the <Strong>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} check-in deadline.</Quiet> : null}
+        {circle ? (
+          <Quiet numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: sf(12.5), lineHeight: sf(17) }}>
+            Alerts {circle.name} at <Strong style={{ fontSize: sf(12.5), lineHeight: sf(17) }}>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} if missed.
+          </Quiet>
+        ) : null}
       </View>
 
       <Pressable
@@ -526,6 +530,8 @@ const styles = StyleSheet.create({
   saveStripLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: s(8) },
   saveStripLabel: { flex: 1, fontSize: sf(13), lineHeight: sf(18), color: color.ink },
   saveStripAction: { fontSize: sf(13), lineHeight: sf(18), color: color.violet },
+  routeMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8) },
+  refreshIconBtn: { minWidth: s(32), minHeight: s(32), alignItems: 'center', justifyContent: 'center' },
 });
 
 function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
@@ -551,17 +557,35 @@ function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
   }, [attempt, from.latitude, from.longitude, to.latitude, to.longitude, walking, onApplyEta]);
   const busy = !error && !result;
   const etaDiffers = Boolean(result && Math.abs(result.eta - currentEta) >= 60_000);
+  const refreshRoute = () => {
+    setResult(null);
+    setError(false);
+    setAttempt(attempt + 1);
+  };
   return <View style={{ gap: 8 }}>
     {result && <>
       <PreviewMap points={result.points} />
-      <Strong>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
+      <View style={styles.routeMetaRow}>
+        <Strong>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh route estimate"
+          hitSlop={10}
+          onPress={refreshRoute}
+          style={({ pressed }) => [styles.refreshIconBtn, pressed && { opacity: 0.65 }]}
+        >
+          <Icon name="refresh-outline" size={18} tint={color.violet} />
+        </Pressable>
+      </View>
       {etaDiffers ? (
         <Button variant="secondary" label={'Use route ETA · ' + formatTime(new Date(result.eta).toISOString())} onPress={() => onApplyEta(result.eta, true)} />
       ) : null}
     </>}
     {busy ? <Quiet>Fetching route ETA…</Quiet> : null}
     {!result && error ? <Quiet>Route unavailable. You can still set an arrival time.</Quiet> : null}
-    <Button label={result ? 'Refresh estimate' : error ? 'Retry route' : 'Fetching route…'} variant={result ? 'link' : 'secondary'}
-      busy={busy} disabled={busy} onPress={() => { setResult(null); setError(false); setAttempt(attempt + 1); }} />
+    {!result ? (
+      <Button label={error ? 'Retry route' : 'Fetching route…'} variant="secondary"
+        busy={busy} disabled={busy} onPress={refreshRoute} />
+    ) : null}
   </View>;
 }

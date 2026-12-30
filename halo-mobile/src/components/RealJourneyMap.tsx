@@ -1,14 +1,14 @@
 import { directions } from '../directions';
 import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, NativeModules, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Journey, Place } from '../api';
 import { useSeasonalTheme, CHRISTMAS_PALETTE } from '../seasonal-theme';
 import { FestiveSleigh } from './ChristmasDecor';
 import { JourneyMapFallback } from './JourneyMapFallback';
-import { color, Icon, Quiet, Strong } from './ui';
+import { Avatar, color, Icon, Quiet, Strong } from './ui';
 
 import { s, sf } from '../layout';
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN?.trim();
@@ -306,30 +306,190 @@ const styles = StyleSheet.create({
   position: { width: s(22), height: s(22), borderRadius: s(11), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3 },
 });
 
-export function PreviewMap({ points, accent = 'violet', height = 180 }: {
-  points: Coordinate[]; accent?: 'violet' | 'sos'; height?: number;
+function accuracyPolygon(center: Coordinate, radiusMeters: number): GeoJSON.Feature<GeoJSON.Polygon> {
+  const [lng, lat] = center;
+  const clamped = Math.max(8, Math.min(2000, radiusMeters));
+  const latDeg = clamped / 111_320;
+  const lngDeg = clamped / (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const coords: [number, number][] = [];
+  const steps = 48;
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * Math.PI * 2;
+    coords.push([lng + Math.cos(theta) * lngDeg, lat + Math.sin(theta) * latDeg]);
+  }
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'Polygon', coordinates: [coords] },
+  };
+}
+
+export function PreviewMap({
+  points, accent = 'violet', height = 180, embedded = false, accuracyMeters, areaLabel, avatarName, avatarPortrait,
+  interactive = false, onInteractChange,
+}: {
+  points: Coordinate[]; accent?: 'violet' | 'sos'; height?: number; embedded?: boolean;
+  accuracyMeters?: number | null; areaLabel?: string | null; avatarName?: string | null; avatarPortrait?: string | null;
+  interactive?: boolean; onInteractChange?: (interacting: boolean) => void;
 }) {
   const Mapbox = maps;
   const [failed, setFailed] = useState(false);
+  const [detached, setDetached] = useState(false);
+  const cameraRef = useRef<{ setCamera: (cfg: { centerCoordinate: Coordinate; zoomLevel?: number; animationDuration?: number; animationMode?: 'flyTo' | 'easeTo' | 'moveTo' }) => void } | null>(null);
+  const primaryLng = points[0]?.[0];
+  const primaryLat = points[0]?.[1];
+  const zoomLevel = points.length === 1 && accuracyMeters && accuracyMeters > 120 ? 14 : 15.3;
+
+  useEffect(() => {
+    if (!interactive || detached || points.length !== 1 || primaryLng == null || primaryLat == null) return;
+    cameraRef.current?.setCamera({
+      centerCoordinate: [primaryLng, primaryLat],
+      zoomLevel,
+      animationDuration: 550,
+      animationMode: 'easeTo',
+    });
+  }, [detached, interactive, points.length, primaryLat, primaryLng, zoomLevel]);
+
+  const accuracyShape = useMemo(() => {
+    if (points.length !== 1 || !accuracyMeters || accuracyMeters <= 0) return null;
+    return accuracyPolygon(points[0], accuracyMeters);
+  }, [points, accuracyMeters]);
   if (!Mapbox || failed || !points.length) return <Quiet>Map unavailable on this build.</Quiet>;
-  const pinColor = accent === 'sos' ? color.red : color.violet;
+  const pinColor = accent === 'sos' ? '#AE301D' : color.violet;
+  const haloFill = accent === 'sos' ? 'rgba(174, 48, 29, 0.08)' : 'rgba(71, 32, 234, 0.08)';
+  const haloStroke = accent === 'sos' ? 'rgba(174, 48, 29, 0.22)' : 'rgba(71, 32, 234, 0.22)';
   const camera = points.length > 1 ? { bounds: frame(points), padding: { paddingTop: 30, paddingBottom: 34, paddingLeft: 32, paddingRight: 32 } }
-    : { centerCoordinate: points[0], zoomLevel: 15 };
-  return <View style={{ height, overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: color.line }}>
-    <Mapbox.MapView style={StyleSheet.absoluteFill} styleJSON={mapStyle} surfaceView={false}
-      onMapLoadingError={() => setFailed(true)} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
-      <Mapbox.Camera {...camera} animationDuration={0} />
+    : { centerCoordinate: points[0], zoomLevel };
+
+  const recenter = () => {
+    setDetached(false);
+    if (points.length === 1) {
+      cameraRef.current?.setCamera({
+        centerCoordinate: points[0],
+        zoomLevel,
+        animationDuration: 450,
+        animationMode: 'flyTo',
+      });
+    }
+  };
+
+  return <View
+    onTouchStart={interactive ? () => onInteractChange?.(true) : undefined}
+    onTouchEnd={interactive ? () => onInteractChange?.(false) : undefined}
+    onTouchCancel={interactive ? () => onInteractChange?.(false) : undefined}
+    style={[{ height, overflow: 'hidden', position: 'relative' }, !embedded && { borderRadius: 16, borderWidth: 1, borderColor: color.line }]}
+  >
+    <Mapbox.MapView
+      style={StyleSheet.absoluteFill}
+      styleJSON={mapStyle}
+      surfaceView={false}
+      scaleBarEnabled={false}
+      compassEnabled={false}
+      onMapLoadingError={() => setFailed(true)}
+      onCameraChanged={interactive ? event => {
+        if (event?.gestures?.isGestureActive) setDetached(true);
+      } : undefined}
+      scrollEnabled={interactive}
+      zoomEnabled={interactive}
+      rotateEnabled={interactive}
+      pitchEnabled={false}
+    >
+      {interactive && points.length === 1 ? (
+        <Mapbox.Camera
+          ref={cameraRef as never}
+          defaultSettings={{ centerCoordinate: points[0], zoomLevel }}
+        />
+      ) : (
+        <Mapbox.Camera {...camera} animationDuration={0} />
+      )}
+      {accuracyShape ? (
+        <Mapbox.ShapeSource id="preview-accuracy" shape={accuracyShape}>
+          <Mapbox.FillLayer id="accuracy-fill" style={{ fillColor: haloFill }} />
+          <Mapbox.LineLayer id="accuracy-ring" style={{ lineColor: haloStroke, lineWidth: 1 }} />
+        </Mapbox.ShapeSource>
+      ) : null}
       {points.length > 1 && <Mapbox.ShapeSource id="preview-route" shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points } }}>
         <Mapbox.LineLayer id="outline" style={{ lineColor: '#FFFFFF', lineWidth: 9 }} />
         <Mapbox.LineLayer id="line" style={{ lineColor: pinColor, lineWidth: 5, lineJoin: 'round' }} />
       </Mapbox.ShapeSource>}
-      {(points.length > 1 ? [points[0], points[points.length - 1]] : points).map((point, i) =>
-        <Mapbox.PointAnnotation key={String(i)} id={'marker' + i} coordinate={point}>
-          <View collapsable={false} style={{ width: 19, height: 19, borderRadius: 10, borderWidth: 4, borderColor: i ? pinColor : '#FFFFFF', backgroundColor: i ? '#FFFFFF' : pinColor }} />
-        </Mapbox.PointAnnotation>)}
+      {points.length === 1 && (avatarName || avatarPortrait) ? (
+        <Mapbox.MarkerView id="preview-avatar" coordinate={points[0]} allowOverlap>
+          <View collapsable={false} pointerEvents="none" style={[previewStyles.avatarHaloRing, { borderColor: pinColor }]}>
+            <View style={previewStyles.avatarInnerBorder}>
+              <Avatar name={avatarName ?? undefined} portrait={avatarPortrait ?? undefined} size={38} />
+            </View>
+          </View>
+        </Mapbox.MarkerView>
+      ) : (
+        (points.length > 1 ? [points[0], points[points.length - 1]] : points).map((point, i) =>
+          <Mapbox.PointAnnotation key={String(i)} id={'marker' + i} coordinate={point}>
+            <View collapsable={false} style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 4, borderColor: i ? pinColor : '#FFFFFF', backgroundColor: i ? '#FFFFFF' : pinColor }} />
+          </Mapbox.PointAnnotation>)
+      )}
     </Mapbox.MapView>
+    {areaLabel ? (
+      <View pointerEvents="none" style={previewStyles.areaPill}>
+        <View style={[previewStyles.areaDot, { backgroundColor: pinColor }]} />
+        <Strong numberOfLines={1} style={previewStyles.areaText}>{areaLabel}</Strong>
+      </View>
+    ) : null}
+    {interactive && detached && points.length === 1 ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Recenter map on your location"
+        onPress={recenter}
+        style={({ pressed }) => [previewStyles.recenterBtn, pressed && { opacity: 0.78 }]}
+      >
+        <Icon name="locate-outline" size={18} tint={pinColor} />
+      </Pressable>
+    ) : null}
   </View>;
 }
+
+const previewStyles = StyleSheet.create({
+  areaPill: {
+    position: 'absolute',
+    top: s(10),
+    left: s(10),
+    maxWidth: '78%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+    paddingHorizontal: s(10),
+    paddingVertical: s(5),
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 252, 250, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.95)',
+  },
+  areaDot: { width: 6, height: 6, borderRadius: 3 },
+  areaText: { fontSize: sf(11.5), lineHeight: sf(15), color: color.ink, flexShrink: 1 },
+  avatarHaloRing: {
+    padding: 2.5,
+    borderRadius: 999,
+    borderWidth: 2,
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 6px 18px rgba(48, 19, 51, 0.24)',
+  },
+  avatarInnerBorder: {
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  recenterBtn: {
+    position: 'absolute',
+    right: s(10),
+    bottom: s(10),
+    width: s(38),
+    height: s(38),
+    borderRadius: s(19),
+    backgroundColor: 'rgba(255, 252, 250, 0.96)',
+    borderWidth: 1,
+    borderColor: color.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 4px 12px rgba(48, 19, 51, 0.16)',
+  },
+});
 
 export function PinDropMap({ point, onSelect, height = 210 }: {
   point: Coordinate; onSelect: (next: Coordinate) => void; height?: number;
