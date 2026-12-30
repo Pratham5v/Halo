@@ -392,13 +392,6 @@ export function DevicePermissionsSettings({ onBack }: { onBack: () => void }) {
             ? `${grantedItems.length} of ${available.length} permissions enabled`
             : 'Checking permissions…'}
         </Strong>
-        <Quiet style={{ fontSize: sf(12.5), lineHeight: sf(18), color: color.ink }}>
-          {loaded
-            ? remainingItems.length === 0
-              ? 'Everything Halo uses is turned on.'
-              : 'Tap any permission below to turn it on, or open system settings.'
-            : 'Reading live status from this device.'}
-        </Quiet>
       </View>
 
       {remainingItems.length > 0 ? (
