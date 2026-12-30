@@ -193,13 +193,16 @@ export function Button({ label, onPress, variant = 'primary', icon, busy, disabl
 
 export function Avatar({ name, size = 38, portrait }: { name?: string; size?: number; portrait?: string }) {
   const seasonal = useSeasonalTheme();
+  const { memberAvatars } = useSession();
   const scaled = s(size);
-  const isUri = Boolean(portrait && /^(file|content|https?|data):/i.test(portrait));
-  const xml = isUri || portrait === 'initial' ? undefined : portraits[(portrait ?? name ?? '').trim().toLowerCase()];
+  const synced = !portrait && name ? memberAvatars[name.trim().toLowerCase()] : undefined;
+  const resolved = portrait ?? synced;
+  const isUri = Boolean(resolved && /^(file|content|https?|data):/i.test(resolved));
+  const xml = isUri || resolved === 'initial' ? undefined : portraits[(resolved ?? name ?? '').trim().toLowerCase()];
   return (
     <View accessible={false} style={{ width: scaled, height: scaled, borderRadius: scaled / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: seasonal.accentSoft }}>
       {isUri ? (
-        <Image source={{ uri: portrait }} style={{ width: scaled, height: scaled }} />
+        <Image source={{ uri: resolved }} style={{ width: scaled, height: scaled }} />
       ) : xml ? (
         <SvgXml xml={xml} width={scaled} height={scaled} />
       ) : (

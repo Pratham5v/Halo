@@ -84,6 +84,10 @@ export function ProfileSettings({
     void action.run(async () => {
       await saveAvatarChoice(me.id, choice);
       onAvatarSaved(choice);
+      if (api) {
+        await api.updateMe({ avatar: choice }).catch(() => undefined);
+        void refresh();
+      }
     });
   };
 

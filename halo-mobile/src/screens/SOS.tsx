@@ -679,31 +679,35 @@ export default function SOS() {
               </View>
             </View>
             <View style={styles.contactActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contact.name}`}
-                onPress={() => openPhone(`tel:${contact.phone_number}`)}
-                style={({ pressed }) => [styles.reachAction, styles.reachCall, pressed && styles.dim]}>
-                <Icon name="call-outline" size={18} tint={BRICK} />
-                <Strong style={styles.reachCallText}>Call</Strong>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={isLinked ? `Message ${contact.name} on Halo` : `Text ${contact.name}`}
-                onPress={() => {
-                  if (isLinked && contact.halo_user_id) {
-                    setChatTarget({
-                      thread: `dm:${contact.halo_user_id}`,
-                      title: contact.name,
-                      subtitle: contact.relationship || 'Emergency contact',
-                      avatarName: contact.name,
-                    });
-                  } else {
-                    openPhone(`sms:${contact.phone_number}`);
-                  }
-                }}
-                style={({ pressed }) => [styles.reachAction, isLinked && styles.reachHalo, pressed && styles.dim]}>
-                <Icon name="message-outline" size={18} tint={isLinked ? color.violet : color.ink} />
-                <Strong style={isLinked ? styles.reachHaloText : styles.reachSmsText}>
-                  {isLinked ? 'Message' : 'Text'}
-                </Strong>
-              </Pressable>
+              {contact.phone_number ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contact.name}`}
+                  onPress={() => openPhone(`tel:${contact.phone_number}`)}
+                  style={({ pressed }) => [styles.reachAction, styles.reachCall, pressed && styles.dim]}>
+                  <Icon name="call-outline" size={18} tint={BRICK} />
+                  <Strong style={styles.reachCallText}>Call</Strong>
+                </Pressable>
+              ) : null}
+              {isLinked || contact.phone_number ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={isLinked ? `Message ${contact.name} on Halo` : `Text ${contact.name}`}
+                  onPress={() => {
+                    if (isLinked && contact.halo_user_id) {
+                      setChatTarget({
+                        thread: `dm:${contact.halo_user_id}`,
+                        title: contact.name,
+                        subtitle: contact.relationship || 'Emergency contact',
+                        avatarName: contact.name,
+                      });
+                    } else if (contact.phone_number) {
+                      openPhone(`sms:${contact.phone_number}`);
+                    }
+                  }}
+                  style={({ pressed }) => [styles.reachAction, isLinked && styles.reachHalo, pressed && styles.dim]}>
+                  <Icon name="message-outline" size={18} tint={isLinked ? color.violet : color.ink} />
+                  <Strong style={isLinked ? styles.reachHaloText : styles.reachSmsText}>
+                    {isLinked ? 'Message' : 'Text'}
+                  </Strong>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         );
@@ -1338,37 +1342,41 @@ export default function SOS() {
                   </View>
                 </View>
                 <View style={styles.inlineActionGroup}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Call ${contact.name}`}
-                    onPress={() => openPhone(`tel:${contact.phone_number}`)}
-                    style={({ pressed }) => [styles.contactPillBtn, styles.contactPillCall, pressed && styles.dim]}
-                  >
-                    <Icon name="call-outline" size={14} tint={BRICK} />
-                    <Strong style={styles.contactPillCallText}>Call</Strong>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={isLinked ? `Message ${contact.name} on Halo` : `Text ${contact.name}`}
-                    onPress={() => {
-                      if (isLinked && contact.halo_user_id) {
-                        setChatTarget({
-                          thread: `dm:${contact.halo_user_id}`,
-                          title: contact.name,
-                          subtitle: contact.relationship || 'Emergency contact',
-                          avatarName: contact.name,
-                        });
-                      } else {
-                        openPhone(`sms:${contact.phone_number}`);
-                      }
-                    }}
-                    style={({ pressed }) => [styles.contactPillBtn, styles.contactPillSms, pressed && styles.dim]}
-                  >
-                    <Icon name="message-outline" size={14} tint={color.ink} />
-                    <Strong style={styles.contactPillSmsText}>
-                      {isLinked ? 'Chat' : 'Text'}
-                    </Strong>
-                  </Pressable>
+                  {contact.phone_number ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Call ${contact.name}`}
+                      onPress={() => openPhone(`tel:${contact.phone_number}`)}
+                      style={({ pressed }) => [styles.contactPillBtn, styles.contactPillCall, pressed && styles.dim]}
+                    >
+                      <Icon name="call-outline" size={14} tint={BRICK} />
+                      <Strong style={styles.contactPillCallText}>Call</Strong>
+                    </Pressable>
+                  ) : null}
+                  {isLinked || contact.phone_number ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={isLinked ? `Message ${contact.name} on Halo` : `Text ${contact.name}`}
+                      onPress={() => {
+                        if (isLinked && contact.halo_user_id) {
+                          setChatTarget({
+                            thread: `dm:${contact.halo_user_id}`,
+                            title: contact.name,
+                            subtitle: contact.relationship || 'Emergency contact',
+                            avatarName: contact.name,
+                          });
+                        } else if (contact.phone_number) {
+                          openPhone(`sms:${contact.phone_number}`);
+                        }
+                      }}
+                      style={({ pressed }) => [styles.contactPillBtn, styles.contactPillSms, pressed && styles.dim]}
+                    >
+                      <Icon name="message-outline" size={14} tint={color.ink} />
+                      <Strong style={styles.contactPillSmsText}>
+                        {isLinked ? 'Chat' : 'Text'}
+                      </Strong>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
             );

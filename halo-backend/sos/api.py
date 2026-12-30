@@ -20,10 +20,27 @@ from .services import attach_location, record_recipient_response, resolve_incide
 
 class EmergencyContactSerializer(serializers.ModelSerializer):
     halo_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    phone_number = serializers.CharField(required=False, allow_blank=True, max_length=16)
 
     class Meta:
         model = EmergencyContact
         fields = ["id", "name", "phone_number", "relationship", "halo_user_id"]
+
+    def validate_phone_number(self, value):
+        value = (value or "").strip()
+        if not value:
+            return ""
+        import re
+        if not re.match(r"^\+[1-9][0-9]{1,14}$", value):
+            raise serializers.ValidationError("Enter a phone number with its country code, for example +919876543210.")
+        return value
+
+    def validate(self, attrs):
+        number = attrs.get("phone_number", getattr(self.instance, "phone_number", "")) or ""
+        halo_user_id = attrs.get("halo_user_id", getattr(self.instance, "halo_user_id", None))
+        if not number and halo_user_id is None:
+            raise serializers.ValidationError({"phone_number": "Enter a phone number or link a Circle member."})
+        return attrs
 
     @transaction.atomic
     def save(self, **kwargs):
@@ -92,16 +109,18 @@ class SOSResponseInput(serializers.Serializer):
 class SOSResponseSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(source="recipient_id", read_only=True)
     name = serializers.CharField(source="recipient.first_name", read_only=True)
+    avatar = serializers.CharField(source="recipient.avatar", read_only=True)
 
     class Meta:
         model = RecipientResponse
-        fields = ["user_id", "name", "status", "updated_at"]
+        fields = ["user_id", "name", "avatar", "status", "updated_at"]
         read_only_fields = fields
 
 
 class SOSIncidentSerializer(serializers.ModelSerializer):
     sender_id = serializers.IntegerField(read_only=True)
     sender_name = serializers.CharField(source="sender.first_name", read_only=True)
+    sender_avatar = serializers.CharField(source="sender.avatar", read_only=True)
     sender_phone = serializers.SerializerMethodField()
     circle_id = serializers.UUIDField(read_only=True, allow_null=True)
     journey_id = serializers.SerializerMethodField()
@@ -111,7 +130,7 @@ class SOSIncidentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SOSIncident
-        fields = ["id", "sender_id", "sender_name", "sender_phone", "journey_id", "circle_id", "status",
+        fields = ["id", "sender_id", "sender_name", "sender_avatar", "sender_phone", "journey_id", "circle_id", "status",
                   "started_at", "resolved_at", "recipient_count", "location", "responses"]
         read_only_fields = fields
 
@@ -134,9 +153,9 @@ class SOSIncidentSerializer(serializers.ModelSerializer):
                 permission = permission.filter(circle_id=incident.circle_id)
             if permission.exists():
                 return number
-        return EmergencyContact.objects.filter(owner=recipient, halo_user_id=incident.sender_id).values_list(
-            "phone_number", flat=True,
-        ).first()
+        return EmergencyContact.objects.filter(
+            owner=recipient, halo_user_id=incident.sender_id,
+        ).exclude(phone_number="").values_list("phone_number", flat=True).first()
 
     def get_recipient_count(self, incident) -> int | None:
         if incident.sender_id == self.context["request"].user.pk:
@@ -225,6 +244,7 @@ class SOSAlertSerializer(serializers.ModelSerializer):
     incident_id = serializers.UUIDField(read_only=True)
     sender_id = serializers.IntegerField(source="incident.sender_id", read_only=True)
     sender_name = serializers.CharField(source="incident.sender.first_name", read_only=True)
+    sender_avatar = serializers.CharField(source="incident.sender.avatar", read_only=True)
     circle_id = serializers.UUIDField(source="incident.circle_id", read_only=True, allow_null=True)
     circle_name = serializers.CharField(source="incident.circle.name", read_only=True, allow_null=True)
     incident_status = serializers.CharField(source="incident.status", read_only=True)
@@ -233,7 +253,7 @@ class SOSAlertSerializer(serializers.ModelSerializer):
     class Meta:
         model = SOSAlert
         fields = [
-            "id", "incident_id", "sender_id", "sender_name", "circle_id", "circle_name",
+            "id", "incident_id", "sender_id", "sender_name", "sender_avatar", "circle_id", "circle_name",
             "kind", "created_at", "incident_status", "resolved_at",
         ]
 

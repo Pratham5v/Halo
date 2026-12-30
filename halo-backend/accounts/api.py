@@ -15,14 +15,28 @@ from drf_spectacular.utils import extend_schema
 from .models import DeviceInstallation, User
 
 
+ALLOWED_AVATARS = frozenset({
+    "", "initial",
+    "maya", "riya", "dev", "kabir", "neha", "meera",
+    "aarav", "ishaan", "ananya", "vikram", "prathmesh",
+})
+
+
 class MeSerializer(serializers.ModelSerializer):
     phone_number = serializers.RegexField(r"^\+[1-9][0-9]{7,14}$", allow_blank=True, required=False)
     email = serializers.EmailField(required=False)
+    avatar = serializers.CharField(max_length=24, allow_blank=True, required=False)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "phone_number"]
+        fields = ["id", "email", "first_name", "last_name", "phone_number", "avatar"]
         read_only_fields = ["id"]
+
+    def validate_avatar(self, value):
+        cleaned = (value or "").strip().lower()
+        if cleaned not in ALLOWED_AVATARS:
+            raise ValidationError("Choose a valid Halo avatar.")
+        return cleaned
 
     def validate_email(self, value):
         cleaned = value.strip().lower()

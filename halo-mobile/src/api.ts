@@ -5,8 +5,9 @@ import { Platform } from 'react-native';
 import type { components } from './api-schema';
 
 type Schema = components['schemas'];
-export type Me = Schema['Me'];
-export type Circle = Schema['Circle'];
+export type Me = Schema['Me'] & { avatar?: string };
+export type CircleMember = Schema['Member'] & { avatar?: string };
+export type Circle = Omit<Schema['Circle'], 'members'> & { members: CircleMember[] };
 export type InviteOutput = Schema['InviteOutput'];
 export type PendingCircleInvite = Schema['PendingCircleInvite'];
 export type InvitePreview = Schema['InvitePreview'];
@@ -57,10 +58,12 @@ export type SOSResponderStatus = 'seen' | 'calling' | 'on_my_way';
 export type SOSResponderUpdate = {
   user_id: number;
   name: string;
+  avatar?: string;
   status: SOSResponderStatus;
   updated_at: string;
 };
 export type SOSIncident = Schema['SOSIncident'] & {
+  sender_avatar?: string;
   responses?: SOSResponderUpdate[];
 };
 export type WorkIncident = {
@@ -69,7 +72,7 @@ export type WorkIncident = {
   updates: {kind: 'ack'|'note'; body: string; created_at: string}[];
 };
 export type SOSLocation = Schema['SOSLocation'];
-export type SOSAlert = Schema['SOSAlert'];
+export type SOSAlert = Schema['SOSAlert'] & { sender_avatar?: string };
 
 export type TravelTripStopRecord = {
   id: string;
@@ -300,7 +303,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     me: () => request<Me>('/me/'),
     logout: () => request<void>('/auth/logout/', 'POST'),
     resetDemoPhone: () => request<void>('/demo/phone-reset/', 'POST'),
-    updateMe: (body: Schema['PatchedMe']) => request<Me>('/me/', 'PATCH', body),
+    updateMe: (body: Schema['PatchedMe'] & { avatar?: string }) => request<Me>('/me/', 'PATCH', body),
     registerDevice: (id: string, pushToken: string, notificationSoundVersion: number) =>
       request<Schema['Device']>(`/devices/${id}/`, 'PUT', {
         push_token: pushToken, notification_sound_version: notificationSoundVersion,

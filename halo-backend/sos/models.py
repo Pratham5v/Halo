@@ -9,7 +9,7 @@ class EmergencyContact(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="emergency_contacts")
     name = models.CharField(max_length=80)
-    phone_number = models.CharField(max_length=16, validators=[
+    phone_number = models.CharField(max_length=16, blank=True, validators=[
         RegexValidator(r"^\+[1-9][0-9]{1,14}\Z", "Enter a phone number with its country code, for example +919876543210."),
     ])
     relationship = models.CharField(max_length=40, blank=True)
@@ -17,8 +17,16 @@ class EmergencyContact(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["owner", "phone_number"], name="unique_emergency_contact_phone"),
+            models.UniqueConstraint(
+                fields=["owner", "phone_number"],
+                condition=~models.Q(phone_number=""),
+                name="unique_emergency_contact_phone",
+            ),
             models.UniqueConstraint(fields=["owner", "halo_user"], name="unique_emergency_contact_halo_user"),
+            models.CheckConstraint(
+                condition=~models.Q(phone_number="") | models.Q(halo_user__isnull=False),
+                name="emergency_contact_has_channel",
+            ),
         ]
 
 

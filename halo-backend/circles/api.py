@@ -64,10 +64,11 @@ def resolve_invite(raw_token, user, lock=False):
 class MemberSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(source="user.first_name", read_only=True)
+    avatar = serializers.CharField(source="user.avatar", read_only=True)
 
     class Meta:
         model = Membership
-        fields = ["user_id", "name", "share_phone"]
+        fields = ["user_id", "name", "avatar", "share_phone"]
 
 
 class CircleSerializer(serializers.ModelSerializer):

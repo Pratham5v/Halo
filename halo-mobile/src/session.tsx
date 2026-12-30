@@ -50,6 +50,7 @@ type Session = {
   account: string | null;
   profileName: string | undefined;
   profileAvatar: string | null;
+  memberAvatars: Record<string, string>;
   setProfileAvatar: (choice: string | null) => void;
   activeSos: SOSIncident | null;
   setActiveSos: (incident: SOSIncident | null) => void;
@@ -223,10 +224,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .catch(() => { if (active) setAvatarState({ userId: meUserId, value: null }); });
     return () => { active = false; };
   }, [meUserId]);
-  const profileAvatar = meUserId !== undefined && avatarState?.userId === meUserId ? avatarState.value : null;
+  const localAvatar = meUserId !== undefined && avatarState?.userId === meUserId ? avatarState.value : null;
+  const serverAvatar = data?.me.avatar?.trim() || null;
+  const profileAvatar = localAvatar || serverAvatar;
   const setProfileAvatar = useCallback((choice: string | null) => {
     if (meUserId !== undefined) setAvatarState({ userId: meUserId, value: choice });
   }, [meUserId]);
+  const syncedAvatarRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!api || meUserId === undefined || !localAvatar) return;
+    if (/^(file|content|https?|data):/i.test(localAvatar)) return;
+    const key = `${meUserId}:${localAvatar}`;
+    if (syncedAvatarRef.current === key || data?.me.avatar === localAvatar) return;
+    if (data?.me.avatar) return;
+    syncedAvatarRef.current = key;
+    void api.updateMe({ avatar: localAvatar }).catch(() => {
+      syncedAvatarRef.current = null;
+    });
+  }, [api, meUserId, localAvatar, data?.me.avatar]);
+  const meFirstName = data?.me.first_name;
+  const memberCircles = data?.circles;
+  const memberAvatars = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const circle of memberCircles ?? []) {
+      for (const member of circle.members) {
+        const key = member.name?.trim().toLowerCase();
+        const choice = member.avatar?.trim();
+        if (key && choice && !map[key]) {
+          map[key] = choice;
+        }
+      }
+    }
+    const meKey = meFirstName?.trim().toLowerCase();
+    if (meKey && profileAvatar) {
+      map[meKey] = profileAvatar;
+    }
+    return map;
+  }, [memberCircles, meFirstName, profileAvatar]);
   useEffect(() => {
     if (meUserId === undefined) return;
     let active = true;
@@ -287,6 +321,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     account: accountName,
     profileName,
     profileAvatar,
+    memberAvatars,
     setProfileAvatar,
     activeSos,
     setActiveSos,
@@ -415,6 +450,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     accountName,
     profileName,
     profileAvatar,
+    memberAvatars,
     setProfileAvatar,
     activeSos,
     setActiveSos,

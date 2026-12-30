@@ -7,6 +7,7 @@ class User(AbstractUser):
     email = models.EmailField()
     cognito_subject = models.CharField(max_length=128, unique=True, null=True, blank=True)
     phone_number = models.CharField(max_length=16, blank=True)
+    avatar = models.CharField(max_length=24, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(Lower("email"), name="accounts_unique_email_ci")]
