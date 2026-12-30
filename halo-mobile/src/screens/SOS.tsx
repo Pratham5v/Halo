@@ -328,55 +328,84 @@ export default function SOS() {
     );
   }
 
-  if (panel === 'reach-contacts') return <SOSPage compact>
-    <View style={styles.activeHeader}>
-      <Close onPress={() => { setPanel(null); setNotice(''); }} />
-      <Strong style={styles.badge}>●  SOS ACTIVE</Strong>
-    </View>
-    <View style={styles.intro}>
-      <Title compact>Reach your contacts</Title>
-      <Copy>Call or text an emergency contact directly.</Copy>
-    </View>
-    <Notice text={notice} />
-    {contacts.map(contact => <View key={contact.id} style={[styles.card, styles.reachCard]}>
-      <View style={styles.contactIdentity}>
-        <Avatar name={contact.name} size={42} />
-        <View style={styles.fill}>
-          <Strong>{contact.name}</Strong>
-          {contact.relationship ? <Quiet style={styles.small}>{contact.relationship}</Quiet> : null}
+  if (panel === 'reach-contacts') {
+    const linkedCount = contacts.filter(c => Boolean(c.halo_user_id && members.includes(c.halo_user_id))).length;
+    return <SOSPage compact>
+      <View style={styles.activeHeader}>
+        <Close onPress={() => { setPanel(null); setNotice(''); }} />
+        <Strong style={styles.badge}>●  SOS ACTIVE</Strong>
+      </View>
+      <View style={styles.intro}>
+        <Title compact>Reach your contacts</Title>
+        <Copy>Call directly, message on Halo, or send an SMS.</Copy>
+      </View>
+      {contacts.length ? (
+        <View style={styles.reachSummary}>
+          <Icon name="people-outline" size={15} tint={color.lilacText} />
+          <Quiet style={styles.reachSummaryText}>
+            {contacts.length} {contacts.length === 1 ? 'contact' : 'contacts'}
+            {linkedCount ? ` · ${linkedCount} linked on Halo` : ' · SMS & call only'}
+          </Quiet>
         </View>
-      </View>
-      <View style={styles.contactActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contact.name}`}
-          onPress={() => openPhone(`tel:${contact.phone_number}`)}
-          style={({ pressed }) => [styles.reachAction, styles.reachCall, pressed && styles.dim]}>
-          <Icon name="call-outline" size={18} tint={BRICK} /><Strong style={styles.reachCallText}>Call</Strong>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Text ${contact.name}`}
-          onPress={() => {
-            if (contact.halo_user_id && members.includes(contact.halo_user_id)) {
-              setChatTarget({
-                thread: `dm:${contact.halo_user_id}`,
-                title: contact.name,
-                subtitle: contact.relationship || 'Emergency contact',
-                avatarName: contact.name,
-              });
-            } else {
-              openPhone(`sms:${contact.phone_number}`);
-            }
-          }}
-          style={({ pressed }) => [styles.reachAction, pressed && styles.dim]}>
-          <Icon name="message-outline" size={18} tint={color.lilacText} /><Strong>Text</Strong>
-        </Pressable>
-      </View>
-    </View>)}
-    <View accessible accessibilityRole="button" accessibilityLabel="Push to talk" aria-disabled
-      accessibilityState={{ disabled: true }}
-      style={styles.walkie}>
-      <Icon name="microphone-outline" size={20} tint={color.muted} />
-      <Strong style={styles.walkieLabel}>Push to talk</Strong>
-    </View>
-  </SOSPage>;
+      ) : null}
+      <Notice text={notice} />
+      {contacts.length ? contacts.map(contact => {
+        const isLinked = Boolean(contact.halo_user_id && members.includes(contact.halo_user_id));
+        return (
+          <View key={contact.id} style={[styles.card, styles.reachCard]}>
+            <View style={styles.contactIdentity}>
+              <Avatar name={contact.name} size={44} />
+              <View style={styles.fill}>
+                <Strong numberOfLines={1}>{contact.name}</Strong>
+                <Quiet numberOfLines={1} style={styles.small}>
+                  {contact.relationship || contact.phone_number}
+                </Quiet>
+              </View>
+              <View style={[styles.channelBadge, isLinked ? styles.channelBadgeHalo : styles.channelBadgeSms]}>
+                <Strong style={isLinked ? styles.channelTextHalo : styles.channelTextSms}>
+                  {isLinked ? 'Halo' : 'SMS'}
+                </Strong>
+              </View>
+            </View>
+            <View style={styles.contactActions}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Call ${contact.name}`}
+                onPress={() => openPhone(`tel:${contact.phone_number}`)}
+                style={({ pressed }) => [styles.reachAction, styles.reachCall, pressed && styles.dim]}>
+                <Icon name="call-outline" size={18} tint={BRICK} />
+                <Strong style={styles.reachCallText}>Call</Strong>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={isLinked ? `Message ${contact.name} on Halo` : `Text ${contact.name}`}
+                onPress={() => {
+                  if (isLinked && contact.halo_user_id) {
+                    setChatTarget({
+                      thread: `dm:${contact.halo_user_id}`,
+                      title: contact.name,
+                      subtitle: contact.relationship || 'Emergency contact',
+                      avatarName: contact.name,
+                    });
+                  } else {
+                    openPhone(`sms:${contact.phone_number}`);
+                  }
+                }}
+                style={({ pressed }) => [styles.reachAction, isLinked && styles.reachHalo, pressed && styles.dim]}>
+                <Icon name="message-outline" size={18} tint={isLinked ? color.violet : color.ink} />
+                <Strong style={isLinked ? styles.reachHaloText : styles.reachSmsText}>
+                  {isLinked ? 'Message' : 'Text'}
+                </Strong>
+              </Pressable>
+            </View>
+          </View>
+        );
+      }) : (
+        <View style={[styles.card, styles.reachEmpty]}>
+          <Icon name="people-outline" size={24} tint={color.muted} />
+          <Strong>No emergency contacts yet</Strong>
+          <Quiet style={styles.centerText}>Add contacts in settings to reach them quickly during an SOS.</Quiet>
+          <Button label="Manage contacts" variant="secondary" onPress={() => setPanel('contacts')} />
+        </View>
+      )}
+    </SOSPage>;
+  }
 
   if (mode === 'sending' || panel === 'safe') {
     const closing = panel === 'safe';
@@ -937,14 +966,23 @@ const styles = StyleSheet.create({
   mapPill: { flexDirection: 'row', alignItems: 'center', gap: s(6), alignSelf: 'flex-start', paddingHorizontal: s(10), paddingVertical: s(6), borderRadius: s(20), backgroundColor: '#FFFEFE' },
   contactRow: { flexDirection: 'row', minHeight: s(48), alignItems: 'center', gap: s(10), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   contactBadge: { color: '#5A336C', fontSize: sf(11), lineHeight: sf(16), backgroundColor: '#F0E7F6', paddingHorizontal: s(8), paddingVertical: s(3), borderRadius: s(12), overflow: 'hidden' },
-  reachCard: { gap: s(11) },
-  contactIdentity: { flexDirection: 'row', alignItems: 'center', gap: s(10) },
+  reachCard: { gap: s(12), padding: s(14) },
+  reachSummary: { flexDirection: 'row', alignItems: 'center', gap: s(7), alignSelf: 'flex-start', paddingHorizontal: s(11), paddingVertical: s(6), borderRadius: 999, backgroundColor: color.lilac },
+  reachSummaryText: { fontSize: sf(12.5), lineHeight: sf(16), color: color.lilacText },
+  reachEmpty: { alignItems: 'center', gap: s(8), paddingVertical: s(24), paddingHorizontal: s(18) },
+  channelBadge: { paddingHorizontal: s(9), paddingVertical: s(4), borderRadius: 999 },
+  channelBadgeHalo: { backgroundColor: '#EFE7FC', borderWidth: 1, borderColor: '#DCCBF5' },
+  channelBadgeSms: { backgroundColor: '#F3EFF6', borderWidth: 1, borderColor: color.line },
+  channelTextHalo: { fontSize: sf(11), lineHeight: sf(14), color: color.lilacText },
+  channelTextSms: { fontSize: sf(11), lineHeight: sf(14), color: color.muted },
+  contactIdentity: { flexDirection: 'row', alignItems: 'center', gap: s(11) },
   contactActions: { flexDirection: 'row', gap: s(8) },
-  reachAction: { flex: 1, minHeight: s(46), borderWidth: 1, borderColor: color.line, borderRadius: s(11), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s(6) },
+  reachAction: { flex: 1, minHeight: s(46), borderWidth: 1, borderColor: color.line, borderRadius: s(12), backgroundColor: '#FFFCFA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s(6) },
   reachCall: { borderColor: '#EBC8C0', backgroundColor: '#FCEEE9' },
   reachCallText: { color: BRICK },
-  walkie: { minHeight: s(51), flexDirection: 'row', alignItems: 'center', gap: s(8), borderRadius: s(13), backgroundColor: '#F2EAF2', paddingHorizontal: s(12) },
-  walkieLabel: { flex: 1, color: color.muted, fontSize: sf(14) },
+  reachHalo: { borderColor: '#CBB7F2', backgroundColor: '#F4EEFD' },
+  reachHaloText: { color: color.violet },
+  reachSmsText: { color: color.ink },
   safeButton: { borderRadius: s(14), minHeight: s(50), borderColor: '#0B6858', borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
   safeText: { color: '#075C4E', textAlign: 'center', fontSize: sf(15) },
   fake: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: s(25), minHeight: s(375) },

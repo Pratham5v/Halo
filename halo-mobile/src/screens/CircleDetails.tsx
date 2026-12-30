@@ -118,6 +118,7 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
   return (
     <Page
       onBack={back}
+      headerTitle={circle.name}
       onRefresh={() => void refresh().then(() => loadCircleInvites())}
       refreshing={refreshing}
       contentStyle={styles.pageContent}
@@ -149,10 +150,12 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
             ) : null}
           </View>
         </View>
-        <Title compact>{circle.name}</Title>
-        <Quiet>
-          {circle.members.length} {circle.members.length === 1 ? 'member' : 'members'} · Updates only · Live location off
-        </Quiet>
+        <View style={styles.heroMetaRow}>
+          <Strong style={styles.heroCount}>
+            {circle.members.length} {circle.members.length === 1 ? 'member' : 'members'}
+          </Strong>
+          <Quiet>· Updates only · Live location off</Quiet>
+        </View>
         <View style={styles.heroActions}>
           <Pressable
             accessibilityRole="button"
@@ -554,7 +557,9 @@ const styles = StyleSheet.create({
     padding: s(18),
     gap: s(8),
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: s(4) },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: s(2) },
+  heroMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: s(5) },
+  heroCount: { fontSize: sf(14), color: color.ink },
   heroTopRight: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
   renameIconBtn: {
     width: s(34),
