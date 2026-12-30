@@ -125,8 +125,9 @@ export async function readJourneyPrefs(userId: number): Promise<JourneyPrefs> {
     const mode: TravelMode = ['walk', 'transit', 'cab', 'drive'].includes(parsed?.defaultMode)
       ? parsed.defaultMode
       : DEFAULT_JOURNEY_PREFS.defaultMode;
-    const grace: 5 | 10 | 15 = [5, 10, 15].includes(parsed?.defaultGraceMinutes)
-      ? parsed.defaultGraceMinutes
+    const rawGrace = Number(parsed?.defaultGraceMinutes);
+    const grace = Number.isInteger(rawGrace) && rawGrace >= 1 && rawGrace <= 60
+      ? (rawGrace as 5 | 10 | 15)
       : DEFAULT_JOURNEY_PREFS.defaultGraceMinutes;
     return { defaultMode: mode, defaultGraceMinutes: grace };
   } catch {

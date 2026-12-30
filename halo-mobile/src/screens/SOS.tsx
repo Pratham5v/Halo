@@ -164,12 +164,16 @@ export default function SOS() {
   }, [api, journeyId, run, setActiveSos, shiftId]);
 
   useEffect(() => {
-    if (mode !== 'sending') return;
-    const tick = () => { setClock(Date.now()); if (Date.now() >= deadline) void send(); };
-    const timer = setInterval(tick, 125);
+    if (mode !== 'sending' && panel !== 'safe') return;
+    const tick = () => {
+      const now = Date.now();
+      setClock(now);
+      if (mode === 'sending' && now >= deadline) void send();
+    };
+    const timer = setInterval(tick, mode === 'sending' ? 125 : 1000);
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') tick(); });
     return () => { clearInterval(timer); subscription.remove(); };
-  }, [mode, deadline, send]);
+  }, [mode, panel, deadline, send]);
 
   const leave = () => router.canGoBack() ? router.back() : router.replace('/');
   useEffect(() => {
@@ -378,24 +382,116 @@ export default function SOS() {
     const closing = panel === 'safe';
     const canCancel = closing || (!action.busy && !action.error && remaining > 0);
     const failed = !closing && Boolean(action.error);
+    const alertNames = [
+      ...(manager ? [manager] : []),
+      ...available.map(c => c.name.split(' ')[0]),
+    ];
+    const alertSummary = alertNames.length
+      ? alertNames.length <= 2
+        ? alertNames.join(' & ')
+        : `${alertNames.slice(0, 2).join(', ')} +${alertNames.length - 2}`
+      : null;
+    const elapsedSec = closing && incident && clock > 0 ? Math.max(0, Math.floor((clock - Date.parse(incident.started_at)) / 1000)) : 0;
+    const elapsedLabel = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
+    const hasLoc = Boolean(incident?.location);
+
     return <SOSPage dark>
-      {closing ? <Close dark onPress={() => { if (!action.busy) { setPanel(null); action.clear(); } }} /> : null}
+      <View style={styles.darkTopBar}>
+        {closing ? (
+          <Close dark onPress={() => { if (!action.busy) { setPanel(null); action.clear(); } }} />
+        ) : (
+          <View style={styles.locStatusPill}>
+            <View style={[styles.locDot, hasLoc ? styles.locDotReady : locationPending ? styles.locDotFinding : styles.locDotOff]} />
+            <Quiet style={styles.locStatusText}>
+              {hasLoc ? 'Location attached' : locationPending ? 'Finding location…' : 'Alert sends with or without GPS'}
+            </Quiet>
+          </View>
+        )}
+      </View>
       <View style={styles.sending}>
-        <Strong style={styles.darkLabel}>{closing ? 'CLOSE SOS' : 'SENDING SOS'}</Strong>
-        {closing ? <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text> :
-          <Countdown remaining={remaining} fraction={(deadline - clock) / (SECONDS * 1000)} busy={action.busy} failed={failed} />}
-        <Copy style={styles.darkCopy}>{closing ? 'Confirm you’re safe to close this alert.' :
-          manager ? manager+' and linked emergency contacts will be alerted.' : available.length ? 'Emergency contacts linked to Halo will get an in-app alert.' : 'Halo will record your SOS. No linked emergency contacts yet.'}</Copy>
-        {pin && canCancel ? <Keypad digits={digits} error={pinError} onDigit={pressDigit}
-          prompt={closing ? 'Enter your PIN to confirm.' : 'Accidental? Enter your PIN to cancel.'} /> :
-          !pin && canCancel && !closing ? <Button label="Cancel countdown" variant="secondary" style={styles.lightButton}
-            onPress={() => { if (!sent.current && Date.now() < deadline) cancel(); }} /> : null}
+        <Strong style={closing ? { ...styles.darkLabel, ...styles.safeLabel } : styles.darkLabel}>{closing ? 'CLOSE SOS' : 'SENDING SOS'}</Strong>
+        {closing ? (
+          <View style={styles.safeHero}>
+            <View style={styles.safeShieldOuter}>
+              <View style={styles.safeShieldInner}>
+                <Icon name="checkmark" size={38} tint="#FFFFFF" />
+              </View>
+            </View>
+            <Text maxFontSizeMultiplier={1.1} accessibilityRole="header" style={styles.darkTitle}>Are you safe?</Text>
+          </View>
+        ) : (
+          <Countdown remaining={remaining} fraction={(deadline - clock) / (SECONDS * 1000)} busy={action.busy} failed={failed} />
+        )}
+
+        {closing ? (
+          <View style={styles.darkSummaryCard}>
+            <View style={styles.darkSummaryRow}>
+              <Quiet style={styles.darkSummaryKey}>Active for</Quiet>
+              <Strong style={styles.darkSummaryVal}>{elapsedLabel}</Strong>
+            </View>
+            <View style={styles.darkSummaryDivider} />
+            <Copy style={styles.darkSummaryNote}>
+              {alertSummary
+                ? `Closing notifies ${alertSummary} that you’re safe.`
+                : 'Confirm to close this active SOS alert.'}
+            </Copy>
+          </View>
+        ) : (
+          <View style={styles.darkAudience}>
+            {alertNames.length ? (
+              <View style={styles.darkAvatarRow}>
+                {alertNames.slice(0, 3).map((name, index) => (
+                  <View key={`${name}-${index}`} style={[styles.darkAvatarRing, index > 0 && { marginLeft: s(-10) }]}>
+                    <Avatar name={name} size={32} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Copy style={styles.darkCopy}>
+              {alertSummary
+                ? `Alerting ${alertSummary} on Halo`
+                : 'Halo will record your SOS. No linked emergency contacts yet.'}
+            </Copy>
+          </View>
+        )}
+
+        {pin && canCancel ? (
+          <Keypad digits={digits} error={pinError} onDigit={pressDigit}
+            prompt={closing ? 'Enter your PIN to confirm.' : 'Accidental? Enter your PIN to cancel.'} />
+        ) : null}
         {action.error ? <Copy style={styles.darkCopy}>{action.error}</Copy> : null}
       </View>
       <View style={styles.actions}>
-        {closing ? !pin && <Button label="Confirm I’m safe" variant="danger" style={styles.danger} busy={action.busy} onPress={resolve} /> :
-          <Button label={failed ? 'Retry SOS' : 'Send now'} variant="danger" style={styles.danger} busy={action.busy}
-            onPress={() => { if (failed) sent.current = false; void send(); }} />}
+        {closing ? (
+          !pin ? (
+            <>
+              <Button label="Confirm I’m safe" icon="checkmark" style={styles.safeConfirmBtn} busy={action.busy} onPress={resolve} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: action.busy }}
+                disabled={action.busy}
+                onPress={() => { setPanel(null); action.clear(); }}
+                style={({ pressed }) => [styles.darkGhostBtn, action.busy && styles.dim, pressed && styles.dim]}
+              >
+                <Strong style={styles.darkGhostText}>Keep SOS active</Strong>
+              </Pressable>
+            </>
+          ) : null
+        ) : (
+          <>
+            {!pin && canCancel ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => { if (!sent.current && Date.now() < deadline) cancel(); }}
+                style={({ pressed }) => [styles.darkGhostBtn, pressed && styles.dim]}
+              >
+                <Strong style={styles.darkGhostText}>Cancel countdown</Strong>
+              </Pressable>
+            ) : null}
+            <Button label={failed ? 'Retry SOS' : 'Send now'} variant="danger" style={styles.danger} busy={action.busy}
+              onPress={() => { if (failed) sent.current = false; void send(); }} />
+          </>
+        )}
         {failed ? <Button label={`Call ${emergencyNumber}`} variant="secondary" style={styles.lightButton} onPress={() => openPhone(`tel:${emergencyNumber}`)} /> : null}
       </View>
     </SOSPage>;
@@ -440,7 +536,7 @@ export default function SOS() {
       <View style={styles.actions}>
         <Button label={`Call ${emergencyNumber}`} icon="call-outline" variant="danger" style={styles.danger} onPress={() => openPhone(`tel:${emergencyNumber}`)} />
         <Pressable accessibilityRole="button" style={styles.safeButton} onPress={() => {
-          action.clear(); setPinError(''); setDigits(''); setPanel('safe');
+          action.clear(); setPinError(''); setDigits(''); setClock(Date.now()); setPanel('safe');
         }}><Strong style={styles.safeText}>{pin ? 'I’m safe, cancel with PIN' : 'I’m safe'}</Strong></Pressable>
       </View>
     </SOSPage>;
@@ -652,9 +748,12 @@ function Tool({ label, icon, onPress, red, disabled }: {
 function Countdown({ remaining, fraction, busy, failed }: { remaining: number; fraction: number; busy: boolean; failed: boolean }) {
   const circumference = 2 * Math.PI * 60;
   return <View style={styles.countdown} accessibilityLabel={busy ? 'Sending SOS' : failed ? 'SOS could not be sent' : `${remaining} seconds`}>
+    <BreathingRing size={s(146)} color={CORAL} duration={2400} delay={0} maxScale={1.34} peakOpacity={0.22} active={!busy && !failed} />
+    <BreathingRing size={s(146)} color={CORAL} duration={2400} delay={1200} maxScale={1.34} peakOpacity={0.14} active={!busy && !failed} />
     <Svg viewBox="0 0 132 132" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-      <Circle cx="66" cy="66" r="60" stroke="#413B59" strokeWidth="7" fill="none" />
-      <Circle cx="66" cy="66" r="60" stroke={CORAL} strokeWidth="7" fill="none" strokeLinecap="round"
+      <Circle cx="66" cy="66" r="60" stroke="rgba(255,140,124,0.14)" strokeWidth="10" fill="none" />
+      <Circle cx="66" cy="66" r="60" stroke="#413B59" strokeWidth="6" fill="none" />
+      <Circle cx="66" cy="66" r="60" stroke={CORAL} strokeWidth="6" fill="none" strokeLinecap="round"
         strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.max(0, Math.min(1, fraction)))}
         transform="rotate(-90 66 66)" />
     </Svg>
@@ -784,8 +883,31 @@ const styles = StyleSheet.create({
   toolText: { textAlign: 'center', fontSize: sf(12), lineHeight: sf(16) },
   dim: { opacity: 0.65 },
   danger: { backgroundColor: BRICK },
-  sending: { flexGrow: 1, justifyContent: 'space-evenly', alignItems: 'center', gap: s(10) },
-  countdown: { width: s(146), height: s(146), alignItems: 'center', justifyContent: 'center' },
+  sending: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: s(22), paddingVertical: s(12) },
+  darkTopBar: { minHeight: s(44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  locStatusPill: { flexDirection: 'row', alignItems: 'center', gap: s(7), paddingHorizontal: s(12), paddingVertical: s(7), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  locDot: { width: 7, height: 7, borderRadius: 3.5 },
+  locDotReady: { backgroundColor: '#48C9A9' },
+  locDotFinding: { backgroundColor: '#F5C46B' },
+  locDotOff: { backgroundColor: '#9E93BD' },
+  locStatusText: { color: '#EAE3F7', fontSize: sf(12), lineHeight: sf(15) },
+  safeLabel: { color: '#6CD4B9' },
+  safeHero: { alignItems: 'center', gap: s(18) },
+  safeShieldOuter: { width: s(108), height: s(108), borderRadius: s(54), backgroundColor: 'rgba(22, 114, 98, 0.24)', borderWidth: 1, borderColor: 'rgba(108, 212, 185, 0.35)', alignItems: 'center', justifyContent: 'center' },
+  safeShieldInner: { width: s(76), height: s(76), borderRadius: s(38), backgroundColor: '#167262', alignItems: 'center', justifyContent: 'center' },
+  darkSummaryCard: { width: '100%', borderRadius: s(18), borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.06)', paddingHorizontal: s(16), paddingVertical: s(14), gap: s(10) },
+  darkSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  darkSummaryKey: { color: '#BEB5D6', fontSize: sf(13) },
+  darkSummaryVal: { color: color.white, fontSize: sf(16), fontVariant: ['tabular-nums'] },
+  darkSummaryDivider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)' },
+  darkSummaryNote: { color: '#EAE3F7', fontSize: sf(13.5), lineHeight: sf(19) },
+  darkAudience: { alignItems: 'center', gap: s(10), paddingHorizontal: s(12) },
+  darkAvatarRow: { flexDirection: 'row', alignItems: 'center' },
+  darkAvatarRing: { borderWidth: 2, borderColor: INK, borderRadius: 999 },
+  safeConfirmBtn: { backgroundColor: '#167262', minHeight: s(54), borderRadius: s(14) },
+  darkGhostBtn: { width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', minHeight: s(50), borderRadius: s(14), alignItems: 'center', justifyContent: 'center', paddingHorizontal: s(16) },
+  darkGhostText: { color: '#F2E8F9', fontSize: sf(15.5) },
+  countdown: { width: s(168), height: s(168), alignItems: 'center', justifyContent: 'center' },
   countNumber: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: sf(66), lineHeight: sf(75) },
   darkCopy: { color: '#F2E8F9', textAlign: 'center', fontSize: sf(14), lineHeight: sf(19) },
   darkTitle: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: sf(38), textAlign: 'center' },

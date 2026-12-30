@@ -4,15 +4,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Circle } from '../api';
 import { MiniTripMap, TravelGlyph } from '../components/TravelChrome';
-import { modes, type TravelMode } from '../saved-journeys';
 import { useAction, useSession } from '../session';
 import { saveDuressPin, saveSOSPin } from '../sos-pin';
 import { TRAVEL_PALETTES, useTravelMode } from '../travel-mode';
 import {
   DEFAULT_SOS_QUICK_MESSAGES,
-  saveJourneyPrefs,
   saveQuickMessages,
-  type JourneyPrefs,
   type TravelColorTheme,
 } from '../user-preferences';
 import { Button, color, Copy, Field, Icon, Notice, Page, Quiet, Section, Strong } from './ui';
@@ -318,68 +315,6 @@ export function PhoneVisibilitySettings({
   );
 }
 
-export function JourneyDefaultsSettings({
-  userId,
-  initial,
-  onSaved,
-  onBack,
-}: {
-  userId: number;
-  initial: JourneyPrefs;
-  onSaved: (next: JourneyPrefs) => void;
-  onBack: () => void;
-}) {
-  const action = useAction();
-  const [prefs, setPrefs] = useState<JourneyPrefs>(initial);
-
-  const update = (next: JourneyPrefs) => {
-    setPrefs(next);
-    void action.run(async () => {
-      await saveJourneyPrefs(userId, next);
-      onSaved(next);
-    });
-  };
-
-  return (
-    <Page onBack={onBack} headerTitle="Travel defaults">
-      <Copy>Pre-selected when you plan a new journey.</Copy>
-      <Notice text={action.error} />
-      <Section title="Usual travel mode">
-        <View style={styles.pills} accessibilityRole="radiogroup" accessibilityLabel="Usual travel mode">
-          {modes.map(item => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: prefs.defaultMode === item.id }}
-              onPress={() => update({ ...prefs, defaultMode: item.id as TravelMode })}
-              style={[styles.pill, prefs.defaultMode === item.id && styles.pillOn]}
-            >
-              <Strong style={prefs.defaultMode === item.id ? styles.pillOnText : styles.pillText}>{item.name}</Strong>
-            </Pressable>
-          ))}
-        </View>
-      </Section>
-
-      <Section title="Default grace time">
-        <Quiet>Buffer after your expected arrival before your Circle is alerted.</Quiet>
-        <View style={styles.pills} accessibilityRole="radiogroup" accessibilityLabel="Default grace time">
-          {([5, 10, 15] as const).map(mins => (
-            <Pressable
-              key={mins}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: prefs.defaultGraceMinutes === mins }}
-              onPress={() => update({ ...prefs, defaultGraceMinutes: mins })}
-              style={[styles.pill, prefs.defaultGraceMinutes === mins && styles.pillOn]}
-            >
-              <Strong style={prefs.defaultGraceMinutes === mins ? styles.pillOnText : styles.pillText}>{mins} min</Strong>
-            </Pressable>
-          ))}
-        </View>
-      </Section>
-    </Page>
-  );
-}
-
 const TRAVEL_COLOR_OPTIONS: { id: TravelColorTheme; label: string; hex: string; note: string }[] = [
   {
     id: 'violet',
@@ -490,11 +425,6 @@ const styles = StyleSheet.create({
   switchTrack: { width: s(52), height: s(32), borderRadius: s(16), backgroundColor: '#DDD3EC', padding: s(3), justifyContent: 'center' },
   switchTrackOn: { backgroundColor: color.violet, alignItems: 'flex-end' },
   switchThumb: { width: s(26), height: s(26), borderRadius: s(13), backgroundColor: color.white },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: s(8), marginTop: s(4) },
-  pill: { minWidth: s(74), minHeight: s(46), paddingHorizontal: s(14), borderRadius: s(23), borderWidth: 1, borderColor: '#BCA9CC', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFCFA' },
-  pillOn: { backgroundColor: color.violet, borderColor: color.violet },
-  pillText: { color: color.ink, fontSize: sf(14) },
-  pillOnText: { color: color.white, fontSize: sf(14) },
   pressed: { opacity: 0.7 },
   colorRow: { flexDirection: 'row', alignItems: 'center', gap: s(12), paddingVertical: s(13), borderBottomWidth: 1, borderColor: color.line },
   swatchCircle: { width: s(28), height: s(28), borderRadius: s(14), borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 6px rgba(48, 19, 51, 0.2)' },

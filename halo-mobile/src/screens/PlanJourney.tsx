@@ -16,7 +16,7 @@ import { TimeWheelPicker } from '../components/TimeWheelPicker';
 import { clearPlanDraft, readPlanDraft, savePlanDraft, setPlanReturnTarget } from '../plan-draft';
 import { eligibleCircles, estimateArrival, journeyCircle, modes, type TravelMode } from '../saved-journeys';
 import { formatTime, useAction, useSession } from '../session';
-import { findMatchingSavedPlace, readJourneyPrefs, readSavedPlaces, savedPlaceIcon, saveSavedPlace, type SavedPlace } from '../user-preferences';
+import { findMatchingSavedPlace, readJourneyPrefs, readSavedPlaces, savedPlaceIcon, saveJourneyPrefs, saveSavedPlace, type SavedPlace } from '../user-preferences';
 
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions, type Route } from '../directions';
@@ -179,6 +179,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         has_extras: effectiveExtraIds.length > 0,
         filtered_members: effectiveMemberIds.length > 0,
       });
+      void saveJourneyPrefs(ownerId, { defaultMode: mode, defaultGraceMinutes: grace as 5 | 10 | 15 }).catch(() => undefined);
       clearPlanDraft(draftKey);
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });

@@ -6,7 +6,7 @@ import { trackEvent } from '../analytics';
 import { cancelCheckinReminder } from '../checkin-notifications';
 import { hapticSuccess } from '../haptics';
 import { ApiError, type Journey as TripJourney } from '../api';
-import { JourneyMap, Milestones } from '../components/RouteArt';
+import { JourneyMap } from '../components/RouteArt';
 import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { PreviewMap } from '../components/RealJourneyMap';
@@ -30,7 +30,7 @@ export default function JourneyScreen() {
 }
 
 function JourneyContent({ id }: { id?: string }) {
-  const { account, api, data, profileName, refresh, error: sessionError } = useSession();
+  const { account, api, data, profileName, profileAvatar, refresh, error: sessionError } = useSession();
   const action = useAction();
   const [journey, setJourney] = useState<TripJourney | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -143,8 +143,11 @@ function JourneyContent({ id }: { id?: string }) {
   const syncNotice = failure ? <Notice text={`Couldn’t refresh this journey. ${lastSyncedAt ? `Last synced at ${formatTime(lastSyncedAt)}.` : ''}`} onRetry={() => void load()} /> : null;
   const pageProps = {
     onBack: mode === 'trip' ? leave : () => changeMode('trip'),
+    headerTitle: !owner ? (trip.circle_name || 'Trip update') : undefined,
     onSos: owner ? openSOS : undefined,
     profile: owner ? undefined : profileName,
+    profileAvatar: owner ? undefined : profileAvatar,
+    profileIconOnly: !owner,
   };
 
   if (mode === 'eta' && owner && active) {
@@ -352,28 +355,216 @@ function CircleTripView({ trip, sender, expected, lastUpdated }: {
   const first = sender.split(' ')[0];
   const quick = Boolean(trip.is_checkin);
   const route = trip.route_labels;
-  return <>
-    <Strong style={{ color: color.lilacText }}>{trip.circle_name} · Trip update</Strong>
-    <View style={styles.people}><Avatar name={sender} size={51} /><View style={styles.personCopy}>
-      <Title compact>{quick ? `${first} started a check-in.` : `${first} is on their way.`}</Title>
-    </View></View>
-    <Copy>{quick ? 'Checking in by ' : 'Expected by '}<Strong style={{ fontSize: 17 }}>{expected}</Strong></Copy>
-    {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
-    {trip.live_recipients.length && clock < Date.parse(trip.alert_at) ? <LivePosition clock={clock} trip={trip} expected={expected} /> : trip.uses_real_places && trip.sender_destination ? (
+  const startMs = Date.parse(trip.started_at);
+  const etaMs = Date.parse(trip.expected_arrival_at);
+  const alertMs = Date.parse(trip.alert_at);
+  const open = trip.status === 'active' || trip.status === 'overdue';
+  const overdue = trip.status === 'overdue' || (open && clock >= alertMs);
+  const grace = !overdue && open && clock >= etaMs;
+  const minsLeft = Math.max(0, Math.ceil((etaMs - clock) / 60_000));
+  const elapsedPct = Math.max(0, Math.min(1, (clock - startMs) / Math.max(1, etaMs - startMs)));
+  const statusText = overdue ? 'Overdue' : grace ? 'Grace period' : quick ? 'Check-in active' : 'On the way';
+  const statusTone = overdue
+    ? { bg: color.rose, ink: color.red }
+    : grace
+      ? { bg: '#FFF0D7', ink: '#8B4D09' }
+      : { bg: color.lilac, ink: color.lilacText };
+  const openChat = () => {
+    router.push({
+      pathname: '/conversation',
+      params: {
+        thread: `dm:${trip.sender_id}`,
+        title: sender,
+        subtitle: trip.circle_name || 'Halo chat',
+        avatarName: sender,
+      },
+    });
+  };
+  const callSender = () => {
+    if (!trip.call_number) return;
+    void Linking.openURL(`tel:${trip.call_number}`).catch(() => undefined);
+  };
+
+  return <View style={receiverStyles.wrap}>
+    {/* Identity + status + ETA hero */}
+    <View style={receiverStyles.heroCard}>
+      <View style={receiverStyles.heroTop}>
+        <Avatar name={sender} size={46} />
+        <View style={receiverStyles.heroWho}>
+          <Strong numberOfLines={1} style={receiverStyles.heroName}>{first} is {quick ? 'checking in' : 'on the way'}</Strong>
+          <Quiet numberOfLines={1} style={receiverStyles.heroUpdated}>Last update · {lastUpdated}</Quiet>
+        </View>
+        <View style={[receiverStyles.statusPill, { backgroundColor: statusTone.bg }]}>
+          <Strong style={{ fontSize: sf(11.5), color: statusTone.ink }}>{statusText}</Strong>
+        </View>
+      </View>
+
+      <View style={receiverStyles.etaRow}>
+        <View>
+          <Quiet style={receiverStyles.etaEyebrow}>{quick ? 'Check-in by' : 'Expected arrival'}</Quiet>
+          <Title compact time={expected}>{''}</Title>
+        </View>
+        {open && !overdue && !grace ? (
+          <View style={receiverStyles.countdownBadge}>
+            <Strong style={receiverStyles.countdownText}>{minsLeft} min left</Strong>
+          </View>
+        ) : null}
+      </View>
+      {quick && trip.note ? <Quiet style={receiverStyles.note}>“{trip.note}”</Quiet> : null}
+    </View>
+
+    {/* Map or clean honest timeline card */}
+    {trip.live_recipients.length && clock < alertMs ? (
+      <LivePosition clock={clock} trip={trip} expected={expected} />
+    ) : trip.uses_real_places && trip.sender_destination ? (
       <View style={{ gap: 6 }}>
         <PreviewMap points={[[trip.sender_destination.longitude, trip.sender_destination.latitude]]} />
         <Quiet>Destination · {trip.sender_destination.name}</Quiet>
       </View>
-    ) : route ? <>
+    ) : route ? (
       <JourneyMap origin={route.origin_label} destination={route.destination_label} progress={0} />
-      <Quiet>Demo route · Shared by {first}</Quiet>
-    </> : <>
-      {!quick ? <Milestones left={formatTime(trip.started_at)} right={expected} /> : null}
-      <Status label="Trip updates only" detail={`Live location is off · Last update at ${lastUpdated}`} icon="lock-closed-outline" />
-    </>}
-    <Quiet>An update will appear in Halo if {first} hasn’t checked in by {formatTime(trip.alert_at)}.</Quiet>
-  </>;
+    ) : (
+      <View style={receiverStyles.timelineCard}>
+        <View style={receiverStyles.track}>
+          <View style={receiverStyles.trackBg} />
+          <View style={[receiverStyles.trackFill, { width: `${Math.round(elapsedPct * 100)}%` }]} />
+          <View style={[receiverStyles.trackDotStart]} />
+          <View style={[receiverStyles.trackDotEnd]} />
+          {open && elapsedPct > 0.04 && elapsedPct < 0.96 ? (
+            <View style={[receiverStyles.trackDotNow, { left: `${Math.round(elapsedPct * 100)}%` }]} />
+          ) : null}
+        </View>
+        <View style={receiverStyles.timesRow}>
+          <View style={receiverStyles.timeCol}>
+            <Quiet style={receiverStyles.timeLabel}>Left</Quiet>
+            <Strong style={receiverStyles.timeVal}>{formatTime(trip.started_at)}</Strong>
+          </View>
+          <View style={[receiverStyles.timeCol, { alignItems: 'center' }]}>
+            <Quiet style={receiverStyles.timeLabel}>{quick ? 'Check-in' : 'Expected'}</Quiet>
+            <Strong style={receiverStyles.timeVal}>{expected}</Strong>
+          </View>
+          <View style={[receiverStyles.timeCol, { alignItems: 'flex-end' }]}>
+            <Quiet style={receiverStyles.timeLabel}>Alerts at</Quiet>
+            <Strong style={{ ...receiverStyles.timeVal, color: '#8B4D09' }}>{formatTime(trip.alert_at)}</Strong>
+          </View>
+        </View>
+      </View>
+    )}
+
+    {/* Subtle privacy strip */}
+    <View style={receiverStyles.privacyStrip}>
+      <Icon name="lock-closed-outline" size={14} tint={color.muted} />
+      <Quiet style={receiverStyles.privacyText}>
+        Trip updates only · live location is off
+      </Quiet>
+    </View>
+
+    {/* Real care actions */}
+    <View style={receiverStyles.actionRow}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={openChat}
+        style={({ pressed }) => [receiverStyles.actionBtn, pressed && { opacity: 0.78 }]}
+      >
+        <Icon name="message-outline" size={18} tint={color.violet} />
+        <Strong style={receiverStyles.actionText}>Message {first}</Strong>
+      </Pressable>
+      {trip.call_number && Platform.OS !== 'web' ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={callSender}
+          style={({ pressed }) => [receiverStyles.actionBtn, receiverStyles.callBtn, pressed && { opacity: 0.78 }]}
+        >
+          <Icon name="call-outline" size={18} tint={color.white} />
+          <Strong style={receiverStyles.callText}>Call {first}</Strong>
+        </Pressable>
+      ) : null}
+    </View>
+  </View>;
 }
+
+const receiverStyles = StyleSheet.create({
+  wrap: { gap: s(12) },
+  heroCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: s(20),
+    paddingHorizontal: s(16),
+    paddingVertical: s(15),
+    gap: s(12),
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: s(10) },
+  heroWho: { flex: 1, minWidth: 0, gap: 1 },
+  heroName: { fontSize: sf(16), lineHeight: sf(21), color: color.ink },
+  heroUpdated: { fontSize: sf(12), lineHeight: sf(16), color: color.muted },
+  statusPill: { paddingHorizontal: s(10), paddingVertical: s(5), borderRadius: 999 },
+  etaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: s(10),
+    paddingTop: s(2),
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+  },
+  etaEyebrow: { fontSize: sf(11.5), lineHeight: sf(15), color: color.muted, marginBottom: 2 },
+  countdownBadge: {
+    backgroundColor: color.lilac,
+    paddingHorizontal: s(11),
+    paddingVertical: s(6),
+    borderRadius: 999,
+    marginBottom: s(6),
+  },
+  countdownText: { color: color.lilacText, fontSize: sf(12.5), lineHeight: sf(16), fontVariant: ['tabular-nums'] },
+  note: { fontSize: sf(13.5), lineHeight: sf(19), color: color.ink, fontStyle: 'italic' },
+  timelineCard: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: s(18),
+    paddingHorizontal: s(16),
+    paddingVertical: s(15),
+    gap: s(12),
+  },
+  track: { height: 18, justifyContent: 'center', position: 'relative' },
+  trackBg: { height: 4, borderRadius: 2, backgroundColor: '#EAE2F1', width: '100%' },
+  trackFill: { position: 'absolute', left: 0, height: 4, borderRadius: 2, backgroundColor: color.violet },
+  trackDotStart: { position: 'absolute', left: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: color.violet },
+  trackDotEnd: { position: 'absolute', right: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: color.paper, borderWidth: 2, borderColor: color.violet },
+  trackDotNow: { position: 'absolute', marginLeft: -7, width: 14, height: 14, borderRadius: 7, backgroundColor: color.paper, borderWidth: 3, borderColor: color.violet },
+  timesRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  timeCol: { flex: 1, gap: 1 },
+  timeLabel: { fontSize: sf(11), lineHeight: sf(15), color: color.muted },
+  timeVal: { fontSize: sf(13.5), lineHeight: sf(18), color: color.ink, fontVariant: ['tabular-nums'] },
+  privacyStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+    paddingHorizontal: s(12),
+    paddingVertical: s(8),
+    borderRadius: s(12),
+    backgroundColor: '#F6F1F8',
+  },
+  privacyText: { fontSize: sf(12.5), lineHeight: sf(16), color: color.muted },
+  actionRow: { flexDirection: 'row', gap: s(10), paddingTop: s(2) },
+  actionBtn: {
+    flex: 1,
+    minHeight: s(48),
+    borderRadius: s(14),
+    borderWidth: 1,
+    borderColor: '#C9B7F1',
+    backgroundColor: '#FFFCFA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: s(8),
+    paddingHorizontal: s(12),
+  },
+  actionText: { color: color.violet, fontSize: sf(14.5) },
+  callBtn: { backgroundColor: color.violet, borderColor: color.violet },
+  callText: { color: color.white, fontSize: sf(14.5) },
+});
 
 const styles = StyleSheet.create({
   people: { flexDirection: 'row', alignItems: 'center', gap: s(11) },

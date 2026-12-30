@@ -12,7 +12,6 @@ import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
   DuressPinSettings,
-  JourneyDefaultsSettings,
   PhoneVisibilitySettings,
   PinSettings,
   QuickMessagesSettings,
@@ -25,21 +24,18 @@ import { readPersonalDocs } from '../personal-docs';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { useTravelMode } from '../travel-mode';
 import {
-  DEFAULT_JOURNEY_PREFS,
   DEFAULT_MEDICAL_ID,
   DEFAULT_SOS_QUICK_MESSAGES,
   readAvatarChoice,
-  readJourneyPrefs,
   readMedicalId,
   readQuickMessages,
-  type JourneyPrefs,
   type MedicalId,
 } from '../user-preferences';
 import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
 import { s, sf } from '../layout';
-type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'permissions' | 'journey-defaults' | 'travel-color' | null;
+type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'permissions' | 'travel-color' | null;
 type SectionKey = 'safety' | 'privacy' | 'journeys' | 'travel' | 'app';
 
 function sectionsKey(userId: number) {
@@ -179,7 +175,6 @@ function AccountContent() {
     }
     return () => { active = false; };
   }, [bioUserId]);
-  const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
   const [savedDocsCount, setSavedDocsCount] = useState(0);
@@ -196,16 +191,14 @@ function AccountContent() {
         readSOSPin(userId).catch(() => null),
         readDuressPin(userId).catch(() => null),
         readQuickMessages(userId).catch(() => DEFAULT_SOS_QUICK_MESSAGES),
-        readJourneyPrefs(userId).catch(() => DEFAULT_JOURNEY_PREFS),
         readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
         readAvatarChoice(userId).catch(() => null),
         readPersonalDocs(userId).catch(() => []),
-      ]).then(([storedPin, storedDuressPin, msgs, prefs, med, choice, personalDocs]) => {
+      ]).then(([storedPin, storedDuressPin, msgs, med, choice, personalDocs]) => {
         if (!active) return;
         setPin(storedPin);
         setDuressPin(storedDuressPin);
         setQuickMessages(msgs);
-        setJourneyPrefs(prefs);
         setMedicalId(med);
         setAvatarChoice(choice);
         setSavedDocsCount(personalDocs.length);
@@ -287,10 +280,6 @@ function AccountContent() {
     );
   }
 
-  if (subscreen === 'journey-defaults' && userId !== undefined) {
-    return <JourneyDefaultsSettings userId={userId} initial={journeyPrefs} onSaved={setJourneyPrefs} onBack={() => setSubscreen(null)} />;
-  }
-
   if (subscreen === 'permissions') {
     return <DevicePermissionsSettings onBack={() => setSubscreen(null)} />;
   }
@@ -301,7 +290,6 @@ function AccountContent() {
 
   const sharedPhoneCount = data?.circles.filter(c => c.members.some(m => m.user_id === userId && m.share_phone)).length ?? 0;
   const totalCircles = data?.circles.length ?? 0;
-  const modeLabel = journeyPrefs.defaultMode[0].toUpperCase() + journeyPrefs.defaultMode.slice(1);
 
   return (
     <Page headerTitle="You.">
@@ -429,16 +417,10 @@ function AccountContent() {
 
               <CollapsibleSection
                 title="Journeys & check-ins"
-                summary={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace · Pocket check`}
+                summary="Saved journeys · Pocket check · All journeys"
                 collapsed={Boolean(collapsedSections.journeys)}
                 onToggle={() => toggleSection('journeys')}
               >
-                <Row
-                  title="Travel defaults"
-                  detail={`${modeLabel} · ${journeyPrefs.defaultGraceMinutes} min grace`}
-                  leading={<Icon name="route-outline" tint={seasonal.accent} />}
-                  onPress={() => setSubscreen('journey-defaults')}
-                />
                 <Row
                   title="Saved journeys"
                   detail="Manage pinned routes"
