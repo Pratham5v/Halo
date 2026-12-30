@@ -83,11 +83,13 @@ export function ActiveDaybook({ journey, savedTrip, profileName, profileAvatar, 
     journey.sharing_mode === 'updates_only' ? 'Updates only · Location private' : null;
   const heroLimit = viewportHeight && detailsHeight ? viewportHeight - detailsHeight - 16 : undefined;
   const intro = <>
-    <View style={[styles.status, { backgroundColor: tone.surface }]}>
-      {overdue ? <Icon name="warning-outline" size={14} tint={tone.ink} /> :
-        <BreathingDot size={7} color={tone.ink} duration={grace ? 1500 : 2500} />}
-      <Strong style={{ color: tone.ink, fontSize: 12 }}>{badge}</Strong>
-    </View>
+    {overdue || due || grace || quick ? (
+      <View style={[styles.status, { backgroundColor: tone.surface }]}>
+        {overdue ? <Icon name="warning-outline" size={14} tint={tone.ink} /> :
+          <BreathingDot size={7} color={tone.ink} duration={grace ? 1500 : 2500} />}
+        <Strong style={{ color: tone.ink, fontSize: 12 }}>{badge}</Strong>
+      </View>
+    ) : null}
     <Title compact time={quick && !overdue ? (grace ? deadline : expected) : undefined}>{heading}</Title>
     {summary && (!quick || overdue || due) ? <Copy style={styles.summary}>{summary}</Copy> : null}
   </>;

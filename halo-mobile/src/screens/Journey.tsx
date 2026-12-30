@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
 import { cancelCheckinReminder } from '../checkin-notifications';
-import { hapticSuccess } from '../haptics';
+import { hapticSuccess, hapticTap, hapticTick } from '../haptics';
 import { ApiError, type Journey as TripJourney } from '../api';
 import { JourneyMap } from '../components/RouteArt';
-import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
+import { Avatar, AvatarStack, Button, color, Copy, Disclosure, Dock, Field, Icon, Loading, Notice, Page, Quiet, Row, Section, Status, Strong, Title } from '../components/ui';
+import { useSeasonalTheme } from '../seasonal-theme';
 import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions } from '../directions';
@@ -31,12 +32,15 @@ export default function JourneyScreen() {
 
 function JourneyContent({ id }: { id?: string }) {
   const { account, api, data, profileName, profileAvatar, refresh, error: sessionError } = useSession();
+  const seasonal = useSeasonalTheme();
   const action = useAction();
   const [journey, setJourney] = useState<TripJourney | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('trip');
   const [extra, setExtra] = useState(15);
+  const [customEtaOpen, setCustomEtaOpen] = useState(false);
+  const [customEta, setCustomEta] = useState('15');
   const [recipient, setRecipient] = useState<number | null>(null);
 
   const sequence = useRef(0);
@@ -141,9 +145,22 @@ function JourneyContent({ id }: { id?: string }) {
 
   const error = <Notice text={action.error} />;
   const syncNotice = failure ? <Notice text={`Couldn’t refresh this journey. ${lastSyncedAt ? `Last synced at ${formatTime(lastSyncedAt)}.` : ''}`} onRetry={() => void load()} /> : null;
+  const computedHeaderTitle = !owner
+    ? (trip.circle_name || 'Trip update')
+    : mode === 'eta'
+      ? (quick ? 'Add time' : 'Running late')
+      : mode === 'cancel'
+        ? 'Cancel journey'
+        : arrival
+          ? (quick ? 'Checked in' : 'Arrived safely')
+          : trip.status === 'cancelled'
+            ? 'Journey cancelled'
+            : overdue
+              ? 'Check-in overdue'
+              : (quick ? 'Check-in' : 'Active journey');
   const pageProps = {
     onBack: mode === 'trip' ? leave : () => changeMode('trip'),
-    headerTitle: !owner ? (trip.circle_name || 'Trip update') : undefined,
+    headerTitle: computedHeaderTitle,
     onSos: owner ? openSOS : undefined,
     profile: owner ? undefined : profileName,
     profileAvatar: owner ? undefined : profileAvatar,
@@ -151,42 +168,200 @@ function JourneyContent({ id }: { id?: string }) {
   };
 
   if (mode === 'eta' && owner && active) {
-    const nextEta = new Date(Date.parse(trip.expected_arrival_at) + extra * 60_000).toISOString();
-    const nextAlert = new Date(Date.parse(trip.alert_at) + extra * 60_000).toISOString();
+    const parsedCustom = Number(customEta);
+    const activeExtra = customEtaOpen ? parsedCustom : extra;
+    const validExtra = Number.isInteger(activeExtra) && activeExtra >= 1 && activeExtra <= 180;
+    const safeExtra = validExtra ? activeExtra : extra;
+    const startMs = Date.parse(trip.started_at);
+    const etaMs = Date.parse(trip.expected_arrival_at);
+    const nextEtaMs = etaMs + safeExtra * 60_000;
+    const nextAlertMs = Date.parse(trip.alert_at) + safeExtra * 60_000;
+    const nextEta = new Date(nextEtaMs).toISOString();
+    const nextAlert = new Date(nextAlertMs).toISOString();
+    const totalSpan = Math.max(1, nextAlertMs - startMs);
+    const basePct = Math.max(0.08, Math.min(0.75, (etaMs - startMs) / totalSpan));
+    const addedPct = validExtra
+      ? Math.max(0.05, Math.min(1 - basePct - 0.04, (nextEtaMs - etaMs) / totalSpan))
+      : 0;
     return (
-      <Page {...pageProps} footer={<Dock>{error}<Button label="Update ETA" onPress={() => handler(() => api.eta(trip.id, nextEta))} busy={action.busy} /></Dock>}>
-        <Title>{quick ? 'Need more time?' : 'Running late?'}</Title>
-        <Copy>{quick ? 'Update your check-in time.' : 'Update your arrival time.'}</Copy>
-        <View style={styles.etaCompare}>
-          <Quiet>{expected}</Quiet><Icon name="arrow-forward" tint={color.muted} /><Strong style={styles.newTime}>{formatTime(nextEta)}</Strong>
+      <Page
+        {...pageProps}
+        contentStyle={styles.stateBody}
+        footer={
+          <Dock>
+            {error}
+            <Button
+              label={quick ? 'Update check-in time' : 'Update ETA'}
+              icon="checkmark"
+              disabled={!validExtra}
+              onPress={() => handler(() => api.eta(trip.id, nextEta))}
+              busy={action.busy}
+            />
+            <Button label="Back to journey" variant="link" onPress={() => changeMode('trip')} />
+          </Dock>
+        }
+      >
+        <View style={[styles.etaHero, { backgroundColor: seasonal.accentSoft, borderColor: seasonal.accentBorder }]}>
+          <View style={styles.etaTopGroup}>
+            <Strong style={{ ...styles.etaEyebrow, color: seasonal.accentText }}>
+              {quick ? 'NEW CHECK-IN TIME' : 'NEW ARRIVAL TIME'}
+            </Strong>
+
+            <View style={styles.etaCompareRow}>
+              <View style={styles.etaColLeft}>
+                <Quiet style={styles.etaColLabel}>Current</Quiet>
+                <Text maxFontSizeMultiplier={1.1} style={styles.etaOldTime}>{expected}</Text>
+              </View>
+              <View style={styles.etaArrowWrap}>
+                <Icon name="arrow-forward" size={18} tint={seasonal.accent} />
+              </View>
+              <View style={styles.etaColRight}>
+                <Quiet style={styles.etaColLabel}>Updated</Quiet>
+                <Text maxFontSizeMultiplier={1.1} style={styles.newTime}>
+                  {validExtra ? formatTime(nextEta) : '—'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.etaBarGroup}>
+            <View style={styles.etaBarTrack}>
+              <View style={[styles.etaBarBase, { width: `${Math.round(basePct * 100)}%` }]} />
+              {addedPct > 0 ? (
+                <View style={[styles.etaBarAdded, { width: `${Math.round(addedPct * 100)}%`, backgroundColor: seasonal.accent, borderColor: seasonal.accentSoft }]} />
+              ) : null}
+            </View>
+
+            <View style={styles.etaMetaRow}>
+              <Quiet style={styles.etaMetaLeft}>Left {formatTime(trip.started_at)}</Quiet>
+              {validExtra ? (
+                <Strong style={styles.etaMetaRight}>Alerts {formatTime(nextAlert)}</Strong>
+              ) : (
+                <Quiet style={styles.etaMetaErr}>Enter 1–180 min</Quiet>
+              )}
+            </View>
+          </View>
         </View>
-        <View style={styles.options}>
-          {[5, 15, 30].map(minutes => (
-            <Pressable key={minutes} accessibilityRole="button" aria-selected={minutes === extra}
-              onPress={() => setExtra(minutes)} style={[styles.option, minutes === extra && styles.optionSelected]}>
-              <Strong style={{ color: minutes === extra ? color.white : color.ink }}>+{minutes} min</Strong>
+
+        <Section title="Add extra time">
+          <View style={styles.options}>
+            {([5, 15, 30] as const).map(minutes => {
+              const selected = !customEtaOpen && extra === minutes;
+              return (
+                <Pressable
+                  key={minutes}
+                  accessibilityRole="button"
+                  aria-selected={selected}
+                  onPress={() => {
+                    hapticTick();
+                    setCustomEtaOpen(false);
+                    setExtra(minutes);
+                  }}
+                  style={[
+                    styles.option,
+                    selected && { backgroundColor: seasonal.accent, borderColor: seasonal.accent },
+                  ]}
+                >
+                  <Strong style={{ color: selected ? color.white : color.ink, fontSize: sf(14.5) }}>
+                    +{minutes}m
+                  </Strong>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              aria-selected={customEtaOpen}
+              onPress={() => {
+                hapticTap();
+                if (!customEtaOpen) setCustomEta(String(extra));
+                setCustomEtaOpen(open => !open);
+              }}
+              style={[
+                styles.option,
+                customEtaOpen && { backgroundColor: seasonal.accent, borderColor: seasonal.accent },
+              ]}
+            >
+              <Strong style={{ color: customEtaOpen ? color.white : color.ink, fontSize: sf(14) }}>
+                Custom
+              </Strong>
             </Pressable>
-          ))}
-        </View>
-        <View style={styles.people}>
-          <AvatarStack names={recipients} />
-          <View style={styles.personCopy}><Strong>{trip.circle_name} will get your {quick ? 'new check-in time' : 'new ETA'} in Halo</Strong><Quiet>Missed check-in moves to {formatTime(nextAlert)}.</Quiet></View>
+          </View>
+          {customEtaOpen ? (
+            <Field
+              label="Extra minutes"
+              value={customEta}
+              onChangeText={setCustomEta}
+              keyboardType="number-pad"
+              placeholder="e.g. 20"
+              autoFocus
+            />
+          ) : null}
+        </Section>
+
+        <View style={styles.infoCard}>
+          <AvatarStack names={recipients} size={36} />
+          <View style={styles.personCopy}>
+            <Strong style={styles.infoTitle}>
+              {trip.circle_name} will be notified
+            </Strong>
+            <Quiet style={styles.infoSub}>
+              {quick ? 'Your updated check-in deadline appears in Halo.' : 'Your new arrival time appears in Halo.'}
+            </Quiet>
+          </View>
         </View>
         {syncNotice}
-        <Button label="Back to journey" variant="link" onPress={() => changeMode('trip')} />
       </Page>
     );
   }
 
   if (mode === 'cancel' && owner && open) {
     return (
-      <Page {...pageProps}>
-        <Title>Cancel this journey?</Title>
-        <Copy>{trip.circle_name} will get a cancellation update in Halo. This ends the check-in deadline.</Copy>
+      <Page
+        {...pageProps}
+        contentStyle={styles.stateBody}
+        footer={
+          <Dock>
+            {error}
+            <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(() => api.cancel(trip.id))} />
+            <Button label="Keep journey active" variant="secondary" disabled={action.busy} onPress={() => changeMode('trip')} />
+          </Dock>
+        }
+      >
+        <View style={styles.stateIntro}>
+          <Copy>
+            {trip.circle_name} will see a cancellation update in Halo and your check-in deadline will end.
+          </Copy>
+        </View>
+
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryRow}>
+            <Quiet style={styles.summaryKey}>Circle</Quiet>
+            <View style={styles.summaryRight}>
+              {recipients.length ? <AvatarStack names={recipients} size={24} /> : null}
+              <Strong style={styles.summaryVal}>{trip.circle_name}</Strong>
+            </View>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryRow}>
+            <Quiet style={styles.summaryKey}>Started</Quiet>
+            <Strong style={styles.summaryVal}>{formatTime(trip.started_at)}</Strong>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryRow}>
+            <Quiet style={styles.summaryKey}>{quick ? 'Check-in due' : 'Expected'}</Quiet>
+            <Strong style={styles.summaryVal}>{expected}</Strong>
+          </View>
+          {trip.live_recipients.length ? (
+            <>
+              <View style={styles.summaryDivider} />
+              <View style={styles.summaryRow}>
+                <Quiet style={styles.summaryKey}>Live location</Quiet>
+                <Strong style={{ ...styles.summaryVal, color: '#167262' }}>Stops immediately</Strong>
+              </View>
+            </>
+          ) : null}
+        </View>
         {syncNotice}
-        {error}
-        <Button label="Cancel journey" variant="danger" busy={action.busy} onPress={() => handler(() => api.cancel(trip.id))} />
-        <Button label="Keep journey active" variant="secondary" onPress={() => changeMode('trip')} />
       </Page>
     );
   }
@@ -272,65 +447,174 @@ function JourneyContent({ id }: { id?: string }) {
           {tripDetails}
         </>
       ) : arrival ? (
-        <>
-          <Title>{quick ? (owner ? 'Checked in safe.' : `${first} checked in safe.`) : owner ? 'Arrived safely.' : `${first} arrived safely.`}</Title>
-          <Copy>{formatTime(trip.closed_at ?? trip.updated_at)}{owner ? ` · ${trip.circle_name} notified in Halo` : ''}</Copy>
-          <View style={styles.arrivalBand}>
-            <View style={styles.arrivalCheck}><Icon name="checkmark" tint={color.violet} size={24} /></View>
+        <View style={styles.stateBody}>
+          <View style={styles.arrivalHero}>
+            <View style={styles.arrivalIconWrap}>
+              <Icon name="checkmark" tint={color.white} size={28} />
+            </View>
+            <Text maxFontSizeMultiplier={1.15} style={styles.arrivalHeroTitle}>
+              {quick ? (owner ? 'Checked in safe' : `${first} checked in safe`) : owner ? 'Arrived safely' : `${first} arrived safely`}
+            </Text>
+            <Quiet style={styles.arrivalHeroMeta}>
+              {formatTime(trip.closed_at ?? trip.updated_at)}{owner ? ` · ${trip.circle_name} notified in Halo` : ''}
+            </Quiet>
+          </View>
+          <View style={styles.infoCard}>
+            <View style={styles.arrivalCheck}>
+              <Icon name={trip.had_live_sharing ? 'locate-outline' : 'lock-closed-outline'} tint="#146353" size={18} />
+            </View>
             <View style={styles.personCopy}>
-              <Strong>{quick ? 'Check-in confirmed' : 'Arrival confirmed'}</Strong>
-              <Quiet>{trip.had_live_sharing ? 'Live sharing ended.' : routeShared ? 'Demo route sharing ended.' : 'Live location stayed off.'}</Quiet>
+              <Strong style={styles.infoTitle}>{quick ? 'Check-in confirmed' : 'Arrival confirmed'}</Strong>
+              <Quiet style={styles.infoSub}>
+                {trip.had_live_sharing ? 'Live location sharing has ended.' : 'Live location stayed off.'}
+              </Quiet>
             </View>
           </View>
-          {owner && recipients.length ? <View style={styles.people}>
-            <AvatarStack names={recipients} /><View style={styles.personCopy}><Strong>{sharedWith}</Strong><Quiet>Arrival update posted in Halo.</Quiet></View>
-          </View> : null}
-        </>
+          {owner && recipients.length ? (
+            <View style={styles.infoCard}>
+              <AvatarStack names={recipients} size={36} />
+              <View style={styles.personCopy}>
+                <Strong style={styles.infoTitle}>{sharedWith}</Strong>
+                <Quiet style={styles.infoSub}>Arrival update posted in Halo.</Quiet>
+              </View>
+            </View>
+          ) : null}
+        </View>
       ) : trip.status === 'cancelled' ? (
-        <>
-          <Title>Journey cancelled.</Title>
-          <Copy>The check-in deadline has ended.</Copy>
-        </>
+        <View style={styles.stateBody}>
+          <View style={styles.stateIntro}>
+            <Copy>
+              The check-in deadline has ended and {trip.circle_name} was updated in Halo.
+            </Copy>
+          </View>
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Status</Quiet>
+              <Strong style={styles.summaryVal}>Cancelled</Strong>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Ended</Quiet>
+              <Strong style={styles.summaryVal}>{formatTime(trip.closed_at ?? trip.updated_at)}</Strong>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Circle</Quiet>
+              <Strong style={styles.summaryVal}>{trip.circle_name}</Strong>
+            </View>
+          </View>
+        </View>
       ) : overdue ? (
-        <>
-          <Strong style={{ color: color.red }}>Check-in overdue</Strong>
-          <Title>{first} hasn’t checked in.</Title>
-          <Copy>{quick ? 'Check-in due' : 'Expected by'} {expected}</Copy>
-          {quick && trip.note ? <Copy>{trip.note}</Copy> : null}
+        <View style={styles.stateBody}>
+          <View style={styles.overdueHero}>
+            <View style={styles.overdueTop}>
+              <Avatar name={sender} size={46} />
+              <View style={styles.overdueBadge}>
+                <Icon name="warning-outline" size={14} tint={color.red} />
+                <Strong style={styles.overdueBadgeText}>OVERDUE</Strong>
+              </View>
+            </View>
+            <Text maxFontSizeMultiplier={1.15} style={styles.overdueTitle}>
+              {first} hasn’t checked in
+            </Text>
+            <Quiet style={styles.overdueMeta}>
+              {quick ? 'Check-in was due' : 'Expected by'} {expected} · Alert posted {formatTime(trip.alert_at)}
+            </Quiet>
+            {quick && trip.note ? <Quiet style={styles.overdueNote}>“{trip.note}”</Quiet> : null}
+            <View style={styles.overdueQuickRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({
+                  pathname: '/conversation',
+                  params: {
+                    thread: `dm:${trip.sender_id}`,
+                    title: sender,
+                    subtitle: trip.circle_name || 'Halo chat',
+                    avatarName: sender,
+                  },
+                })}
+                style={({ pressed }) => [styles.overdueQuickBtn, pressed && { opacity: 0.78 }]}
+              >
+                <Icon name="message-outline" size={16} tint={color.white} />
+                <Strong style={styles.overdueQuickText}>Message {first}</Strong>
+              </Pressable>
+            </View>
+          </View>
+
           {attempts.length || visibleFollowUp ? (
             <Section title="Circle response">
-              <View style={styles.timeline}>
-                {attempts.map(event => {
+              <View style={styles.responseCard}>
+                {attempts.map((event, index) => {
                   const name = trip.recipients.find(member => member.id === event.actor_id)?.name;
-                  return <Row key={event.id} leading={<Avatar name={name} />} title={`${name || 'A circle member'} couldn’t reach ${first}`} detail={formatTime(event.recorded_at)} />;
+                  return (
+                    <View key={event.id} style={[styles.responseRow, index > 0 && styles.summaryDividerTop]}>
+                      <Avatar name={name} size={34} />
+                      <View style={styles.personCopy}>
+                        <Strong style={styles.infoTitle}>{name || 'A circle member'} couldn’t reach {first}</Strong>
+                        <Quiet style={styles.infoSub}>{formatTime(event.recorded_at)}</Quiet>
+                      </View>
+                    </View>
+                  );
                 })}
-                {visibleFollowUp ? <View style={styles.followCard}>
-                  <Avatar name={visibleFollowUp.assignee_name} />
-                  <View style={styles.personCopy}>
-                    <Strong>{visibleFollowUp.status === 'accepted' ? `${visibleFollowUp.assignee_name} is following up` : `Waiting for ${visibleFollowUp.assignee_name}`}</Strong>
-                    <Quiet>{visibleFollowUp.accepted_at ? `Accepted at ${formatTime(visibleFollowUp.accepted_at)}` : `Request posted in Halo at ${formatTime(visibleFollowUp.requested_at)}`}</Quiet>
+                {visibleFollowUp ? (
+                  <View style={styles.followCard}>
+                    <Avatar name={visibleFollowUp.assignee_name} size={36} />
+                    <View style={styles.personCopy}>
+                      <Strong style={styles.infoTitle}>
+                        {visibleFollowUp.status === 'accepted' ? `${visibleFollowUp.assignee_name} is following up` : `Waiting for ${visibleFollowUp.assignee_name}`}
+                      </Strong>
+                      <Quiet style={styles.infoSub}>
+                        {visibleFollowUp.accepted_at ? `Accepted at ${formatTime(visibleFollowUp.accepted_at)}` : `Request posted at ${formatTime(visibleFollowUp.requested_at)}`}
+                      </Quiet>
+                    </View>
                   </View>
-                </View> : null}
+                ) : null}
               </View>
-              <Quiet>Waiting for {first} to check in.</Quiet>
             </Section>
           ) : null}
+
           {recordingAttempt ? (
             <Section title="Who can check?">
-              {eligible.map(member => (
-                <Row key={member.id} title={member.name || 'Circle member'} detail={trip.circle_name} leading={<Avatar name={member.name} />}
-                  selected={selected?.id === member.id} trailing={<Icon name={selected?.id === member.id ? 'radio-button-on' : 'radio-button-off'} tint={color.violet} />}
-                  onPress={() => setRecipient(member.id)} />
-              ))}
+              <View style={styles.responseCard}>
+                {eligible.map((member, index) => (
+                  <View key={member.id} style={index > 0 ? styles.summaryDividerTop : undefined}>
+                    <Row
+                      title={member.name || 'Circle member'}
+                      detail={trip.circle_name}
+                      leading={<Avatar name={member.name} />}
+                      selected={selected?.id === member.id}
+                      trailing={<Icon name={selected?.id === member.id ? 'radio-button-on' : 'radio-button-off'} tint={seasonal.accent} />}
+                      onPress={() => setRecipient(member.id)}
+                    />
+                  </View>
+                ))}
+              </View>
               <Button label="Back to alert" variant="link" onPress={() => changeMode('trip')} />
             </Section>
           ) : null}
-          <Row leading={<Avatar name={sender} />} title={`Last update · ${lastUpdated}`} detail={quick ? `${first} started a check-in.` : `${first} was on their way.`} />
-          <View style={styles.confirmation}><Icon name="lock-closed-outline" size={16} tint={color.muted} /><Quiet>{routeShared ? 'Demo route sharing has ended.' : 'Live location is off.'}</Quiet></View>
-          {callNumber ? <Quiet selectable>{canDial ? 'Shared number' : 'Call from your phone'} · {callNumber}</Quiet>
-            : <Quiet>{first} hasn’t shared a number in Halo. Call from your contacts if you have it.</Quiet>}
+
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Last update</Quiet>
+              <Strong style={styles.summaryVal}>{lastUpdated}</Strong>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Location</Quiet>
+              <Strong style={styles.summaryVal}>Private (off)</Strong>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryRow}>
+              <Quiet style={styles.summaryKey}>Phone</Quiet>
+              {callNumber ? (
+                <Quiet selectable style={styles.summaryVal}>{callNumber}</Quiet>
+              ) : (
+                <Quiet style={styles.infoSub}>Not shared in Halo</Quiet>
+              )}
+            </View>
+          </View>
           {!footer ? error : null}
-        </>
+        </View>
       ) : (
         <CircleTripView trip={trip} sender={sender} expected={expected} lastUpdated={lastUpdated} />
       )}
@@ -567,21 +851,62 @@ const receiverStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  stateBody: { gap: s(14) },
+  stateIntro: { gap: s(4), paddingHorizontal: 2 },
   people: { flexDirection: 'row', alignItems: 'center', gap: s(11) },
-  personCopy: { flex: 1, gap: s(3) },
-  confirmation: { flexDirection: 'row', alignItems: 'center', gap: s(7) },
+  personCopy: { flex: 1, minWidth: 0, gap: 2 },
   quietAction: { alignSelf: 'flex-start', minHeight: s(44) },
   sharingBand: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingVertical: s(12) },
-  arrivalBand: { backgroundColor: '#F0ECFA', borderRadius: s(15), marginTop: s(9), padding: s(14), flexDirection: 'row', alignItems: 'center', gap: s(12) },
-  arrivalCheck: { backgroundColor: '#DDD0FB', width: s(40), height: s(40), borderRadius: s(20), alignItems: 'center', justifyContent: 'center' },
+  dangerBtn: { backgroundColor: '#AE301D' },
+  etaHero: { borderRadius: s(20), borderWidth: 1, paddingHorizontal: s(18), paddingVertical: s(16), gap: s(15) },
+  etaTopGroup: { gap: s(10) },
+  etaEyebrow: { fontSize: sf(11), lineHeight: sf(14), letterSpacing: 1.05 },
+  etaCompareRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: s(8) },
+  etaColLeft: { alignItems: 'flex-start', gap: s(2) },
+  etaColRight: { alignItems: 'flex-end', gap: s(2) },
+  etaColLabel: { fontSize: sf(11.5), lineHeight: sf(15), color: '#71667E' },
+  etaArrowWrap: { paddingBottom: s(8), paddingHorizontal: s(4), alignItems: 'center', justifyContent: 'center' },
+  etaOldTime: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(26), lineHeight: sf(32), letterSpacing: -0.5, color: '#82788E', textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] },
+  newTime: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(34), lineHeight: sf(38), letterSpacing: -0.8, color: color.ink, fontVariant: ['tabular-nums'] },
+  etaBarGroup: { gap: s(7) },
+  etaBarTrack: { height: 6, borderRadius: 3, backgroundColor: '#DDD5EA', flexDirection: 'row', overflow: 'hidden' },
+  etaBarBase: { height: 6, backgroundColor: '#9E88E6' },
+  etaBarAdded: { height: 6, borderLeftWidth: 1.5, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+  etaMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8) },
+  etaMetaLeft: { fontSize: sf(12), lineHeight: sf(16), color: '#71667E', fontVariant: ['tabular-nums'] },
+  etaMetaRight: { fontSize: sf(12), lineHeight: sf(16), color: '#8B4D09', fontVariant: ['tabular-nums'] },
+  etaMetaErr: { fontSize: sf(12), lineHeight: sf(16), color: color.red },
+  options: { flexDirection: 'row', gap: s(8) },
+  option: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: s(46), borderRadius: s(14), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: s(5) },
+  infoCard: { flexDirection: 'row', alignItems: 'center', gap: s(12), borderRadius: s(18), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: s(14), paddingVertical: s(13) },
+  infoTitle: { fontSize: sf(14), lineHeight: sf(19), color: color.ink },
+  infoSub: { fontSize: sf(12.5), lineHeight: sf(17), color: color.muted },
+  summaryCard: { borderRadius: s(18), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', paddingHorizontal: s(16), paddingVertical: s(14), gap: s(11) },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(10) },
+  summaryRight: { flexDirection: 'row', alignItems: 'center', gap: s(8) },
+  summaryKey: { fontSize: sf(13), color: color.muted },
+  summaryVal: { fontSize: sf(14), color: color.ink, fontVariant: ['tabular-nums'] },
+  summaryDivider: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  summaryDividerTop: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingTop: s(10) },
+  arrivalHero: { backgroundColor: '#E8F3EB', borderRadius: s(22), paddingHorizontal: s(20), paddingVertical: s(24), alignItems: 'center', gap: s(8) },
+  arrivalIconWrap: { width: s(54), height: s(54), borderRadius: s(27), backgroundColor: '#167262', alignItems: 'center', justifyContent: 'center', marginBottom: s(2) },
+  arrivalHeroTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(27), lineHeight: sf(33), color: color.ink, textAlign: 'center', letterSpacing: -0.7 },
+  arrivalHeroMeta: { fontSize: sf(13), color: '#146353', textAlign: 'center' },
+  arrivalCheck: { backgroundColor: '#E3F4EE', width: s(38), height: s(38), borderRadius: s(19), alignItems: 'center', justifyContent: 'center' },
+  overdueHero: { backgroundColor: '#AE301D', borderRadius: s(22), paddingHorizontal: s(18), paddingVertical: s(16), gap: s(8) },
+  overdueTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8) },
+  overdueBadge: { flexDirection: 'row', alignItems: 'center', gap: s(5), borderRadius: 999, paddingHorizontal: s(10), paddingVertical: s(4), backgroundColor: '#FFF6F3' },
+  overdueBadgeText: { fontSize: sf(10.5), lineHeight: sf(14), letterSpacing: 0.8, color: color.red },
+  overdueTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(27), lineHeight: sf(33), color: color.white, letterSpacing: -0.6 },
+  overdueMeta: { fontSize: sf(13), lineHeight: sf(18), color: '#FFF2EC' },
+  overdueNote: { fontSize: sf(13.5), lineHeight: sf(19), color: '#FFF8F5', fontStyle: 'italic' },
+  overdueQuickRow: { flexDirection: 'row', paddingTop: s(4) },
+  overdueQuickBtn: { flexDirection: 'row', alignItems: 'center', gap: s(7), paddingHorizontal: s(14), paddingVertical: s(9), borderRadius: s(12), backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  overdueQuickText: { color: color.white, fontSize: sf(13.5) },
+  responseCard: { borderRadius: s(18), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', padding: s(14), gap: s(10) },
+  responseRow: { flexDirection: 'row', alignItems: 'center', gap: s(10) },
   actions: { gap: s(8) },
-  timeline: { borderLeftWidth: 2, borderLeftColor: '#C8B2EF', paddingLeft: s(10), gap: s(7) },
   followCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.lilac, borderRadius: s(12), gap: s(11), padding: s(12) },
-  etaCompare: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingVertical: s(12), columnGap: s(12) },
-  newTime: { color: color.violet, fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(38), lineHeight: sf(45), letterSpacing: -1.3 },
-  options: { flexDirection: 'row', gap: s(7) },
-  option: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: s(48), borderRadius: s(24), borderWidth: 1, borderColor: '#BCA9CC', paddingHorizontal: s(5) },
-  optionSelected: { backgroundColor: color.violet, borderColor: color.violet },
 });
 
 function LivePosition({ clock, trip, expected }: { clock: number; trip: TripJourney; expected: string }) {

@@ -444,7 +444,7 @@ const styleSheet = StyleSheet.create({
   body: { paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(28), gap: s(16) },
   bodyNarrow: { paddingHorizontal: s(18) },
   bodyCompact: { paddingTop: s(8), paddingBottom: s(22), gap: s(13) },
-  dock: { flexShrink: 0, backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(10), borderTopWidth: 1, borderColor: color.line },
+  dock: { flexShrink: 0, gap: s(8), backgroundColor: color.paper, paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(10), borderTopWidth: 1, borderColor: color.line },
   dockNarrow: { paddingHorizontal: s(18) },
   dockCompact: { paddingTop: s(8), paddingBottom: s(8) },
   button: { minHeight: s(50), borderRadius: s(13), paddingHorizontal: s(15), paddingVertical: s(9), flexDirection: 'row', gap: s(9), alignItems: 'center', justifyContent: 'center' },
