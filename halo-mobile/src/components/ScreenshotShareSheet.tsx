@@ -95,16 +95,11 @@ export function ScreenshotShareSheet({
         <View style={[styles.sheet, { paddingBottom: Math.max(s(22), bottom + s(12)) }]}>
           <View style={styles.handle} />
 
-          <View style={[styles.eyebrow, { backgroundColor: seasonal.accentSoft }]}>
-            <Icon name="camera-outline" size={14} tint={seasonal.accentText} />
-            <Strong style={{ ...styles.eyebrowText, color: seasonal.accentText }}>Screenshot detected</Strong>
-          </View>
-
           <Text accessibilityRole="header" style={styles.title}>
             Share a live link instead?
           </Text>
           <Copy style={styles.body}>
-            A screenshot freezes your trip in time. Share an expiring Halo link so they get live status updates—no app needed.
+            Share an expiring link for live updates—no app needed.
           </Copy>
 
           <View style={styles.previewCard}>
@@ -143,12 +138,6 @@ export function ScreenshotShareSheet({
               disabled={busyMode !== null && busyMode !== 'details'}
               onPress={handleShareDetailsOnly}
             />
-            <Button
-              label="Keep screenshot"
-              variant="link"
-              disabled={busyMode !== null}
-              onPress={handleDismiss}
-            />
           </View>
         </View>
       </View>
@@ -183,19 +172,6 @@ const styles = StyleSheet.create({
     borderRadius: s(2),
     backgroundColor: '#D6CADC',
     marginBottom: s(4),
-  },
-  eyebrow: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: s(6),
-    paddingHorizontal: s(10),
-    paddingVertical: s(5),
-    borderRadius: s(18),
-  },
-  eyebrowText: {
-    fontSize: sf(12),
-    lineHeight: sf(16),
   },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',

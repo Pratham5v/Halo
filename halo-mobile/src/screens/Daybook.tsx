@@ -341,7 +341,6 @@ function DaybookContent() {
             <Button variant="secondary" label="Remove from quick access" busy={manage.busy} onPress={remove} />
             <Button variant="link" label="Delete journey" disabled={manage.busy} onPress={() => setDeleting(true)} />
           </>}
-          <Button variant="link" label="Cancel" disabled={manage.busy} onPress={close} />
         </View>
       </View>
     </Modal>}
