@@ -2,11 +2,12 @@ import { requireOptionalNativeModule } from 'expo';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { demoAccounts, useSampleData, type EmergencyContact } from '../api';
 import { biometricsAvailable, promptBiometricAuth, readBiometricLockEnabled, saveBiometricLockEnabled } from '../biometrics';
+import { DevicePermissionsSettings } from '../components/DevicePermissionsSettings';
 import { ProfileSettings } from '../components/ProfileSettings';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -38,7 +39,7 @@ import { useWorkMode } from '../work-mode';
 import { SOSContacts } from './SOSContacts';
 
 import { s, sf } from '../layout';
-type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'journey-defaults' | 'travel-color' | null;
+type Subscreen = 'profile' | 'contacts' | 'pin' | 'duress-pin' | 'quick-messages' | 'phone-visibility' | 'permissions' | 'journey-defaults' | 'travel-color' | null;
 type SectionKey = 'safety' | 'privacy' | 'journeys' | 'travel' | 'app';
 
 function sectionsKey(userId: number) {
@@ -290,6 +291,10 @@ function AccountContent() {
     return <JourneyDefaultsSettings userId={userId} initial={journeyPrefs} onSaved={setJourneyPrefs} onBack={() => setSubscreen(null)} />;
   }
 
+  if (subscreen === 'permissions') {
+    return <DevicePermissionsSettings onBack={() => setSubscreen(null)} />;
+  }
+
   if (subscreen === 'travel-color') {
     return <TravelColorSettings onBack={() => setSubscreen(null)} />;
   }
@@ -415,9 +420,9 @@ function AccountContent() {
                 {Platform.OS !== 'web' ? (
                   <Row
                     title="Device permissions"
-                    detail="Notifications, location, and contacts"
+                    detail="See what’s enabled and what’s left"
                     leading={<Icon name="locate-outline" tint={seasonal.accent} />}
-                    onPress={() => void Linking.openSettings().catch(() => undefined)}
+                    onPress={() => setSubscreen('permissions')}
                   />
                 ) : null}
               </CollapsibleSection>
