@@ -11,8 +11,13 @@ import {
   Avatar, AvatarStack, Button, color, Icon, Page, Quiet, Strong, Title,
 } from '../components/ui';
 import {
+  hasActiveSOSAlert,
   isThreadUnread,
+  latestActivityTimestamp,
+  markActivitySeen,
+  readSeenActivityAt,
   readSeenThreads,
+  subscribeActivitySeen,
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../inbox-unread';
@@ -71,6 +76,7 @@ function InboxContent() {
   const [callContacts, setCallContacts] = useState<EmergencyContact[] | null>(null);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [seenThreads, setSeenThreads] = useState<SeenThreadsMap>({});
+  const [seenActivityAt, setSeenActivityAt] = useState(0);
   const userId = data?.me.id;
   const seenPingId = useRef<number | null>(null);
   const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
@@ -108,12 +114,18 @@ function InboxContent() {
       void readSeenThreads(userId).then(map => {
         if (current) setSeenThreads(map);
       });
+      void readSeenActivityAt(userId).then(ts => {
+        if (current) setSeenActivityAt(ts);
+      });
     }
     const unsub = subscribeInboxSeen((uid, map) => {
       if (current && uid === userId) setSeenThreads(map);
     });
+    const unsubActivity = subscribeActivitySeen((uid, ts) => {
+      if (current && uid === userId) setSeenActivityAt(ts);
+    });
     const timer = setInterval(load, 12_000);
-    return () => { current = false; clearInterval(timer); unsub(); };
+    return () => { current = false; clearInterval(timer); unsub(); unsubActivity(); };
   }, [loadAlerts, userId]));
 
   const latestAlerts = useMemo(() => {
@@ -243,6 +255,25 @@ function InboxContent() {
     [conversations],
   );
 
+  const activityLatestMs = useMemo(
+    () => latestActivityTimestamp(latestAlerts, data?.inbox ?? []),
+    [latestAlerts, data?.inbox],
+  );
+  const activityHasActiveSos = useMemo(
+    () => hasActiveSOSAlert(latestAlerts),
+    [latestAlerts],
+  );
+  const activityHasNew = activityHasActiveSos || activityLatestMs > seenActivityAt;
+
+  const openActivityTab = () => {
+    setView('Activity');
+    if (userId !== undefined) {
+      const target = Math.max(Date.now(), activityLatestMs);
+      setSeenActivityAt(prev => Math.max(prev, target));
+      void markActivitySeen(userId, target);
+    }
+  };
+
   const visibleConversations = useMemo(() => {
     if (filter === 'unread') return conversations.filter(item => item.unread);
     if (filter === 'circles') return conversations.filter(item => item.kind === 'circle');
@@ -323,12 +354,23 @@ function InboxContent() {
               key={tab}
               accessibilityRole="tab"
               aria-selected={active}
-              onPress={() => setView(tab)}
+              onPress={() => (tab === 'Activity' ? openActivityTab() : setView(tab))}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             >
-              <Strong style={active ? styles.tabText : styles.tabMuted}>
-                {tab === 'Messages' && unreadCount > 0 ? `Messages (${unreadCount})` : tab}
-              </Strong>
+              <View style={styles.tabLabelRow}>
+                <Strong style={active ? styles.tabText : styles.tabMuted}>
+                  {tab === 'Messages' && unreadCount > 0 ? `Messages (${unreadCount})` : tab}
+                </Strong>
+                {tab === 'Activity' && activityHasNew && !active ? (
+                  <View
+                    accessibilityLabel={activityHasActiveSos ? 'Active SOS alert' : 'New activity'}
+                    style={[
+                      styles.activityDot,
+                      { backgroundColor: activityHasActiveSos ? color.red : seasonal.accent },
+                    ]}
+                  />
+                ) : null}
+              </View>
             </Pressable>
           );
         })}
@@ -807,6 +849,8 @@ const styles = StyleSheet.create({
   tabSlider: { borderRadius: s(11), backgroundColor: color.white, boxShadow: '0 1px 3px rgba(48, 19, 51, 0.11)' },
   tabText: { fontSize: sf(14), color: color.ink },
   tabMuted: { fontSize: sf(14), color: color.muted, fontFamily: 'DMSans_400Regular' },
+  tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: s(6) },
+  activityDot: { width: s(7), height: s(7), borderRadius: s(3.5) },
   activeAlert: {
     flexDirection: 'row',
     alignItems: 'center',

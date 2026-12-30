@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import type { CircleMessage } from './api';
+import type { CircleMessage, InboxItem, SOSAlert } from './api';
 
 export type SeenThreadsMap = Record<string, number>;
 
@@ -78,4 +78,93 @@ export function hasAnyUnread(previews: CircleMessage[], seen: SeenThreadsMap): b
     const thread = msg.thread ?? '';
     return thread.length > 0 && isThreadUnread(msg, seen, thread);
   });
+}
+
+type ActivityListener = (userId: number, timestampMs: number) => void;
+const activityListeners = new Set<ActivityListener>();
+const activityMemoryCache = new Map<number, number>();
+
+function activityKey(userId: number) {
+  return `halo.activity-seen.${userId}`;
+}
+
+export function subscribeActivitySeen(listener: ActivityListener): () => void {
+  activityListeners.add(listener);
+  return () => {
+    activityListeners.delete(listener);
+  };
+}
+
+export async function readSeenActivityAt(userId: number): Promise<number> {
+  const cached = activityMemoryCache.get(userId);
+  if (cached !== undefined) return cached;
+  try {
+    const raw =
+      Platform.OS === 'web'
+        ? globalThis.localStorage?.getItem(activityKey(userId))
+        : await SecureStore.getItemAsync(activityKey(userId));
+    const parsed = raw ? Number(raw) : 0;
+    const value = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    activityMemoryCache.set(userId, value);
+    return value;
+  } catch {
+    return 0;
+  }
+}
+
+export async function markActivitySeen(
+  userId: number,
+  timestampMs: number,
+): Promise<number> {
+  const current = await readSeenActivityAt(userId);
+  const next = Math.max(current, Math.floor(timestampMs));
+  if (next <= current) return current;
+  activityMemoryCache.set(userId, next);
+  const payload = String(next);
+  try {
+    if (Platform.OS === 'web') globalThis.localStorage?.setItem(activityKey(userId), payload);
+    else await SecureStore.setItemAsync(activityKey(userId), payload);
+  } catch {
+    // Non-blocking storage fallback.
+  }
+  for (const listener of activityListeners) {
+    listener(userId, next);
+  }
+  return next;
+}
+
+export function latestActivityTimestamp(
+  alerts: SOSAlert[],
+  updates: InboxItem[],
+): number {
+  let latest = 0;
+  for (const alert of alerts) {
+    const raw =
+      alert.incident_status && alert.incident_status !== 'active'
+        ? alert.resolved_at ?? alert.created_at
+        : alert.created_at;
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms) && ms > latest) latest = ms;
+  }
+  for (const item of updates) {
+    const ms = Date.parse(item.created_at);
+    if (Number.isFinite(ms) && ms > latest) latest = ms;
+  }
+  return latest;
+}
+
+export function hasActiveSOSAlert(alerts: SOSAlert[]): boolean {
+  return alerts.some(alert =>
+    alert.incident_status ? alert.incident_status === 'active' : alert.kind === 'sos_raised',
+  );
+}
+
+export function hasUnreadActivity(
+  alerts: SOSAlert[],
+  updates: InboxItem[],
+  seenAt: number,
+): boolean {
+  if (hasActiveSOSAlert(alerts)) return true;
+  const latest = latestActivityTimestamp(alerts, updates);
+  return latest > seenAt;
 }

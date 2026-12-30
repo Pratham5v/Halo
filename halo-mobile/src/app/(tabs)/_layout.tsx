@@ -4,13 +4,17 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { CircleMessage } from '../../api';
+import type { CircleMessage, SOSAlert } from '../../api';
 import { BreathingDot } from '../../components/Motion';
 import { Icon, type IconName, color } from '../../components/ui';
 import { hapticTap } from '../../haptics';
 import {
+  hasActiveSOSAlert,
   hasAnyUnread,
+  hasUnreadActivity,
+  readSeenActivityAt,
   readSeenThreads,
+  subscribeActivitySeen,
   subscribeInboxSeen,
   type SeenThreadsMap,
 } from '../../inbox-unread';
@@ -34,11 +38,13 @@ export default function TabLayout() {
   const seasonal = useSeasonalTheme();
   const userId = data?.me.id;
   const [previews, setPreviews] = useState<CircleMessage[]>([]);
+  const [alerts, setAlerts] = useState<SOSAlert[]>([]);
   const [seen, setSeen] = useState<SeenThreadsMap>({});
+  const [seenActivityAt, setSeenActivityAt] = useState(0);
   const useTravelPalette = travelActive && mode === 'personal' && !employee;
   const accent = useTravelPalette ? palette.accent : seasonal.isChristmas ? seasonal.accent : color.violet;
   const mist = useTravelPalette ? palette.mist : seasonal.isChristmas ? seasonal.accentSoft : color.lilac;
-  const unreadTint = accent;
+  const unreadTint = hasActiveSOSAlert(alerts) ? color.red : accent;
   const barBg = seasonal.isChristmas && !useTravelPalette ? seasonal.paper : color.paper;
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -47,11 +53,18 @@ export default function TabLayout() {
     let active = true;
     if (!api || userId === undefined || mode !== 'personal') return;
     const poll = () => {
-      void Promise.all([api.messagePreviews(), readSeenThreads(userId)])
-        .then(([msgs, map]) => {
+      void Promise.all([
+        api.messagePreviews().catch(() => [] as CircleMessage[]),
+        api.sosAlerts().catch(() => [] as SOSAlert[]),
+        readSeenThreads(userId),
+        readSeenActivityAt(userId),
+      ])
+        .then(([msgs, sosAlerts, map, activityTs]) => {
           if (!active) return;
           setPreviews(msgs);
+          setAlerts(sosAlerts);
           setSeen(map);
+          setSeenActivityAt(activityTs);
         })
         .catch(() => undefined);
     };
@@ -59,15 +72,19 @@ export default function TabLayout() {
     const unsub = subscribeInboxSeen((uid, map) => {
       if (active && uid === userId) setSeen(map);
     });
+    const unsubActivity = subscribeActivitySeen((uid, ts) => {
+      if (active && uid === userId) setSeenActivityAt(ts);
+    });
     const timer = setInterval(poll, 20_000);
     return () => {
       active = false;
       unsub();
+      unsubActivity();
       clearInterval(timer);
     };
   }, [api, mode, userId]);
 
-  const inboxHasUnread = mode === 'personal' && hasAnyUnread(previews, seen);
+  const inboxHasUnread = mode === 'personal' && (hasAnyUnread(previews, seen) || hasUnreadActivity(alerts, data?.inbox ?? [], seenActivityAt));
   const visibleTabs = tabs.map(tab => {
     if (mode !== 'work') return tab;
     if (employee && tab.name === 'index') return { ...tab, title:'Commute', icon:'route-outline' as const };
