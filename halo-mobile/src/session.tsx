@@ -1,9 +1,10 @@
 import { usePathname } from 'expo-router';
 import { bindLocationAccount, leaveAccount } from './live-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 
-import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip } from './api';
+import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip, type SOSIncident } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
@@ -16,6 +17,29 @@ type Account =
   | { kind: 'demo'; name: string; token: string }
   | { kind: 'cognito'; name: string; session: CognitoSession };
 export type Mode = 'personal' | 'work';
+const duressKey = (userId: number) => `halo.sos.duress-hidden.${userId}`;
+async function readDuressHidden(userId: number): Promise<string | null> {
+  try {
+    return Platform.OS === 'web'
+      ? globalThis.localStorage?.getItem(duressKey(userId)) ?? null
+      : await SecureStore.getItemAsync(duressKey(userId));
+  } catch {
+    return null;
+  }
+}
+async function writeDuressHidden(userId: number, incidentId: string | null): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (incidentId) globalThis.localStorage?.setItem(duressKey(userId), incidentId);
+      else globalThis.localStorage?.removeItem(duressKey(userId));
+    } else {
+      if (incidentId) await SecureStore.setItemAsync(duressKey(userId), incidentId);
+      else await SecureStore.deleteItemAsync(duressKey(userId));
+    }
+  } catch {
+    // Non-blocking.
+  }
+}
 type Session = {
   mode: Mode;
   employee: boolean;
@@ -27,6 +51,11 @@ type Session = {
   profileName: string | undefined;
   profileAvatar: string | null;
   setProfileAvatar: (choice: string | null) => void;
+  activeSos: SOSIncident | null;
+  setActiveSos: (incident: SOSIncident | null) => void;
+  hideSosForDuress: (incidentId: string) => void;
+  displaySosActive: boolean;
+  displaySosStartedAt: string | null;
   isDemo: boolean;
   signInCognito: (mode: Mode) => Promise<void>;
   signOutCognito: () => Promise<void>;
@@ -77,6 +106,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => bindLocationAccount();
   }, [account, api]);
   const [snapshot, setSnapshot] = useState<{ account: string; data: Data } | null>(null);
+  const [activeSosState, setActiveSosState] = useState<{ account: string; incident: SOSIncident | null } | null>(null);
+  const [duressHiddenState, setDuressHiddenState] = useState<{ userId: number; id: string | null } | null>(null);
   const [failure, setFailure] = useState<{ account: string; message: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const sequence = useRef(0);
@@ -123,13 +154,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
-      const [me, allCircles, pendingInvites, trips, journeys, inbox, feeds, emergencyContacts] = await Promise.all([
+      const [me, allCircles, pendingInvites, trips, journeys, inbox, feeds, emergencyContacts, sosList] = await Promise.all([
         api.me(), personal ? api.circles() : [], personal && !employee ? api.pendingInvites().catch(() => []) : [],
         employee || !work ? api.savedTrips() : [],
         personal ? api.journeys() : [], !work ? api.inbox() : [],
         employee ? api.workInbox('', '') : [],
         personal ? api.emergencyContacts().catch(() => [] as EmergencyContact[]) : [],
+        personal ? api.sosIncidents().catch(() => [] as SOSIncident[]) : [],
       ]);
+      const openSos = sosList.find(item => item.status === 'active') ?? null;
       const assignments = feeds.filter(f=>!f.manager);
       const shift = assignments.find(f=>['active','overdue'].includes(f.trip_status ?? '')) ??
         assignments.find(f=>f.id===choice && !f.completed) ?? assignments.find(f=>!f.completed) ?? assignments[0];
@@ -142,6 +175,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               !previous.data.journeys.length && JSON.stringify(previous.data.me) === JSON.stringify(me)) return previous;
           return { account: account.name, data: { me, circles, pendingInvites, trips, journeys, inbox, assignments, shift, emergencyContacts } };
         });
+        setActiveSosState({ account: account.name, incident: openSos });
+        if (!openSos) {
+          setDuressHiddenState({ userId: me.id, id: null });
+          void writeDuressHidden(me.id, null);
+        }
         setFailure(null);
       }
     } catch (error) {
@@ -189,6 +227,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const setProfileAvatar = useCallback((choice: string | null) => {
     if (meUserId !== undefined) setAvatarState({ userId: meUserId, value: choice });
   }, [meUserId]);
+  useEffect(() => {
+    if (meUserId === undefined) return;
+    let active = true;
+    void readDuressHidden(meUserId).then(id => {
+      if (active) setDuressHiddenState({ userId: meUserId, id });
+    });
+    return () => { active = false; };
+  }, [meUserId]);
+  const activeSos = activeSosState && activeSosState.account === account?.name ? activeSosState.incident : null;
+  const setActiveSos = useCallback((incident: SOSIncident | null) => {
+    if (!account) return;
+    setActiveSosState({ account: account.name, incident });
+    if (!incident && meUserId !== undefined) {
+      setDuressHiddenState({ userId: meUserId, id: null });
+      void writeDuressHidden(meUserId, null);
+    }
+  }, [account, meUserId]);
+  const hideSosForDuress = useCallback((incidentId: string) => {
+    if (meUserId === undefined) return;
+    setDuressHiddenState({ userId: meUserId, id: incidentId });
+    void writeDuressHidden(meUserId, incidentId);
+  }, [meUserId]);
+  const duressHiddenId = meUserId !== undefined && duressHiddenState?.userId === meUserId ? duressHiddenState.id : null;
+  const realVisibleSos = activeSos && activeSos.id !== duressHiddenId ? activeSos : null;
+  const displaySosActive = Boolean(realVisibleSos);
+  const displaySosStartedAt = realVisibleSos?.started_at ?? null;
   const needsOnboarding = Boolean(
     ready && account && !work && data &&
     onboardingState.account === account.name && !onboardingState.done &&
@@ -224,6 +288,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     profileName,
     profileAvatar,
     setProfileAvatar,
+    activeSos,
+    setActiveSos,
+    hideSosForDuress,
+    displaySosActive,
+    displaySosStartedAt,
     isDemo,
     signInCognito: async (nextMode) => {
       const tokens = await authorizeWithCognito();
@@ -347,6 +416,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     profileName,
     profileAvatar,
     setProfileAvatar,
+    activeSos,
+    setActiveSos,
+    hideSosForDuress,
+    displaySosActive,
+    displaySosStartedAt,
     isDemo,
     needsOnboarding,
     error,

@@ -19,7 +19,7 @@ import {
 } from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useSeasonalTheme, type SeasonalThemeMode } from '../seasonal-theme';
-import { useAction, useSession, type ActiveSosStyle } from '../session';
+import { useAction, useSession } from '../session';
 import { readPersonalDocs } from '../personal-docs';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { useTravelMode } from '../travel-mode';
@@ -100,7 +100,7 @@ export default function Account() {
 function AccountContent() {
   const { mode } = useWorkMode();
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
-  const { account, data, api, employee, profileAvatar, setProfileAvatar, sosPreviewActive, setSosPreviewActive, sosPreviewStyle, setSosPreviewStyle, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const { account, data, api, employee, profileAvatar, setProfileAvatar, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const seasonal = useSeasonalTheme();
   const switchAction = useAction();
   const navigation = useNavigation();
@@ -329,51 +329,6 @@ function AccountContent() {
               <Icon name="chevron-forward" size={17} tint={seasonal.accent} />
             </View>
           </Pressable>
-
-          {/* TEMP: Active SOS indicator style preview — remove after choosing winner */}
-          <View style={styles.sosPreviewCard}>
-            <View style={styles.sosPreviewHeader}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Strong style={{ fontSize: 13.5, color: color.ink }}>Preview active SOS (temp)</Strong>
-                <Quiet style={{ fontSize: 12 }}>Compare all 3 styles across tabs &amp; subscreens. No alert is sent.</Quiet>
-              </View>
-              <Pressable
-                accessibilityRole="switch"
-                accessibilityState={{ checked: sosPreviewActive }}
-                onPress={() => setSosPreviewActive(!sosPreviewActive)}
-                style={[styles.sosPreviewToggle, sosPreviewActive && styles.sosPreviewToggleOn]}
-              >
-                <Strong style={{ fontSize: 12, color: sosPreviewActive ? color.white : color.ink }}>
-                  {sosPreviewActive ? 'On' : 'Off'}
-                </Strong>
-              </Pressable>
-            </View>
-            <View style={styles.sosPreviewOptions}>
-              {([
-                { id: 'pill', label: '1 · Pill' },
-                { id: 'dock', label: '2 · Dock' },
-                { id: 'badge', label: '3 · Badge' },
-              ] as { id: ActiveSosStyle; label: string }[]).map(option => {
-                const selected = sosPreviewStyle === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => {
-                      setSosPreviewStyle(option.id);
-                      if (!sosPreviewActive) setSosPreviewActive(true);
-                    }}
-                    style={[styles.sosPreviewChip, selected && styles.sosPreviewChipOn]}
-                  >
-                    <Strong style={{ fontSize: 12.5, color: selected ? color.white : color.ink }}>
-                      {option.label}
-                    </Strong>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
 
           {mode === 'personal' ? (
             <>
@@ -773,54 +728,6 @@ function AccountContent() {
 }
 
 const styles = StyleSheet.create({
-  // TEMP: Active SOS indicator style preview
-  sosPreviewCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#E0B5AE',
-    backgroundColor: '#FFF7F5',
-    padding: 12,
-    gap: 10,
-  },
-  sosPreviewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  sosPreviewToggle: {
-    minWidth: 52,
-    minHeight: 34,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#D6C4C1',
-    backgroundColor: color.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  sosPreviewToggleOn: {
-    backgroundColor: '#B52E1C',
-    borderColor: '#B52E1C',
-  },
-  sosPreviewOptions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  sosPreviewChip: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sosPreviewChipOn: {
-    backgroundColor: '#301333',
-    borderColor: '#301333',
-  },
   identityCard: {
     flexDirection: 'row',
     gap: s(13),

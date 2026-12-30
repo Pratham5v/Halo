@@ -1,3 +1,4 @@
+import { router, usePathname } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
@@ -10,6 +11,8 @@ import Svg, { Path, SvgXml } from 'react-native-svg';
 import { portraits } from '../avatars';
 import { FestiveButtonTrim, FestiveGarland } from './ChristmasDecor';
 import { useSeasonalTheme } from '../seasonal-theme';
+import { useSession } from '../session';
+import { ActiveSosButton } from './ActiveSosButton';
 import { hapticTap, hapticWarn } from '../haptics';
 import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
 
@@ -231,6 +234,10 @@ export function Page({
   headerTitle?: string;
 }) {
   const seasonal = useSeasonalTheme();
+  const { displaySosActive, displaySosStartedAt } = useSession();
+  const pathname = usePathname();
+  const onSosRoute = pathname === '/sos' || pathname.startsWith('/sos-alert/');
+  const showActiveSos = displaySosActive && !onSosRoute;
   const { narrow, compact } = useResponsiveLayout();
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
@@ -264,11 +271,13 @@ export function Page({
             </Text>
           ) : null}
         </View>
-        {onSos ? (
-          <Pressable onPress={onSos} accessibilityRole="button" accessibilityLabel="SOS"
-            style={({ pressed }) => [styleSheet.sos, narrow && styleSheet.sosNarrow, pressed && styleSheet.sosPressed]}>
-            <Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={[styleSheet.sosLabel, narrow && styleSheet.sosLabelNarrow]}>SOS</Text>
-          </Pressable>
+        {onSos || showActiveSos ? (
+          <ActiveSosButton
+            active={showActiveSos}
+            startedAt={displaySosStartedAt}
+            compact={Boolean(onBack && headerTitle)}
+            onPress={onSos ?? (() => router.push('/sos'))}
+          />
         ) : profile ? (
           onProfilePress ? (
             <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}

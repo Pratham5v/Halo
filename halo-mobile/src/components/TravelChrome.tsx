@@ -5,7 +5,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { NearbyTravelPlace } from '../api';
 import type { Coordinate } from '../directions';
 import type { TravelPalette } from '../travel-mode';
+import { router } from 'expo-router';
 import { s, sf, useResponsiveLayout } from '../layout';
+import { useSession } from '../session';
+import { ActiveSosButton } from './ActiveSosButton';
 import { TravelMapCanvas, hasTravelRealMaps } from './TravelRealMap';
 import { Icon, Strong, color } from './ui';
 
@@ -181,6 +184,7 @@ export function TravelHeader({
   onModePress?: () => void;
 }) {
   const { narrow } = useResponsiveLayout();
+  const { displaySosActive, displaySosStartedAt } = useSession();
   const formatTag = (raw: string) =>
     raw
       .toLowerCase()
@@ -223,15 +227,13 @@ export function TravelHeader({
       </View>
       <View style={styles.headRight}>
         {!onBack ? label : null}
-        {onSos ? (
-          <Pressable
-            onPress={onSos}
-            accessibilityRole="button"
-            accessibilityLabel="SOS"
-            style={({ pressed }) => [styles.sosBtn, narrow && { minWidth: 74, height: 42, paddingHorizontal: 14 }, pressed && styles.sosPressed]}
-          >
-            <Text maxFontSizeMultiplier={1.12} style={[styles.sosLabel, narrow && { fontSize: 15, lineHeight: 20, letterSpacing: 1.3 }]}>SOS</Text>
-          </Pressable>
+        {onSos || displaySosActive ? (
+          <ActiveSosButton
+            active={displaySosActive}
+            startedAt={displaySosStartedAt}
+            compact={narrow}
+            onPress={onSos ?? (() => router.push('/sos'))}
+          />
         ) : null}
       </View>
     </View>

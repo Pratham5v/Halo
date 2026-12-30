@@ -42,7 +42,7 @@ const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
-  const { api, data, isDemo, employee, account, refresh } = useSession();
+  const { api, data, isDemo, employee, account, refresh, setActiveSos, hideSosForDuress } = useSession();
   const action = useAction();
   const run = action.run;
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
@@ -91,11 +91,12 @@ export default function SOS() {
       void api.sosIncidents().then(items => {
         if (!current) return;
         const active = items.find(item => item.status === 'active');
-        if (active && !duressHiddenRef.current) { setIncident(active); setMode('active'); }
+        if (active && !duressHiddenRef.current) { setIncident(active); setMode('active'); setActiveSos(active); }
+        else if (!active) { setActiveSos(null); }
       }).catch(() => { if (current) setNotice('Halo couldn’t check for an active SOS.'); });
     }
     return () => { current = false; };
-  }, [api]);
+  }, [api, setActiveSos]);
 
   useEffect(() => {
     let current = true;
@@ -136,6 +137,7 @@ export default function SOS() {
       trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
       hapticWarning();
       setIncident(active);
+      setActiveSos(active);
       setMode('active');
       const reading = locationAttempt.current;
       locationAttempt.current = null;
@@ -150,7 +152,7 @@ export default function SOS() {
         setLocationPending(false);
       }
     });
-  }, [api, journeyId, run, shiftId]);
+  }, [api, journeyId, run, setActiveSos, shiftId]);
 
   useEffect(() => {
     if (mode !== 'sending') return;
@@ -205,6 +207,7 @@ export default function SOS() {
       await api.resolveSOS(incident.id);
       setLocationPending(false);
       setIncident(null);
+      setActiveSos(null);
       setPanel(null);
       setMode('ready');
       setNotice('SOS closed. You’re marked safe.');
@@ -233,8 +236,10 @@ export default function SOS() {
         throw error;
       }).then(async active => {
         trackEvent('sos_triggered', { has_journey: Boolean(journeyId) });
-      hapticWarning();
-      setIncident(active);
+        hapticWarning();
+        hideSosForDuress(active.id);
+        setActiveSos(active);
+        setIncident(active);
         const loc = (pendingReading ? await pendingReading.catch(() => null) : null)
           ?? (await readSOSLocation().catch(() => null));
         if (loc && !active.location) {
@@ -242,6 +247,7 @@ export default function SOS() {
         }
       }).catch(() => undefined);
     } else if (incident) {
+      hideSosForDuress(incident.id);
       // Keep the incident ACTIVE on the server and silently refresh location.
       void readSOSLocation()
         .then(loc => api.attachSOSLocation(incident.id, loc))

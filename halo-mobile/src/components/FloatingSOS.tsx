@@ -1,9 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
+import { Animated, PanResponder, Platform, StyleSheet, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
 
 import { FONT_SCALE, s, sf } from '../layout';
-import { color, Strong } from './ui';
+import { useSession } from '../session';
+import { ActiveSosButton } from './ActiveSosButton';
+import { color } from './ui';
 
 type Placement = { edge: 'left' | 'right'; vertical: number };
 const preferenceKey = 'halo.journey.sos-placement';
@@ -38,9 +40,11 @@ export function FloatingSOS({ mapHeight, bottomClearance, onPress, onEdgeChange,
   onEdgeChange?: (edge: Placement['edge']) => void;
   mapHeight: number; bottomClearance: number; onPress: () => void; onHoldChange: (held: boolean) => void;
 }) {
+  const { displaySosActive, displaySosStartedAt } = useSession();
   const { fontScale } = useWindowDimensions();
   const cappedScale = Math.min(fontScale || 1, FONT_SCALE.chrome);
-  const pillWidth = Math.max(80, 46 + Math.ceil(32 * cappedScale));
+  const basePillWidth = Math.max(80, 46 + Math.ceil(32 * cappedScale));
+  const pillWidth = displaySosActive ? Math.max(126, basePillWidth + 46) : basePillWidth;
   const pillHeight = Math.max(44, 24 + Math.ceil(18 * cappedScale));
   const [width, setWidth] = useState(0);
   const [placement, setPlacement] = useState(defaultPlacement);
@@ -132,10 +136,12 @@ export function FloatingSOS({ mapHeight, bottomClearance, onPress, onEdgeChange,
     {hasLayout ? <Animated.View {...pan.panHandlers} style={[
       styles.floating, { width: pillWidth, height: pillHeight, transform: position.getTranslateTransform() },
     ]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="SOS" accessibilityHint="Tap to open SOS. Drag to move it along the map edge."
-        onPress={onPress} style={({ pressed }) => [styles.pill, (pressed || holding) && styles.held]}>
-        <Strong style={styles.label}>SOS</Strong>
-      </Pressable>
+      <ActiveSosButton
+        active={displaySosActive}
+        startedAt={displaySosStartedAt}
+        held={holding}
+        onPress={onPress}
+      />
     </Animated.View> : null}
   </View>;
 }
