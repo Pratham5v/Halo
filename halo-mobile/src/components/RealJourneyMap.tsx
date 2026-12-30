@@ -6,6 +6,7 @@ import { AppState, Linking, NativeModules, Pressable, StyleSheet, useWindowDimen
 
 import type { Journey, Place } from '../api';
 import { useSeasonalTheme, CHRISTMAS_PALETTE } from '../seasonal-theme';
+import { useSession } from '../session';
 import { FestiveSleigh } from './ChristmasDecor';
 import { JourneyMapFallback } from './JourneyMapFallback';
 import { Avatar, color, Icon, Quiet, Strong } from './ui';
@@ -76,13 +77,16 @@ export function RealJourneyMap({ trip, height, sosEdge }: Props) {
 function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
   const { width } = useWindowDimensions();
   const seasonal = useSeasonalTheme();
+  const { data, profileName, profileAvatar } = useSession();
+  const isOwner = data?.me.id === trip.sender_id;
+  const senderLabel = isOwner ? (profileName ?? trip.sender_name) : trip.sender_name;
+  const senderPortrait = isOwner ? (profileAvatar ?? undefined) : undefined;
   const [position, setPosition] = useState<Coordinate | null>(() => {
     const lp = trip.live_point;
     if (!lp || !valid([lp.longitude, lp.latitude])) return null;
     if (Date.now() - Date.parse(lp.captured_at) > 5 * 60_000) return null;
     return [lp.longitude, lp.latitude];
   });
-  const [estimate, setEstimate] = useState('');
   const [route, setRoute] = useState<Coordinate[] | null>(null);
   const [routeError, setRouteError] = useState('');
   const [enabled, setEnabled] = useState(true);
@@ -182,9 +186,8 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
     const controller = new AbortController();
     let current = true;
     const timer = setTimeout(() => controller.abort(), 12000);
-    void directions(position, end, profile === 'walking', controller.signal).then(({ points, minutes }) => {
+    void directions(position, end, profile === 'walking', controller.signal).then(({ points }) => {
       if (current) {
-        setEstimate(minutes + ' min · ETA ' + new Date(Date.now() + minutes * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
         setRoute(points);
         setRouteError('');
         setError('');
@@ -228,7 +231,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
 
   const info = error || (!position ? 'Finding your position…'
     : transit ? 'Position and destination only · Transit routing unavailable'
-    : !route ? (routeError || 'Finding your route…') : (estimate || routeError));
+    : !route ? (routeError || 'Finding your route…') : routeError);
   return <View style={{ height, backgroundColor: '#EFEAF8' }}>
     <Mapbox.MapView style={StyleSheet.absoluteFill} styleJSON={mapStyle} surfaceView={false}
       logoEnabled attributionEnabled logoPosition={{ bottom: 28, left: 10 }} attributionPosition={{ bottom: 28, left: 106 }}
@@ -263,21 +266,23 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
           }}
         />
       </Mapbox.ShapeSource>}
-      <Mapbox.PointAnnotation id="destination" coordinate={end}>
+      <Mapbox.MarkerView id="destination" coordinate={end} allowOverlap allowOverlapWithPuck anchor={{ x: 0.5, y: 0.5 }}>
         <View collapsable={false} style={[styles.destination, seasonal.isChristmas && { backgroundColor: seasonal.accent }]}>
           <Icon name={trip.saved_trip?.destination_label.toLowerCase() === 'home' ? 'home-outline' : 'pin-outline'} tint="white" size={18} />
         </View>
-      </Mapbox.PointAnnotation>
+      </Mapbox.MarkerView>
       {position && (seasonal.isChristmas ? (
-        <Mapbox.MarkerView id="current-position-sleigh" coordinate={position} allowOverlap>
+        <Mapbox.MarkerView id="current-position-sleigh" coordinate={position} allowOverlap allowOverlapWithPuck anchor={{ x: 0.5, y: 0.5 }}>
           <View collapsable={false}>
             <FestiveSleigh size={52} accent={seasonal.accent} />
           </View>
         </Mapbox.MarkerView>
       ) : (
-        <Mapbox.PointAnnotation id="current-position" coordinate={position}>
-          <View collapsable={false} style={styles.position} />
-        </Mapbox.PointAnnotation>
+        <Mapbox.MarkerView id="current-position" coordinate={position} allowOverlap allowOverlapWithPuck anchor={{ x: 0.5, y: 0.5 }}>
+          <View collapsable={false} style={styles.avatarMarker}>
+            <Avatar name={senderLabel || undefined} portrait={senderPortrait} size={34} />
+          </View>
+        </Mapbox.MarkerView>
       ))}
     </Mapbox.MapView>
     {(settings || (!enabled && error)) ? (
@@ -304,6 +309,14 @@ const styles = StyleSheet.create({
   caption: { fontSize: sf(12), lineHeight: sf(16), color: color.ink },
   destination: { width: s(36), height: s(36), borderRadius: s(18), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3, justifyContent: 'center', alignItems: 'center' },
   position: { width: s(22), height: s(22), borderRadius: s(11), backgroundColor: color.violet, borderColor: 'white', borderWidth: 3 },
+  avatarMarker: {
+    padding: 2.5,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: color.violet,
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 4px 12px rgba(48, 19, 51, 0.24)',
+  },
 });
 
 function accuracyPolygon(center: Coordinate, radiusMeters: number): GeoJSON.Feature<GeoJSON.Polygon> {

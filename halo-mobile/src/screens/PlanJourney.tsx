@@ -64,6 +64,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   const [initialDraft] = useState(() => readPlanDraft(draftKey));
   const [mode, setMode] = useState<TravelMode>(initialDraft?.mode ?? trip?.default_mode ?? 'cab');
   const [plate, setPlate] = useState(initialDraft?.plate ?? '');
+  const [plateExpanded, setPlateExpanded] = useState(Boolean(initialDraft?.plate?.trim()));
   const [selectedCircle, setSelectedCircle] = useState(initialDraft?.selectedCircle || circleId || trip?.default_circle_id || '');
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>(initialDraft?.selectedMemberIds ?? []);
   const [extraRecipientIds, setExtraRecipientIds] = useState<number[]>(initialDraft?.extraRecipientIds ?? []);
@@ -193,7 +194,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
   }} />;
 
   return (
-    <Page onBack={back} headerTitle="Plan your journey" footer={<Dock>
+    <Page onBack={back} headerTitle="Plan your journey" contentStyle={styles.pageContent} footer={<Dock>
       <Notice text={action.error} />
       <Button label="Start journey" icon="arrow-forward" onPress={start} busy={action.busy}
         disabled={!circle || !ready || !validPlate || editor === 'eta'} />
@@ -235,8 +236,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         </View>
       </View>
 
-      <View style={styles.group}>
-        <Strong>Travel mode</Strong>
+      <View style={styles.modeSection}>
         <SlidingPill
           count={modes.length}
           activeIndex={Math.max(0, modes.findIndex(item => item.id === mode))}
@@ -256,12 +256,50 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
             {mode === item.id ? <Strong style={styles.modeLabel}>{item.name}</Strong> : <Quiet style={styles.modeLabel}>{item.name}</Quiet>}
           </Pressable>)}
         </SlidingPill>
-        {showPlate ? <View style={styles.plate}>
-          <Quiet>Plate number</Quiet>
-          <TextInput accessibilityLabel="Plate number" style={styles.plateText} value={plate} maxLength={20}
-            autoCapitalize="characters" autoCorrect={false} autoComplete="off" underlineColorAndroid="transparent"
-            placeholder="Optional" placeholderTextColor={color.muted} onChangeText={value => { setPlate(value); action.clear(); }} />
-        </View> : null}
+        {showPlate ? (
+          plateExpanded || plate.trim() ? (
+            <View style={styles.plate}>
+              <Quiet>Plate number</Quiet>
+              <TextInput
+                accessibilityLabel="Plate number"
+                style={styles.plateText}
+                value={plate}
+                maxLength={20}
+                autoFocus={plateExpanded && !plate.trim()}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoComplete="off"
+                underlineColorAndroid="transparent"
+                placeholder="e.g. HR 26 AB 1234"
+                placeholderTextColor={color.muted}
+                onChangeText={value => { setPlate(value); action.clear(); }}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={plate.trim() ? 'Clear plate number' : 'Hide plate number'}
+                hitSlop={8}
+                onPress={() => {
+                  setPlate('');
+                  setPlateExpanded(false);
+                  action.clear();
+                }}
+                style={styles.plateDismiss}
+              >
+                <Icon name="close-circle-outline" size={17} tint={color.muted} />
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPlateExpanded(true)}
+              style={({ pressed }) => [styles.plateLink, pressed && { opacity: 0.7 }]}
+            >
+              <Icon name="add" size={15} tint={color.violet} />
+              <Strong style={styles.plateLinkText}>Add plate number</Strong>
+              <Quiet style={styles.plateOptional}>· Optional</Quiet>
+            </Pressable>
+          )
+        ) : null}
         {!validPlate ? <Notice text="Use letters, numbers, spaces, or hyphens for the plate." /> : null}
       </View>
 
@@ -270,8 +308,9 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
           origin && destination ? <PlanPreview key={routeKey} from={origin} to={destination} walking={mode === 'walk'} currentEta={eta} onApplyEta={handleRouteEta} /> :
           ready && <Quiet>Choose two places with coordinates to preview a route.</Quiet>}
         <Animated.View layout={LinearTransition.duration(210).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)} style={styles.timingWrap}>
-          <View style={styles.timing}>
+          <View style={styles.timingCard}>
             <TimingField label="Arrive by" value={formatTime(new Date(eta).toISOString())} expanded={editor === 'eta'} onPress={() => toggleEditor('eta')} />
+            <View style={styles.timingDivider} />
             <TimingField label="Grace time" value={`${grace} min`} expanded={editor === 'grace'} onPress={() => toggleEditor('grace')} />
           </View>
           {editor === 'eta' ? <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.etaPopover}>
@@ -356,7 +395,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         />
       ) : null}
 
-      <View style={styles.route}>
+      <View style={styles.pocketCard}>
         <Row
           title="Pocket check"
           detail="Keys, wallet, charger & ID before leaving"
@@ -476,10 +515,17 @@ const styles = StyleSheet.create({
   modeSlider: { borderRadius: s(8), borderWidth: 1, borderColor: '#C9B7F1', backgroundColor: color.lilac },
   modeLabel: { fontSize: sf(13), textAlign: 'center' },
   selected: { borderColor: '#C9B7F1', backgroundColor: color.lilac },
-  plate: { minHeight: s(46), flexDirection: 'row', gap: s(8), alignItems: 'center', paddingLeft: s(11), borderWidth: 1, borderColor: color.line, borderRadius: s(10), backgroundColor: '#FFFCFA' },
+  pageContent: { gap: s(15), paddingBottom: s(18) },
+  modeSection: { gap: s(8) },
+  plate: { minHeight: s(44), flexDirection: 'row', gap: s(8), alignItems: 'center', paddingLeft: s(12), paddingRight: s(6), borderWidth: 1, borderColor: color.line, borderRadius: s(12), backgroundColor: '#FFFCFA' },
+  plateDismiss: { minWidth: s(32), minHeight: s(32), alignItems: 'center', justifyContent: 'center' },
+  plateLink: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: s(5), paddingVertical: s(2), paddingHorizontal: s(2) },
+  plateLinkText: { fontSize: sf(13), color: color.violet },
+  plateOptional: { fontSize: sf(12.5), color: color.muted },
   plateText: { fontFamily: 'DMSans_700Bold', fontSize: sf(14), color: color.ink, paddingHorizontal: s(10), minHeight: s(44), minWidth: 0, flex: 1, textAlign: 'right' },
   timingWrap: { gap: 0 },
-  timing: { flexDirection: 'row', gap: s(8) },
+  timingCard: { flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderColor: color.line, borderRadius: s(14), backgroundColor: '#FFFCFA', overflow: 'hidden' },
+  timingDivider: { width: StyleSheet.hairlineWidth, backgroundColor: color.line, marginVertical: s(10) },
   etaPopover: {
     marginTop: s(10),
     backgroundColor: '#FFFFFF',
@@ -506,7 +552,7 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     transform: [{ rotate: '45deg' }],
   },
-  timeField: { flex: 1, borderWidth: 1, borderColor: color.line, paddingHorizontal: s(10), paddingVertical: s(7), borderRadius: s(10), backgroundColor: '#FFFCFA' },
+  timeField: { flex: 1, paddingHorizontal: s(14), paddingVertical: s(10), backgroundColor: 'transparent' },
   timeValue: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(4) },
   timeNumber: { fontSize: sf(17), flexShrink: 1 },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
@@ -530,8 +576,42 @@ const styles = StyleSheet.create({
   saveStripLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: s(8) },
   saveStripLabel: { flex: 1, fontSize: sf(13), lineHeight: sf(18), color: color.ink },
   saveStripAction: { fontSize: sf(13), lineHeight: sf(18), color: color.violet },
-  routeMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: s(8) },
-  refreshIconBtn: { minWidth: s(32), minHeight: s(32), alignItems: 'center', justifyContent: 'center' },
+  previewCard: { borderRadius: s(18), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFCFA', overflow: 'hidden', position: 'relative' },
+  mapEtaPill: {
+    position: 'absolute',
+    top: s(10),
+    left: s(10),
+    paddingHorizontal: s(11),
+    paddingVertical: s(6),
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 252, 250, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.85)',
+    boxShadow: '0 4px 12px rgba(48, 19, 51, 0.12)',
+  },
+  mapEtaText: { fontSize: sf(12.5), lineHeight: sf(16), color: color.ink, fontVariant: ['tabular-nums'] },
+  mapRefreshPill: {
+    position: 'absolute',
+    top: s(10),
+    right: s(10),
+    width: s(34),
+    height: s(34),
+    borderRadius: s(17),
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 252, 250, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(231, 220, 232, 0.85)',
+    boxShadow: '0 4px 12px rgba(48, 19, 51, 0.12)',
+  },
+  pocketCard: {
+    borderWidth: 1,
+    borderColor: '#E4DAF5',
+    borderRadius: s(14),
+    backgroundColor: '#F7F3FD',
+    paddingHorizontal: s(12),
+    overflow: 'hidden',
+  },
 });
 
 function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
@@ -564,17 +644,19 @@ function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
   };
   return <View style={{ gap: 8 }}>
     {result && <>
-      <PreviewMap points={result.points} />
-      <View style={styles.routeMetaRow}>
-        <Strong>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
+      <View style={styles.previewCard}>
+        <PreviewMap points={result.points} height={s(222)} embedded />
+        <View pointerEvents="none" style={styles.mapEtaPill}>
+          <Strong style={styles.mapEtaText}>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Refresh route estimate"
           hitSlop={10}
           onPress={refreshRoute}
-          style={({ pressed }) => [styles.refreshIconBtn, pressed && { opacity: 0.65 }]}
+          style={({ pressed }) => [styles.mapRefreshPill, pressed && { opacity: 0.72 }]}
         >
-          <Icon name="refresh-outline" size={18} tint={color.violet} />
+          <Icon name="refresh-outline" size={16} tint={color.ink} />
         </Pressable>
       </View>
       {etaDiffers ? (
