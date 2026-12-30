@@ -96,7 +96,7 @@ function ShareIntentHandlerNative() {
           });
         };
 
-        const active = data.journeys.find(j => j.status === 'active' || j.status === 'overdue');
+        const active = data.journeys.find(j => j.sender_id === data.me.id && (j.status === 'active' || j.status === 'overdue'));
         setLoadingSource(null);
         if (active) {
           Alert.alert(

@@ -52,7 +52,7 @@ function formatClockNow(offsetMinutes = 0): string {
 export function DelhiMetroScreen() {
   const router = useRouter();
   const { data } = useSession();
-  const circleName = data?.circles[0]?.name || 'Flatmates';
+  const circleName = data?.circles.find(c => c.members.some(m => m.user_id !== data.me.id))?.name || 'Your circle';
 
   const [city, setCity] = useState<'delhi' | 'dubai'>('delhi');
   const [fromId, setFromId] = useState('rajiv-chowk');

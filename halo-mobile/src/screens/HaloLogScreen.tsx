@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSampleData } from '../api';
+import { useSampleData, type JourneySummary } from '../api';
 import { TravelGlyph } from '../components/TravelChrome';
 import { AvatarStack, Button, Icon, Quiet, Strong, color } from '../components/ui';
 import { HALO_LOG_CHAPTERS } from '../halo-log-data';
@@ -11,20 +12,43 @@ import { useSession } from '../session';
 import { s, sf } from '../layout';
 export function HaloLogScreen() {
   const router = useRouter();
-  const { data } = useSession();
+  const { api, data } = useSession();
   const { width } = useWindowDimensions();
   const chapterWidth = Math.max(250, Math.min(width, 520) - 68);
   const firstName = data?.me.first_name || 'Your';
+  const [myJourneys, setMyJourneys] = useState<JourneySummary[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(useSampleData);
+
+  useEffect(() => {
+    if (useSampleData) return;
+    if (!api) return;
+    let active = true;
+    void api.journeyHistory(true)
+      .then(result => {
+        if (active) setMyJourneys(result.journeys);
+      })
+      .catch(() => {
+        if (active) setMyJourneys([]);
+      })
+      .finally(() => {
+        if (active) setHistoryLoaded(true);
+      });
+    return () => { active = false; };
+  }, [api]);
 
   if (!useSampleData) {
-    const allJourneys = data?.journeys ?? [];
-    const arrivedCount = allJourneys.filter(j => j.status === 'arrived').length;
-    const checkinCount = allJourneys.filter(j => j.is_checkin).length;
+    const arrivedCount = myJourneys.filter(j => j.status === 'arrived').length;
+    const checkinCount = myJourneys.filter(j => j.is_checkin && j.status === 'arrived').length;
     const savedCount = data?.trips.length ?? 0;
-    const circleNames = data?.circles[0]?.members
+    const circles = data?.circles ?? [];
+    const recentCircleId = myJourneys.find(j => circles.some(c => c.id === j.circle_id))?.circle_id;
+    const primaryCircle =
+      circles.find(c => c.id === recentCircleId) ??
+      circles.find(c => c.members.some(m => m.user_id !== data?.me.id));
+    const circleNames = primaryCircle?.members
       .filter(m => m.user_id !== data?.me.id)
       .map(m => m.name || 'Member') ?? [];
-    const hasHistory = allJourneys.length > 0;
+    const hasHistory = myJourneys.length > 0;
 
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.page}>
@@ -52,9 +76,11 @@ export function HaloLogScreen() {
               {data?.me.first_name ? `${data.me.first_name.toUpperCase()}’S HALO LOG` : 'YOUR HALO LOG'}
             </Text>
             <Text maxFontSizeMultiplier={1.1} style={styles.heroTitle}>
-              {hasHistory
-                ? `${arrivedCount} ${arrivedCount === 1 ? 'journey' : 'journeys'}.\nSafely home.`
-                : 'Your story\nstarts here.'}
+              {!historyLoaded
+                ? 'Loading your\nHalo log…'
+                : hasHistory
+                  ? `${arrivedCount} ${arrivedCount === 1 ? 'journey' : 'journeys'}.\nSafely home.`
+                  : 'Your story\nstarts here.'}
             </Text>
             <Text maxFontSizeMultiplier={1.2} style={styles.heroSub}>
               {hasHistory
@@ -96,7 +122,7 @@ export function HaloLogScreen() {
                     <View style={styles.rhythmCopy}>
                       <Text maxFontSizeMultiplier={1.12} style={styles.rhythmLabel}>Who looked out for you</Text>
                       <Strong style={styles.rhythmValue}>
-                        {data?.circles[0]?.name} · {circleNames.slice(0, 3).join(', ')}
+                        {primaryCircle?.name} · {circleNames.slice(0, 3).join(', ')}
                       </Strong>
                     </View>
                     <AvatarStack names={circleNames.slice(0, 3)} size={30} />
