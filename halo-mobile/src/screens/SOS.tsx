@@ -42,12 +42,13 @@ const HOLD_RING_LENGTH = 2 * Math.PI * 87;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export default function SOS() {
-  const { api, data, isDemo, employee, account, refresh, setActiveSos, hideSosForDuress } = useSession();
+  const { api, data, isDemo, employee, account, refresh, activeSos, displaySosActive, setActiveSos, hideSosForDuress } = useSession();
   const action = useAction();
   const run = action.run;
+  const initialActiveSos = displaySosActive && activeSos ? activeSos : null;
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => data?.emergencyContacts ?? []);
-  const [incident, setIncident] = useState<SOSIncident | null>(null);
-  const [mode, setMode] = useState<'ready' | 'sending' | 'active'>('ready');
+  const [incident, setIncident] = useState<SOSIncident | null>(initialActiveSos);
+  const [mode, setMode] = useState<'ready' | 'sending' | 'active'>(initialActiveSos ? 'active' : 'ready');
   const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | 'medical-id' | 'helping-hands' | null>(null);
   const [chatTarget, setChatTarget] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [pin, setPin] = useState<string | null>(null);
@@ -91,12 +92,20 @@ export default function SOS() {
       void api.sosIncidents().then(items => {
         if (!current) return;
         const active = items.find(item => item.status === 'active');
-        if (active && !duressHiddenRef.current) { setIncident(active); setMode('active'); setActiveSos(active); }
-        else if (!active) { setActiveSos(null); }
+        const hiddenInSession = Boolean(active && activeSos && !displaySosActive && active.id === activeSos.id);
+        if (active && !duressHiddenRef.current && !hiddenInSession) {
+          setIncident(active);
+          setMode('active');
+          setActiveSos(active);
+        } else if (!active) {
+          setIncident(null);
+          setMode(currentMode => (currentMode === 'active' ? 'ready' : currentMode));
+          setActiveSos(null);
+        }
       }).catch(() => { if (current) setNotice('Halo couldn’t check for an active SOS.'); });
     }
     return () => { current = false; };
-  }, [api, setActiveSos]);
+  }, [api, activeSos, displaySosActive, setActiveSos]);
 
   useEffect(() => {
     let current = true;
