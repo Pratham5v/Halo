@@ -53,7 +53,16 @@ export type InboxItem = Schema['Inbox'];
 export type FollowUp = Schema['FollowUp'];
 export type ItemKind = Schema['Event']['kind'];
 export type EmergencyContact = Schema['EmergencyContact'];
-export type SOSIncident = Schema['SOSIncident'];
+export type SOSResponderStatus = 'seen' | 'calling' | 'on_my_way';
+export type SOSResponderUpdate = {
+  user_id: number;
+  name: string;
+  status: SOSResponderStatus;
+  updated_at: string;
+};
+export type SOSIncident = Schema['SOSIncident'] & {
+  responses?: SOSResponderUpdate[];
+};
 export type WorkIncident = {
   nearby?: {name:string; thread:string; metres:number; captured_at:string}[];
   incident: SOSIncident; name: string; shift: string; thread: string; journey: string | null;
@@ -411,6 +420,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     resolveSOS: (id: string) => request<SOSIncident>(`/sos-incidents/${id}/resolve/`, 'POST', {}, true),
     attachSOSLocation: (id: string, body: SOSLocation) =>
       request<SOSIncident>(`/sos-incidents/${id}/location/`, 'PUT', body),
+    respondToSOS: (id: string, status: SOSResponderStatus) =>
+      request<SOSIncident>(`/sos-incidents/${id}/respond/`, 'POST', { status }),
     emergencyContacts: () => request<EmergencyContact[]>('/emergency-contacts/'),
     saveEmergencyContact: (id: string | undefined, body: Omit<EmergencyContact, 'id'>) =>
       id ? request<EmergencyContact>(`/emergency-contacts/${id}/`, 'PATCH', body)
