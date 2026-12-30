@@ -6,7 +6,7 @@ from django.db.models import Exists, F, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from accounts.models import DeviceInstallation
 from circles.models import Circle, Membership
@@ -14,7 +14,9 @@ from journeys.models import Journey, ShiftMember
 from journeys.services import Conflict, OPEN_STATUSES
 from notifications.models import NotificationOutbox
 
-from .models import EmergencyContact, SOSAlert, SOSIncident
+from django.utils.dateparse import parse_datetime
+
+from .models import EmergencyContact, RecipientResponse, SOSAlert, SOSIncident
 
 
 def shared_memberships(sender_id):
@@ -92,20 +94,42 @@ def attach_location(sender, incident_id, location):
     incident = get_object_or_404(SOSIncident.objects.select_for_update(), pk=incident_id, sender=sender)
     if incident.status != SOSIncident.Status.ACTIVE:
         raise Conflict("This SOS incident is closed.")
-    snapshot = {**location, "captured_at": location["captured_at"].isoformat()}
-    if incident.location:
-        if incident.location != snapshot:
-            raise Conflict("This SOS incident already has a location.")
-        return incident
     captured_at = location["captured_at"]
+    snapshot = {**location, "captured_at": captured_at.isoformat()}
+    if incident.location == snapshot:
+        return incident
     now = timezone.now()
     if (
-        captured_at < max(incident.started_at, now) - timedelta(minutes=2)
+        captured_at < max(incident.started_at, now) - timedelta(minutes=5)
         or captured_at > now + timedelta(seconds=30)
     ):
         raise ValidationError({"captured_at": "The location reading is out of date or the device clock is incorrect."})
+    if incident.location:
+        existing_at = parse_datetime(str(incident.location.get("captured_at") or ""))
+        if existing_at and captured_at < existing_at:
+            return incident
     incident.location = snapshot
     incident.save(update_fields=["location"])
+    return incident
+
+
+@transaction.atomic
+def record_recipient_response(recipient, incident_id, response_status):
+    allowed = visible_alerts(recipient).filter(kind=SOSAlert.Kind.RAISED, incident_id=incident_id).exists()
+    if not allowed:
+        raise NotFound("SOS incident not found.")
+    incident = get_object_or_404(SOSIncident.objects.select_for_update(), pk=incident_id)
+    if incident.status != SOSIncident.Status.ACTIVE:
+        raise Conflict("This SOS incident is closed.")
+    existing = RecipientResponse.objects.select_for_update().filter(incident=incident, recipient=recipient).first()
+    if existing is None:
+        RecipientResponse.objects.create(incident=incident, recipient=recipient, status=response_status)
+    elif response_status == RecipientResponse.Status.SEEN and existing.status != RecipientResponse.Status.SEEN:
+        # Never downgrade Calling / On my way back to Seen on automatic screen open.
+        return incident
+    elif existing.status != response_status:
+        existing.status = response_status
+        existing.save(update_fields=["status", "updated_at"])
     return incident
 
 

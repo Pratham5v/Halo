@@ -27,6 +27,7 @@ from sos.work import WorkIncidentView
 from sos.api import (
     EmergencyContactDetailView, EmergencyContactListView, SOSAlertListView,
     SOSIncidentDetailView, SOSIncidentListView, SOSIncidentLocationView, SOSIncidentResolveView,
+    SOSIncidentRespondView,
 )
 
 
@@ -89,6 +90,7 @@ api = [
     path("sos-incidents/<uuid:pk>/", SOSIncidentDetailView.as_view()),
     path("sos-incidents/<uuid:pk>/resolve/", SOSIncidentResolveView.as_view()),
     path("sos-incidents/<uuid:pk>/location/", SOSIncidentLocationView.as_view()),
+    path("sos-incidents/<uuid:pk>/respond/", SOSIncidentRespondView.as_view()),
     path("work/incidents/<uuid:pk>/", WorkIncidentView.as_view()),
     path("sos-alerts/", SOSAlertListView.as_view()),
 ]

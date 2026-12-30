@@ -80,3 +80,20 @@ class ManagerUpdate(models.Model):
             models.UniqueConstraint(fields=["incident", "manager"], condition=models.Q(kind="ack"),
                                     name="sos_manager_ack_once"),
         ]
+
+
+class RecipientResponse(models.Model):
+    class Status(models.TextChoices):
+        SEEN = "seen", "Seen"
+        CALLING = "calling", "Calling you"
+        ON_MY_WAY = "on_my_way", "On my way"
+
+    incident = models.ForeignKey(SOSIncident, on_delete=models.CASCADE, related_name="responses")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    status = models.CharField(max_length=16, choices=Status.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["incident", "recipient"], name="unique_sos_response_recipient"),
+        ]

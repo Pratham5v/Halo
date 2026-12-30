@@ -14,8 +14,8 @@ from drf_spectacular.utils import extend_schema, extend_schema_field
 from circles.models import Membership
 from journeys.services import idempotent
 
-from .models import EmergencyContact, SOSAlert, SOSIncident
-from .services import attach_location, resolve_incident, shared_memberships, start_incident, visible_alerts, visible_incidents
+from .models import EmergencyContact, RecipientResponse, SOSAlert, SOSIncident
+from .services import attach_location, record_recipient_response, resolve_incident, shared_memberships, start_incident, visible_alerts, visible_incidents
 
 
 class EmergencyContactSerializer(serializers.ModelSerializer):
@@ -85,6 +85,20 @@ class SOSLocationSerializer(serializers.Serializer):
         return attrs
 
 
+class SOSResponseInput(serializers.Serializer):
+    status = serializers.ChoiceField(choices=RecipientResponse.Status.choices)
+
+
+class SOSResponseSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(source="recipient_id", read_only=True)
+    name = serializers.CharField(source="recipient.first_name", read_only=True)
+
+    class Meta:
+        model = RecipientResponse
+        fields = ["user_id", "name", "status", "updated_at"]
+        read_only_fields = fields
+
+
 class SOSIncidentSerializer(serializers.ModelSerializer):
     sender_id = serializers.IntegerField(read_only=True)
     sender_name = serializers.CharField(source="sender.first_name", read_only=True)
@@ -93,11 +107,12 @@ class SOSIncidentSerializer(serializers.ModelSerializer):
     journey_id = serializers.SerializerMethodField()
     recipient_count = serializers.SerializerMethodField()
     location = serializers.SerializerMethodField()
+    responses = serializers.SerializerMethodField()
 
     class Meta:
         model = SOSIncident
         fields = ["id", "sender_id", "sender_name", "sender_phone", "journey_id", "circle_id", "status",
-                  "started_at", "resolved_at", "recipient_count", "location"]
+                  "started_at", "resolved_at", "recipient_count", "location", "responses"]
         read_only_fields = fields
 
     def get_journey_id(self, incident) -> str | None:
@@ -136,13 +151,24 @@ class SOSIncidentSerializer(serializers.ModelSerializer):
             return incident.location
         return None
 
+    @extend_schema_field(SOSResponseSerializer(many=True))
+    def get_responses(self, incident):
+        viewer = self.context["request"].user
+        items = list(incident.responses.all())
+        if viewer.pk != incident.sender_id:
+            items = [item for item in items if item.recipient_id == viewer.pk]
+        items.sort(key=lambda item: (item.updated_at, item.pk or 0), reverse=True)
+        return SOSResponseSerializer(items, many=True).data
+
 
 @method_decorator(never_cache, name="dispatch")
 class SOSIncidentListView(generics.ListAPIView):
     serializer_class = SOSIncidentSerializer
 
     def get_queryset(self):
-        return SOSIncident.objects.filter(sender=self.request.user).select_related("sender").annotate(
+        return SOSIncident.objects.filter(sender=self.request.user).select_related("sender").prefetch_related(
+            "responses__recipient",
+        ).annotate(
             raised_count=Count("alerts", filter=Q(alerts__kind=SOSAlert.Kind.RAISED)),
         ).order_by("-started_at", "-id")[:50]
 
@@ -160,7 +186,7 @@ class SOSIncidentDetailView(generics.RetrieveAPIView):
     serializer_class = SOSIncidentSerializer
 
     def get_queryset(self):
-        return visible_incidents(self.request.user).select_related("sender")
+        return visible_incidents(self.request.user).select_related("sender").prefetch_related("responses__recipient")
 
 
 class SOSIncidentResolveView(generics.GenericAPIView):
@@ -181,6 +207,18 @@ class SOSIncidentLocationView(generics.GenericAPIView):
         data = SOSLocationSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(self.get_serializer(attach_location(request.user, pk, data.validated_data)).data)
+
+
+@method_decorator(never_cache, name="dispatch")
+class SOSIncidentRespondView(generics.GenericAPIView):
+    serializer_class = SOSIncidentSerializer
+
+    @extend_schema(request=SOSResponseInput, responses=SOSIncidentSerializer)
+    def post(self, request, pk):
+        data = SOSResponseInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        incident = record_recipient_response(request.user, pk, data.validated_data["status"])
+        return Response(self.get_serializer(incident).data)
 
 
 class SOSAlertSerializer(serializers.ModelSerializer):
