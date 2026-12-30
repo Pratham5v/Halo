@@ -8,6 +8,11 @@ import { Icon, Notice, Quiet, Strong, color } from '../../components/ui';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
 import {
+  pickAndSavePersonalDoc,
+  readPersonalDocs,
+  removePersonalDoc,
+} from '../../personal-docs';
+import {
   TRIP_DOC_SLOTS,
   pickAndSaveTripDoc,
   readTripDocs,
@@ -28,12 +33,45 @@ export function TravelDocsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busySlot, setBusySlot] = useState<TripDocSlotId | null>(null);
 
+  const loadCombinedDocs = async (uid: number): Promise<SavedTripDoc[]> => {
+    const [tripList, personalList] = await Promise.all([
+      readTripDocs(uid),
+      readPersonalDocs(uid),
+    ]);
+    const personalPassport = personalList.find(doc => doc.id === 'passport');
+    if (!personalPassport) return tripList;
+    return [
+      {
+        id: 'passport',
+        uri: personalPassport.uri,
+        addedAt: personalPassport.addedAt,
+        localCopy: personalPassport.localCopy,
+      },
+      ...tripList.filter(doc => doc.id !== 'passport'),
+    ];
+  };
+
   useEffect(() => {
     let active = true;
     if (userId === undefined) return;
-    void readTripDocs(userId).then(list => {
-      if (active) setDocs(list);
-    });
+    void Promise.all([readTripDocs(userId), readPersonalDocs(userId)]).then(
+      ([tripList, personalList]) => {
+        if (!active) return;
+        const personalPassport = personalList.find(doc => doc.id === 'passport');
+        const combined: SavedTripDoc[] = personalPassport
+          ? [
+              {
+                id: 'passport',
+                uri: personalPassport.uri,
+                addedAt: personalPassport.addedAt,
+                localCopy: personalPassport.localCopy,
+              },
+              ...tripList.filter(doc => doc.id !== 'passport'),
+            ]
+          : tripList;
+        setDocs(combined);
+      },
+    );
     return () => {
       active = false;
     };
@@ -44,9 +82,12 @@ export function TravelDocsScreen() {
     setError(null);
     setBusySlot(slotId);
     try {
-      const result = await pickAndSaveTripDoc(userId, slotId);
+      const result =
+        slotId === 'passport'
+          ? await pickAndSavePersonalDoc(userId, { id: 'passport', title: 'Passport' })
+          : await pickAndSaveTripDoc(userId, slotId);
       if (result.error) setError(result.error);
-      if (result.docs) setDocs(result.docs);
+      if (result.docs) setDocs(await loadCombinedDocs(userId));
     } finally {
       setBusySlot(null);
     }
@@ -54,8 +95,13 @@ export function TravelDocsScreen() {
 
   const handleRemove = async (slotId: TripDocSlotId) => {
     if (userId === undefined) return;
-    const next = await removeTripDoc(userId, slotId);
-    setDocs(next);
+    if (slotId === 'passport') {
+      await removePersonalDoc(userId, 'passport');
+      await removeTripDoc(userId, 'passport');
+    } else {
+      await removeTripDoc(userId, slotId);
+    }
+    setDocs(await loadCombinedDocs(userId));
     if (viewingId === slotId) setViewingId(null);
   };
 
@@ -81,7 +127,7 @@ export function TravelDocsScreen() {
             {docs.length} OF {TRIP_DOC_SLOTS.length} SAVED
           </Text>
           <Text maxFontSizeMultiplier={1.1} style={styles.headline}>Trip docs.</Text>
-          <Quiet style={styles.lede}>On this phone only · cleared when your trip ends.</Quiet>
+          <Quiet style={styles.lede}>On this phone only · passport stays saved after your trip.</Quiet>
         </View>
 
         <Notice text={error} />
@@ -146,7 +192,7 @@ export function TravelDocsScreen() {
         <View style={styles.privacyCard}>
           <TravelGlyph name="lock" tint={color.muted} size={16} />
           <Quiet style={{ flex: 1, fontSize: 12.5 }}>
-            Never uploaded to Halo servers or shared with your trip circle.
+            Never uploaded to Halo servers or shared with your circle. Passport stays in Safety & SOS.
           </Quiet>
         </View>
       </ScrollView>

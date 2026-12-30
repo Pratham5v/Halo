@@ -99,6 +99,7 @@ function Navigator() {
           <Stack.Screen name="travel-phrases" />
           <Stack.Screen name="travel-pocket-check" />
           <Stack.Screen name="travel-docs" />
+          <Stack.Screen name="saved-docs" />
           <Stack.Screen name="halo-log" />
           <Stack.Screen name="halo-log/[id]" />
           <Stack.Screen name="commute-reminders" />

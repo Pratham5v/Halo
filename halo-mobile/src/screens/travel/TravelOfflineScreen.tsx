@@ -13,6 +13,7 @@ import {
 import { Icon, Quiet, Strong, color } from '../../components/ui';
 import { useSession } from '../../session';
 import { useTravelMode } from '../../travel-mode';
+import { readPersonalDocs } from '../../personal-docs';
 import { TRIP_DOC_SLOTS, readTripDocs } from '../../trip-docs';
 import { DEFAULT_MEDICAL_ID, readAvatarChoice, readMedicalId, type MedicalId } from '../../user-preferences';
 
@@ -68,9 +69,14 @@ export function TravelOfflineScreen() {
     useCallback(() => {
       let active = true;
       if (userId === undefined) return;
-      void readTripDocs(userId).then(list => {
-        if (active) setDocsCount(list.length);
-      });
+      void Promise.all([readTripDocs(userId), readPersonalDocs(userId)]).then(
+        ([tripList, personalList]) => {
+          if (!active) return;
+          const ids = new Set(tripList.map(doc => doc.id));
+          if (personalList.some(doc => doc.id === 'passport')) ids.add('passport');
+          setDocsCount(ids.size);
+        },
+      );
       return () => {
         active = false;
       };

@@ -19,7 +19,8 @@ import {
 } from '../components/SettingsSubscreens';
 import { Avatar, Button, color, Copy, Icon, Notice, Page, Quiet, Row, Section, Strong, Title } from '../components/ui';
 import { useSeasonalTheme, type SeasonalThemeMode } from '../seasonal-theme';
-import { useAction, useSession } from '../session';
+import { useAction, useSession, type ActiveSosStyle } from '../session';
+import { readPersonalDocs } from '../personal-docs';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { useTravelMode } from '../travel-mode';
 import {
@@ -99,7 +100,7 @@ export default function Account() {
 function AccountContent() {
   const { mode } = useWorkMode();
   const { travelActive, prepared, activeTrip, colorTheme, palette, setTravelActive } = useTravelMode();
-  const { account, data, api, employee, profileAvatar, setProfileAvatar, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
+  const { account, data, api, employee, profileAvatar, setProfileAvatar, sosPreviewActive, setSosPreviewActive, sosPreviewStyle, setSosPreviewStyle, switchPerspective, switchAccount, refresh, resetDemoSignIn, isDemo, signOutCognito } = useSession();
   const seasonal = useSeasonalTheme();
   const switchAction = useAction();
   const navigation = useNavigation();
@@ -180,6 +181,8 @@ function AccountContent() {
   const [journeyPrefs, setJourneyPrefs] = useState<JourneyPrefs>(DEFAULT_JOURNEY_PREFS);
   const [medicalId, setMedicalId] = useState<MedicalId>(DEFAULT_MEDICAL_ID);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
+  const [savedDocsCount, setSavedDocsCount] = useState(0);
+  const [myArrivedCount, setMyArrivedCount] = useState(0);
 
   const me = data?.me;
   const userId = me?.id;
@@ -195,7 +198,8 @@ function AccountContent() {
         readJourneyPrefs(userId).catch(() => DEFAULT_JOURNEY_PREFS),
         readMedicalId(userId, account === 'Maya').catch(() => DEFAULT_MEDICAL_ID),
         readAvatarChoice(userId).catch(() => null),
-      ]).then(([storedPin, storedDuressPin, msgs, prefs, med, choice]) => {
+        readPersonalDocs(userId).catch(() => []),
+      ]).then(([storedPin, storedDuressPin, msgs, prefs, med, choice, personalDocs]) => {
         if (!active) return;
         setPin(storedPin);
         setDuressPin(storedDuressPin);
@@ -203,9 +207,13 @@ function AccountContent() {
         setJourneyPrefs(prefs);
         setMedicalId(med);
         setAvatarChoice(choice);
+        setSavedDocsCount(personalDocs.length);
       });
       if (api) {
         void api.emergencyContacts().then(items => { if (active) setContacts(items); }).catch(() => undefined);
+        void api.journeyHistory(true).then(history => {
+          if (active) setMyArrivedCount(history.journeys.filter(j => j.status === 'arrived').length);
+        }).catch(() => undefined);
       }
     }, 0);
     return () => {
@@ -322,6 +330,51 @@ function AccountContent() {
             </View>
           </Pressable>
 
+          {/* TEMP: Active SOS indicator style preview — remove after choosing winner */}
+          <View style={styles.sosPreviewCard}>
+            <View style={styles.sosPreviewHeader}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Strong style={{ fontSize: 13.5, color: color.ink }}>Preview active SOS (temp)</Strong>
+                <Quiet style={{ fontSize: 12 }}>Compare all 3 styles across tabs &amp; subscreens. No alert is sent.</Quiet>
+              </View>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: sosPreviewActive }}
+                onPress={() => setSosPreviewActive(!sosPreviewActive)}
+                style={[styles.sosPreviewToggle, sosPreviewActive && styles.sosPreviewToggleOn]}
+              >
+                <Strong style={{ fontSize: 12, color: sosPreviewActive ? color.white : color.ink }}>
+                  {sosPreviewActive ? 'On' : 'Off'}
+                </Strong>
+              </Pressable>
+            </View>
+            <View style={styles.sosPreviewOptions}>
+              {([
+                { id: 'pill', label: '1 · Pill' },
+                { id: 'dock', label: '2 · Dock' },
+                { id: 'badge', label: '3 · Badge' },
+              ] as { id: ActiveSosStyle; label: string }[]).map(option => {
+                const selected = sosPreviewStyle === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => {
+                      setSosPreviewStyle(option.id);
+                      if (!sosPreviewActive) setSosPreviewActive(true);
+                    }}
+                    style={[styles.sosPreviewChip, selected && styles.sosPreviewChipOn]}
+                  >
+                    <Strong style={{ fontSize: 12.5, color: selected ? color.white : color.ink }}>
+                      {option.label}
+                    </Strong>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           {mode === 'personal' ? (
             <>
               <Pressable
@@ -343,12 +396,9 @@ function AccountContent() {
                   <Quiet style={styles.logSub}>
                     {useSampleData
                       ? '31 journeys safely home · Zero emergencies'
-                      : (() => {
-                          const arrived = data?.journeys.filter(j => j.status === 'arrived').length ?? 0;
-                          return arrived > 0
-                            ? `${arrived} ${arrived === 1 ? 'journey' : 'journeys'} safely home`
-                            : 'Your safe arrivals appear here';
-                        })()}
+                      : myArrivedCount > 0
+                        ? `${myArrivedCount} ${myArrivedCount === 1 ? 'journey' : 'journeys'} safely home`
+                        : 'Your safe arrivals appear here'}
                   </Quiet>
                 </View>
                 <View style={[styles.logPill, seasonal.isChristmas && { backgroundColor: '#FBF3E1' }]}>
@@ -359,7 +409,7 @@ function AccountContent() {
 
               <CollapsibleSection
                 title="Safety & SOS"
-                summary={`${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} · PIN ${pin ? 'on' : 'off'} · ${quickMessages.length} quick messages`}
+                summary={`${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} · PIN ${pin ? 'on' : 'off'} · ${savedDocsCount} ${savedDocsCount === 1 ? 'doc' : 'docs'}`}
                 collapsed={Boolean(collapsedSections.safety)}
                 onToggle={() => toggleSection('safety')}
               >
@@ -380,6 +430,12 @@ function AccountContent() {
                   detail={contacts.length ? `${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'} saved` : 'Add or import from phone'}
                   leading={<Icon name="people-outline" tint={seasonal.accent} />}
                   onPress={() => setSubscreen('contacts')}
+                />
+                <Row
+                  title="Saved docs"
+                  detail={savedDocsCount > 0 ? `${savedDocsCount} saved · On this phone only` : 'IDs & cards · On this phone only'}
+                  leading={<Icon name="document-text-outline" tint={seasonal.accent} />}
+                  onPress={() => router.push('/saved-docs')}
                 />
                 <Row
                   title="SOS quick messages"
@@ -717,6 +773,54 @@ function AccountContent() {
 }
 
 const styles = StyleSheet.create({
+  // TEMP: Active SOS indicator style preview
+  sosPreviewCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#E0B5AE',
+    backgroundColor: '#FFF7F5',
+    padding: 12,
+    gap: 10,
+  },
+  sosPreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sosPreviewToggle: {
+    minWidth: 52,
+    minHeight: 34,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#D6C4C1',
+    backgroundColor: color.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  sosPreviewToggleOn: {
+    backgroundColor: '#B52E1C',
+    borderColor: '#B52E1C',
+  },
+  sosPreviewOptions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sosPreviewChip: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sosPreviewChipOn: {
+    backgroundColor: '#301333',
+    borderColor: '#301333',
+  },
   identityCard: {
     flexDirection: 'row',
     gap: s(13),
