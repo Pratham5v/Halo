@@ -100,6 +100,11 @@ module.exports = {
       organization: process.env.SENTRY_ORG || "prathmesh-mehrotra",
       ...(process.env.SENTRY_PROJECT ? { project: process.env.SENTRY_PROJECT } : {}),
     }],
-    ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
+    ["expo-build-properties", {
+      android: {
+        usesCleartextTraffic: allowLocalHttp,
+        ...(isBeta ? { buildArchs: ["arm64-v8a"] } : {}),
+      },
+    }],
   ],
 };
