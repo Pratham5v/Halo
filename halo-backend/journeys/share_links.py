@@ -231,21 +231,21 @@ _CLOSED_HTML = """<!doctype html>
   <title>halo. — Link closed</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
   <style>
-    :root{--paper:#FFF9F7;--surface:#FFFCFA;--ink:#301333;--muted:#705D73;--line:#E7DCE8;--violet:#4720EA}
+    :root{--paper:#FFF9F7;--surface:#FFFCFA;--ink:#2D1232;--muted:#6D5A73;--line:#E7DCE8;--violet:#4720EA}
     *{box-sizing:border-box}
-    html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
-    body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:24px 20px 32px;max-width:560px;margin:0 auto}
-    .topbar{padding-bottom:16px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:12px}
+    html,body{margin:0;padding:0;background:radial-gradient(ellipse 85% 320px at 50% -40px,#EFE4FA 0%,rgba(255,249,247,0) 75%),var(--paper);color:var(--ink);font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+    body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:24px 20px 32px;max-width:520px;margin:0 auto}
+    .topbar{padding-bottom:16px}
     .brand{font-family:'Playfair Display',Georgia,serif;font-weight:800;font-size:30px;letter-spacing:-0.048em;line-height:1;color:var(--ink)}
     .brand span{color:var(--violet)}
-    main{padding:48px 0}
-    .card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:32px 26px}
-    .mark{width:44px;height:44px;border-radius:14px;background:#F4EEF7;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);margin-bottom:20px}
-    h1{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(30px,6.5vw,40px);line-height:1.08;letter-spacing:-0.032em;margin:0 0 12px;text-wrap:balance}
-    p{color:var(--muted);font-size:15px;line-height:1.58;margin:0;max-width:42ch}
-    footer{border-top:1px solid var(--line);padding-top:16px;font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    main{padding:24px 0}
+    .card{background:#F5EFF9;border:1px solid #E3D7EE;border-radius:28px;padding:34px 26px;text-align:center}
+    .mark{width:50px;height:50px;border-radius:50%;background:#FFFFFF;border:1px solid #E2D5EC;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);margin-bottom:18px;box-shadow:0 4px 16px rgba(45,18,50,0.06)}
+    h1{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(30px,7vw,38px);line-height:1.08;letter-spacing:-0.032em;margin:0 0 12px;text-wrap:balance}
+    p{color:var(--muted);font-size:15px;line-height:1.58;margin:0 auto;max-width:34ch}
+    footer{border-top:1px solid var(--line);padding-top:16px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   </style>
 </head>
 <body>
@@ -253,10 +253,10 @@ _CLOSED_HTML = """<!doctype html>
   <main>
     <div class="card">
       <div class="mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
       </div>
       <h1>This link has closed.</h1>
-      <p>For privacy, Halo tracking links stop working automatically the moment a trip ends, is revoked, or expires.</p>
+      <p>For privacy, Halo tracking links close automatically the moment a trip ends, is revoked, or expires.</p>
     </div>
   </main>
   <footer><span>No location data is stored on this page.</span><span>halo.</span></footer>
@@ -270,7 +270,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="robots" content="noindex,nofollow" />
-  <meta name="theme-color" content="#FFF9F7" />
+  <meta name="theme-color" content="#F3EBFC" />
   <meta property="og:site_name" content="halo." />
   <meta property="og:title" content="__OG_TITLE__" />
   <meta property="og:description" content="__OG_DESC__" />
@@ -278,310 +278,497 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
   <title>__PAGE_TITLE__</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
       --paper: #FFF9F7;
-      --surface: #FFFCFA;
-      --ink: #301333;
-      --muted: #6E5B72;
-      --line: #E7DCE8;
-      --line-soft: #F0E9F2;
+      --surface: #FFFFFF;
+      --ink: #2A1130;
+      --ink-soft: #4F3656;
+      --muted: #6F5C75;
+      --line: #E7DCEB;
       --violet: #4720EA;
-      --violet-soft: #EEE6FA;
-      --violet-text: #4720EA;
+      --violet-soft: #F2EBFD;
+      --violet-border: #DDD0F2;
       --safe: #167262;
-      --safe-soft: #E5F4EE;
-      --safe-border: #C3E1D4;
+      --safe-deep: #114B3F;
+      --safe-soft: #E9F6EF;
+      --safe-border: #BFDFCE;
       --amber: #8C4E0B;
-      --amber-soft: #FBF1E1;
-      --amber-border: #EED4AD;
+      --amber-soft: #FDF2E2;
+      --amber-border: #EDD3AA;
       --red: #972B33;
-      --rose: #F9E7E8;
-      --rose-border: #ECC5C8;
-      --neutral-soft: #F3EDF6;
+      --rose-soft: #FAEAEC;
+      --rose-border: #ECC3C8;
+      --closed-soft: #F4EFF7;
+      --closed-border: #E0D5E6;
     }
+
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: var(--paper);
+      min-height: 100svh;
+      background:
+        radial-gradient(ellipse 90% 340px at 50% -40px, #EFE4FB 0%, rgba(255, 249, 247, 0) 74%),
+        var(--paper);
       color: var(--ink);
       font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
     }
-    body {
-      min-height: 100svh;
-      padding: 18px 18px 34px;
-    }
+    body { padding: 18px 18px 34px; }
+
     .shell {
       width: 100%;
-      max-width: 600px;
+      max-width: 500px;
       margin: 0 auto;
-      transition: max-width 0.2s ease;
     }
-    @media (min-width: 860px) {
-      body { padding: 26px 32px 44px; }
-      .shell.has-map { max-width: 1040px; }
+    @media (min-width: 880px) {
+      body { padding: 28px 32px 48px; }
+      .shell.has-map { max-width: 1000px; }
     }
 
-    /* Header */
+    /* Clean, minimal header */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--line);
-    }
-    .brand-group {
-      display: flex;
-      align-items: baseline;
-      gap: 11px;
-      min-width: 0;
+      padding-bottom: 18px;
     }
     .brand {
       font-family: 'Playfair Display', Georgia, serif;
       font-weight: 800;
       font-size: 30px;
-      letter-spacing: -0.048em;
+      letter-spacing: -0.05em;
       line-height: 1;
       color: var(--ink);
     }
     .brand .dot { color: var(--violet); }
-    .brand-divider {
-      width: 1px;
-      height: 14px;
-      background: var(--line);
-      align-self: center;
-    }
-    .brand-tag {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
     .topbar-actions {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-shrink: 0;
     }
-    .pill-btn {
+    .icon-btn {
       appearance: none;
-      border: 1px solid var(--line);
-      background: var(--surface);
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid #E4D7EC;
+      background: rgba(255, 255, 255, 0.88);
       color: var(--ink);
-      border-radius: 999px;
-      height: 36px;
-      padding: 0 13px;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(42, 17, 48, 0.04);
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    .pill-btn:hover { border-color: #D2C3D8; background: #FFFFFF; }
-    .pill-btn:active { opacity: 0.7; }
-    .pill-btn.done {
-      border-color: var(--safe-border);
+    .icon-btn:hover { background: #FFFFFF; border-color: #CEBCDC; }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.done {
       background: var(--safe-soft);
+      border-color: var(--safe-border);
       color: var(--safe);
     }
-    .pill-btn svg.spin { animation: spin 0.75s linear infinite; }
+    .icon-btn svg.spin { animation: spin 0.72s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Responsive mobile-first grid:
-       On phones, live trips put HEAD -> MAP (above the fold!) -> DETAILS.
-       On desktop with a live map, HEAD + DETAILS stack left, MAP sticks right.
-       Without a map (updates-only / check-in / arrived), centered 600px single column. */
+    /* Layout grid */
     .layout {
       display: grid;
       grid-template-columns: 1fr;
-      grid-template-areas:
-        "head"
-        "map"
-        "details";
-      gap: 20px;
-      padding-top: 22px;
+      gap: 18px;
       align-items: start;
     }
-    .area-head { grid-area: head; min-width: 0; }
-    .area-map { grid-area: map; min-width: 0; }
-    .area-details { grid-area: details; min-width: 0; }
-
-    @media (min-width: 860px) {
-      .layout { padding-top: 32px; gap: 22px; }
+    @media (min-width: 880px) {
       .shell.has-map .layout {
-        grid-template-columns: minmax(0, 1.02fr) minmax(400px, 1fr);
-        grid-template-rows: auto 1fr;
-        grid-template-areas:
-          "head map"
-          "details map";
-        column-gap: 44px;
-        row-gap: 0;
+        grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+        column-gap: 32px;
       }
-      .shell.has-map .area-map { position: sticky; top: 24px; }
+      .shell.has-map .map-col {
+        position: sticky;
+        top: 26px;
+      }
+    }
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .map-col { min-width: 0; }
+
+    /* ─── Signature Halo Boarding-Pass Hero Card ─── */
+    .hero-card {
+      background: var(--violet-soft);
+      border: 1px solid var(--violet-border);
+      border-radius: 28px;
+      padding: 20px;
+      box-shadow:
+        0 18px 40px -22px rgba(71, 32, 234, 0.22),
+        0 4px 12px rgba(42, 17, 48, 0.04);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    .hero-card.safe {
+      background: var(--safe-soft);
+      border-color: var(--safe-border);
+      box-shadow: 0 18px 40px -24px rgba(22, 114, 98, 0.25);
+    }
+    .hero-card.grace {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      box-shadow: 0 18px 40px -24px rgba(140, 78, 11, 0.22);
+    }
+    .hero-card.overdue {
+      background: var(--rose-soft);
+      border-color: var(--rose-border);
+      box-shadow: 0 18px 40px -24px rgba(151, 43, 51, 0.24);
+    }
+    .hero-card.closed {
+      background: var(--closed-soft);
+      border-color: var(--closed-border);
+      box-shadow: 0 12px 28px -20px rgba(42, 17, 48, 0.14);
     }
 
-    /* Status pill & hero typography */
-    .status-row {
+    /* Identity strip */
+    .hero-top {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
+      justify-content: space-between;
+      gap: 12px;
     }
-    .status-pill {
+    .person {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .avatar-disc {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+    }
+    .hero-card.safe .avatar-disc { background: var(--safe-deep); }
+    .hero-card.overdue .avatar-disc { background: var(--red); }
+    .person-meta { min-width: 0; }
+    .person-name {
+      display: block;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .person-sub {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.015em;
-      background: var(--violet-soft);
-      color: var(--violet-text);
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-soft);
+      margin-top: 2px;
     }
-    .status-pill.safe { background: var(--safe-soft); color: var(--safe); }
-    .status-pill.grace { background: var(--amber-soft); color: var(--amber); }
-    .status-pill.overdue { background: var(--rose); color: var(--red); }
-    .status-pill.closed { background: var(--neutral-soft); color: var(--muted); }
-    .sdot {
-      width: 7px;
-      height: 7px;
+
+    /* Solid high-contrast status badge */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--violet);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-badge.safe { background: var(--safe); }
+    .status-badge.grace { background: var(--amber); }
+    .status-badge.overdue { background: var(--red); }
+    .status-badge.closed { background: var(--muted); }
+    .bdot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: currentColor;
+      background: #FFFFFF;
       position: relative;
       flex-shrink: 0;
     }
-    .status-pill.live .sdot::after {
+    .status-badge.live .bdot::after {
       content: '';
       position: absolute;
       inset: -4px;
       border-radius: 50%;
-      background: currentColor;
-      opacity: 0.3;
-      animation: pulse 2.2s ease-out infinite;
+      background: rgba(255, 255, 255, 0.55);
+      animation: pulse 2s ease-out infinite;
     }
     @keyframes pulse {
-      0% { transform: scale(0.75); opacity: 0.42; }
-      100% { transform: scale(2.15); opacity: 0; }
+      0% { transform: scale(0.7); opacity: 0.85; }
+      100% { transform: scale(2.2); opacity: 0; }
     }
-    .meta-chip {
+
+    /* Hero centerpiece clock / headline */
+    .hero-focus {
+      padding: 24px 2px 22px;
+    }
+    .hero-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #5C3D86;
+      margin: 0 0 8px;
+    }
+    .hero-card.safe .hero-kicker { color: var(--safe); }
+    .hero-card.grace .hero-kicker { color: var(--amber); }
+    .hero-card.overdue .hero-kicker { color: var(--red); }
+    .hero-card.closed .hero-kicker { color: var(--muted); }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+    }
+    .hero-clock {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(50px, 14vw, 62px);
+      line-height: 0.98;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      margin: 0;
+    }
+    .hero-headline {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(32px, 8.8vw, 40px);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+      margin: 0;
+      text-wrap: balance;
+    }
+    .eta-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(71, 32, 234, 0.14);
+      color: var(--violet);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 8px rgba(42, 17, 48, 0.05);
     }
-    .meta-chip.warn {
-      background: var(--amber-soft);
-      border-color: var(--amber-border);
-      color: var(--amber);
-    }
+    .hero-card.grace .eta-pill { color: var(--amber); border-color: var(--amber-border); }
+    .hero-card.overdue .eta-pill { color: var(--red); border-color: var(--rose-border); }
+    .hero-card.safe .eta-pill { color: var(--safe); border-color: var(--safe-border); }
 
-    .safe-mark {
-      width: 44px;
-      height: 44px;
+    .hero-caption {
+      margin: 10px 0 0;
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: var(--ink-soft);
+    }
+    .hero-caption strong { color: var(--ink); font-weight: 700; }
+
+    /* Inner white Route Ticket */
+    .ticket {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 18px 18px 16px;
+      border: 1px solid rgba(42, 17, 48, 0.06);
+      box-shadow: 0 4px 18px rgba(42, 17, 48, 0.05);
+    }
+    .track-wrap {
+      position: relative;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .track-base {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        90deg,
+        #DFD3EC 0px,
+        #DFD3EC 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+    .hero-card.safe .track-base { background: #C2E2D1; }
+    .hero-card.grace .track-base { background: #EFD9B6; }
+    .hero-card.overdue .track-base { background: #EDC9CD; }
+    .track-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--violet);
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hero-card.safe .track-fill { background: var(--safe); }
+    .hero-card.grace .track-fill { background: var(--amber); }
+    .hero-card.overdue .track-fill { background: var(--red); }
+    .track-start {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: var(--safe);
+      background: var(--ink);
+      border: 2px solid #FFFFFF;
+      transform: translate(-20%, -50%);
+      box-shadow: 0 1px 4px rgba(42, 17, 48, 0.22);
+      z-index: 2;
+    }
+    .track-end {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid var(--safe);
+      transform: translate(20%, -50%);
+      z-index: 2;
+    }
+    .hero-card.safe .track-end { background: var(--safe); }
+    .track-mover {
+      position: absolute;
+      left: 12%;
+      top: 50%;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--violet);
       color: #FFFFFF;
-      display: inline-flex;
+      border: 3px solid #FFFFFF;
+      display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 14px;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 4px 12px rgba(71, 32, 234, 0.34);
+      transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 3;
     }
-    .hero-title {
-      font-family: 'Playfair Display', Georgia, serif;
-      font-weight: 700;
-      font-size: clamp(32px, 6.2vw, 48px);
-      line-height: 1.06;
-      letter-spacing: -0.036em;
-      margin: 0 0 10px;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-      text-wrap: balance;
-    }
-    .hero-sub {
-      font-size: 15px;
-      line-height: 1.52;
-      color: var(--muted);
-      margin: 0;
-      max-width: 46ch;
-    }
-    .hero-sub strong { color: var(--ink); font-weight: 700; }
+    .hero-card.safe .track-mover { background: var(--safe); box-shadow: 0 4px 12px rgba(22, 114, 98, 0.3); }
+    .hero-card.grace .track-mover { background: var(--amber); box-shadow: 0 4px 12px rgba(140, 78, 11, 0.28); }
+    .hero-card.overdue .track-mover { background: var(--red); box-shadow: 0 4px 12px rgba(151, 43, 51, 0.28); }
 
-    /* Callouts (ETA changed / Overdue guidance) */
-    .callout {
-      margin-top: 16px;
-      border-radius: 16px;
-      padding: 13px 15px;
+    .endpoints {
       display: flex;
+      justify-content: space-between;
       align-items: flex-start;
-      gap: 11px;
-      border: 1px solid var(--line);
-      background: var(--surface);
+      gap: 16px;
     }
-    .callout.eta-shift {
-      background: var(--amber-soft);
-      border-color: var(--amber-border);
-    }
-    .callout.overdue {
-      background: var(--rose);
-      border-color: var(--rose-border);
-    }
-    .callout-icon {
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-    .callout-body { min-width: 0; }
-    .callout-title {
+    .ep { min-width: 0; max-width: 48%; }
+    .ep.right { text-align: right; }
+    .ep-name {
       display: block;
-      font-size: 13.5px;
+      font-size: 14.5px;
       font-weight: 700;
       color: var(--ink);
-      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
     }
-    .callout.eta-shift .callout-title { color: var(--amber); }
-    .callout.overdue .callout-title { color: var(--red); }
-    .callout-text {
+    .ep-time {
       display: block;
-      font-size: 13px;
-      line-height: 1.48;
+      font-size: 12px;
+      font-weight: 500;
       color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
     }
-    .callout.overdue .callout-text { color: #6E2D33; }
+
+    /* Subtle hairline footer built right into hero card */
+    .hero-foot {
+      margin-top: 14px;
+      padding: 12px 4px 0;
+      border-top: 1px solid rgba(42, 17, 48, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      flex-wrap: wrap;
+    }
+    .foot-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .foot-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--violet);
+    }
+
+    /* Check-in progress label */
+    .checkin-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
 
     /* Map card */
     .map-card {
-      background: var(--surface);
+      background: #FFFFFF;
       border: 1px solid var(--line);
-      border-radius: 22px;
+      border-radius: 26px;
       overflow: hidden;
-      box-shadow: 0 10px 28px rgba(48, 19, 51, 0.05);
+      box-shadow: 0 14px 32px -18px rgba(42, 17, 48, 0.14);
     }
     .map-stage {
       position: relative;
       width: 100%;
-      height: 295px;
+      height: 300px;
       background: #F1EAF5;
     }
-    @media (min-width: 860px) {
-      .map-stage { height: 470px; }
+    @media (min-width: 880px) {
+      .map-stage { height: 480px; }
     }
     #map { width: 100%; height: 100%; }
     .map-waiting-overlay {
@@ -593,24 +780,24 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       justify-content: center;
       text-align: center;
       padding: 24px;
-      background: linear-gradient(180deg, rgba(255,249,247,0.88), rgba(244,238,248,0.92));
-      gap: 10px;
+      background: linear-gradient(180deg, rgba(255,249,247,0.9), rgba(242,235,253,0.94));
+      gap: 8px;
       z-index: 450;
     }
     .map-waiting-overlay.partial {
       inset: auto 12px 12px 12px;
-      border-radius: 14px;
+      border-radius: 15px;
       padding: 11px 14px;
       flex-direction: row;
       text-align: left;
-      background: rgba(255, 252, 250, 0.94);
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid var(--line);
       backdrop-filter: blur(8px);
-      box-shadow: 0 6px 18px rgba(48, 19, 51, 0.08);
+      box-shadow: 0 6px 18px rgba(42, 17, 48, 0.08);
     }
     .waiting-dot {
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: var(--violet);
       flex-shrink: 0;
@@ -618,19 +805,10 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     }
     @keyframes softBlink {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.82); }
+      50% { opacity: 0.4; transform: scale(0.8); }
     }
-    .map-waiting-overlay strong {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .map-waiting-overlay span {
-      font-size: 12.5px;
-      line-height: 1.45;
-      color: var(--muted);
-      max-width: 30ch;
-    }
+    .map-waiting-overlay strong { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+    .map-waiting-overlay span { font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 30ch; }
     .recenter-btn {
       position: absolute;
       right: 12px;
@@ -638,7 +816,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       z-index: 500;
       appearance: none;
       border: 1px solid var(--line);
-      background: rgba(255, 252, 250, 0.96);
+      background: rgba(255, 255, 255, 0.96);
       color: var(--ink);
       border-radius: 999px;
       padding: 7px 12px;
@@ -649,9 +827,8 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 4px 12px rgba(48, 19, 51, 0.12);
+      box-shadow: 0 4px 12px rgba(42, 17, 48, 0.12);
     }
-    .recenter-btn:active { opacity: 0.72; }
     .map-bar {
       display: flex;
       align-items: center;
@@ -659,7 +836,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       gap: 12px;
       padding: 13px 16px;
       border-top: 1px solid var(--line);
-      background: var(--surface);
+      background: #FFFFFF;
     }
     .map-bar-meta { min-width: 0; }
     .map-bar-title {
@@ -670,13 +847,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       font-weight: 700;
       color: var(--ink);
     }
-    .map-bar-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--violet);
-      flex-shrink: 0;
-    }
+    .map-bar-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--violet); flex-shrink: 0; }
     .map-bar-dot.stale { background: var(--amber); }
     .map-bar-dot.wait { background: var(--muted); }
     .map-bar-sub {
@@ -691,7 +862,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .map-open {
       text-decoration: none;
       color: var(--violet);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
@@ -701,207 +872,92 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       background: var(--violet-soft);
       white-space: nowrap;
       flex-shrink: 0;
-      transition: opacity 0.15s ease;
     }
-    .map-open:hover { opacity: 0.85; }
 
-    /* Details card — crisp, flat, cohesive rhythm */
-    .details-panel {
+    /* Callouts (ETA shift / Overdue guidance) */
+    .callout {
+      border-radius: 18px;
+      padding: 14px 16px;
       display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    @media (min-width: 860px) {
-      .shell.has-map .details-panel { padding-top: 24px; }
-    }
-    .progress-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 18px 18px 16px;
-    }
-    .rail-bar {
-      position: relative;
-      height: 5px;
-      background: var(--line-soft);
-      border-radius: 999px;
-      overflow: visible;
-    }
-    .rail-fill {
-      position: absolute;
-      top: 0;
-      left: 0;
-      height: 100%;
-      width: 0%;
-      background: var(--violet);
-      border-radius: 999px;
-      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .rail-fill.safe { background: var(--safe); }
-    .rail-fill.grace { background: var(--amber); }
-    .rail-fill.overdue { background: var(--red); }
-    .rail-knob {
-      position: absolute;
-      top: 50%;
-      left: 0%;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: var(--surface);
-      border: 3px solid var(--violet);
-      transform: translate(-50%, -50%);
-      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-      box-shadow: 0 1px 4px rgba(48, 19, 51, 0.14);
-    }
-    .rail-knob.safe { border-color: var(--safe); background: var(--safe); }
-    .rail-knob.grace { border-color: var(--amber); }
-    .rail-knob.overdue { border-color: var(--red); }
-    .rail-endpoints {
-      display: flex;
-      justify-content: space-between;
       align-items: flex-start;
-      gap: 16px;
-      margin-top: 13px;
+      gap: 11px;
+      border: 1px solid var(--line);
+      background: #FFFFFF;
     }
-    .endpoint {
-      min-width: 0;
-      max-width: 48%;
-    }
-    .endpoint.right { text-align: right; }
-    .endpoint small {
-      display: block;
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 2px;
-    }
-    .endpoint b {
-      display: block;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .checkin-meter-head {
+    .callout.eta-shift { background: var(--amber-soft); border-color: var(--amber-border); }
+    .callout.overdue { background: var(--rose-soft); border-color: var(--rose-border); }
+    .callout-icon { flex-shrink: 0; margin-top: 1px; }
+    .callout-title { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 2px; color: var(--ink); }
+    .callout.eta-shift .callout-title { color: var(--amber); }
+    .callout.overdue .callout-title { color: var(--red); }
+    .callout-text { display: block; font-size: 13px; line-height: 1.48; color: var(--muted); }
+    .callout.overdue .callout-text { color: #6E2D33; }
+
+    /* Compact plate & note chips */
+    .meta-strip {
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-    .checkin-meter-head strong {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .checkin-meter-head span {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Flat 3-cell ledger */
-    .ledger {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      padding: 15px 0;
-      gap: 12px;
-    }
-    .ledger-cell { min-width: 0; }
-    .ledger-cell + .ledger-cell {
-      border-left: 1px solid var(--line-soft);
-      padding-left: 13px;
-    }
-    .ledger-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .ledger-val {
-      font-size: 15.5px;
-      font-weight: 700;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Plate & note */
-    .vehicle-row {
+    .plate-card {
+      flex: 1;
+      min-width: 180px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       padding: 12px 15px;
-      background: var(--surface);
+      border-radius: 16px;
+      background: #FFFFFF;
       border: 1px solid var(--line);
-      border-radius: 14px;
-      font-size: 13.5px;
     }
-    .vehicle-label {
-      color: var(--muted);
-      font-weight: 600;
+    .plate-label {
       display: inline-flex;
       align-items: center;
       gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
     }
     .plate {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.08em;
       color: var(--ink);
-      background: var(--paper);
-      border: 1px solid var(--line);
+      background: #FAF6FC;
+      border: 1.5px solid #D9CCE2;
       border-radius: 7px;
-      padding: 3px 9px;
+      padding: 3px 10px;
     }
     .note-card {
       margin: 0;
-      background: var(--surface);
+      background: #FFFFFF;
       border: 1px solid var(--line);
-      border-left: 3px solid var(--violet);
-      border-radius: 14px;
-      padding: 13px 15px;
+      border-left: 3.5px solid var(--violet);
+      border-radius: 16px;
+      padding: 14px 16px;
     }
     .note-card small {
       display: block;
       font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       color: var(--muted);
       margin-bottom: 4px;
     }
-    .note-card p {
-      margin: 0;
-      font-size: 14.5px;
-      line-height: 1.5;
-      color: var(--ink);
-    }
+    .note-card p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
 
-    /* Activity timeline */
-    .timeline-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 18px 18px 16px;
+    /* Open-canvas Activity timeline (NO boxy rectangle!) */
+    .timeline-section {
+      padding: 18px 4px 2px;
+      border-top: 1px solid var(--line);
     }
-    .block-kicker {
+    .kicker {
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       color: var(--muted);
       margin: 0 0 14px;
@@ -909,46 +965,38 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .timeline { display: flex; flex-direction: column; }
     .ev {
       display: grid;
-      grid-template-columns: 16px minmax(0, 1fr) auto;
-      gap: 11px;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      gap: 10px;
       align-items: start;
       padding-bottom: 14px;
       position: relative;
     }
     .ev:last-child { padding-bottom: 0; }
-    .ev-rail {
-      display: flex;
-      justify-content: center;
-      padding-top: 6px;
-    }
+    .ev-rail { display: flex; justify-content: center; padding-top: 5px; }
     .ev-dot {
-      width: 7px;
-      height: 7px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: var(--violet);
+      box-shadow: 0 0 0 3px #EFE7FB;
       flex-shrink: 0;
     }
-    .ev-dot.arrived { background: var(--safe); }
-    .ev-dot.overdue { background: var(--red); }
-    .ev-dot.eta { background: var(--amber); }
-    .ev-dot.neutral { background: var(--muted); }
+    .ev-dot.arrived { background: var(--safe); box-shadow: 0 0 0 3px #E2F3EA; }
+    .ev-dot.overdue { background: var(--red); box-shadow: 0 0 0 3px #F8E3E5; }
+    .ev-dot.eta { background: var(--amber); box-shadow: 0 0 0 3px #FAEDD8; }
+    .ev-dot.neutral { background: var(--muted); box-shadow: 0 0 0 3px #EFE9F2; }
     .ev-stem {
       position: absolute;
-      left: 7.5px;
-      top: 16px;
+      left: 8.5px;
+      top: 17px;
       bottom: -2px;
-      width: 1px;
-      background: var(--line);
+      width: 1.5px;
+      background: #E7DCEB;
     }
     .ev:last-child .ev-stem { display: none; }
-    .ev-label {
-      font-size: 13.5px;
-      font-weight: 500;
-      color: var(--ink);
-      line-height: 1.38;
-    }
+    .ev-label { font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.35; }
     .ev-time {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
@@ -956,37 +1004,24 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       padding-top: 1px;
     }
 
-    /* Updates-only quiet note */
-    .privacy-note {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 11px 14px;
-      border-radius: 13px;
-      background: #F6F0F9;
-      color: var(--muted);
-      font-size: 12.5px;
-      line-height: 1.45;
-    }
-    .privacy-note svg { flex-shrink: 0; color: var(--violet); }
-
     /* Footer */
     .footer {
-      margin-top: 30px;
-      padding-top: 16px;
+      margin-top: 26px;
+      padding-top: 14px;
       border-top: 1px solid var(--line);
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
-      gap: 8px 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 14px;
       font-size: 12px;
       color: var(--muted);
     }
     .footer .offline-warn { color: var(--amber); font-weight: 600; }
     .hidden { display: none !important; }
 
-    /* Leaflet styling tuned to Halo */
-    .leaflet-tile-pane { filter: saturate(0.72) contrast(0.96) brightness(1.01); }
+    /* Leaflet Halo styling */
+    .leaflet-tile-pane { filter: saturate(0.74) contrast(0.96) brightness(1.01); }
     .sender-pin {
       width: 34px;
       height: 34px;
@@ -1011,17 +1046,14 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       border: 2px solid rgba(71, 32, 234, 0.34);
       animation: pinPulse 2.2s ease-out infinite;
     }
-    .sender-pin.stale {
-      background: #8C4E0B;
-      box-shadow: 0 4px 12px rgba(140, 78, 11, 0.35);
-    }
+    .sender-pin.stale { background: #8C4E0B; box-shadow: 0 4px 12px rgba(140, 78, 11, 0.35); }
     .sender-pin.stale::after { animation: none; opacity: 0; }
     @keyframes pinPulse {
       0% { transform: scale(0.72); opacity: 0.72; }
       100% { transform: scale(1.65); opacity: 0; }
     }
     .halo-tip {
-      background: rgba(48, 19, 51, 0.92);
+      background: rgba(42, 17, 48, 0.92);
       border: none;
       border-radius: 8px;
       color: #FFFFFF;
@@ -1029,87 +1061,143 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       font-size: 11px;
       font-weight: 600;
       padding: 4px 8px;
-      box-shadow: 0 4px 10px rgba(48, 19, 51, 0.16);
+      box-shadow: 0 4px 10px rgba(42, 17, 48, 0.16);
     }
     .halo-tip::before { display: none; }
-
-    @media (max-width: 420px) {
-      .brand-divider, .brand-tag { display: none; }
-      .ledger { gap: 8px; }
-      .ledger-cell + .ledger-cell { padding-left: 10px; }
-      .ledger-val { font-size: 14.5px; }
-      .pill-btn { padding: 0 11px; font-size: 12px; }
-    }
   </style>
 </head>
 <body>
   <div id="shell" class="shell">
     <header class="topbar">
-      <div class="brand-group">
-        <span class="brand">halo<span class="dot">.</span></span>
-        <span class="brand-divider" aria-hidden="true"></span>
-        <span id="brand-tag" class="brand-tag">Trip update</span>
-      </div>
+      <span class="brand">halo<span class="dot">.</span></span>
       <div class="topbar-actions">
-        <button id="copy-btn" class="pill-btn" type="button" aria-label="Copy share link">
-          <svg id="copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="copy-btn" class="icon-btn" type="button" aria-label="Copy link" title="Copy link">
+          <svg id="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 9h10v11H9zM5 15H4V4h11v1"/>
           </svg>
-          <span id="copy-label">Copy</span>
         </button>
-        <button id="refresh-btn" class="pill-btn" type="button" aria-label="Refresh trip status">
-          <svg id="refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh status" title="Refresh status">
+          <svg id="refresh-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/>
           </svg>
-          <span>Refresh</span>
         </button>
       </div>
     </header>
 
     <main class="layout">
-      <section class="area-head">
-        <div class="status-row">
-          <div id="status-pill" class="status-pill live">
-            <span class="sdot" aria-hidden="true"></span>
-            <span id="status-text">Live</span>
+      <div class="main-col">
+        <!-- Signature Halo Boarding-Pass Hero -->
+        <section id="hero-card" class="hero-card">
+          <div class="hero-top">
+            <div class="person">
+              <div id="avatar-disc" class="avatar-disc" aria-hidden="true">H</div>
+              <div class="person-meta">
+                <span id="person-name" class="person-name">—</span>
+                <span id="person-sub" class="person-sub">Trip update</span>
+              </div>
+            </div>
+            <div id="status-badge" class="status-badge live">
+              <span id="badge-dot" class="bdot" aria-hidden="true"></span>
+              <span id="status-text">On the way</span>
+            </div>
           </div>
-          <span id="mode-chip" class="meta-chip hidden"></span>
-          <span id="distance-chip" class="meta-chip hidden"></span>
-          <span id="stale-chip" class="meta-chip warn hidden">Signal delayed</span>
-        </div>
 
-        <div id="safe-mark" class="safe-mark hidden" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-        </div>
+          <div class="hero-focus">
+            <p id="hero-kicker" class="hero-kicker">Expected arrival</p>
+            <div id="clock-row" class="clock-row">
+              <h1 id="hero-clock" class="hero-clock">—</h1>
+              <span id="eta-pill" class="eta-pill hidden"></span>
+            </div>
+            <h1 id="hero-headline" class="hero-headline hidden">—</h1>
+            <p id="hero-caption" class="hero-caption">Checking the latest status…</p>
+          </div>
 
-        <h1 id="headline" class="hero-title">—</h1>
-        <p id="sub" class="hero-sub">Checking the latest status…</p>
+          <div id="ticket" class="ticket">
+            <div class="track-wrap">
+              <div class="track-base">
+                <div id="track-fill" class="track-fill"></div>
+              </div>
+              <span class="track-start" aria-hidden="true"></span>
+              <div id="track-mover" class="track-mover" aria-hidden="true"></div>
+              <span class="track-end" aria-hidden="true"></span>
+            </div>
+            <div id="endpoints" class="endpoints">
+              <div class="ep">
+                <span id="lbl-origin" class="ep-name">Start</span>
+                <span id="time-origin" class="ep-time">—</span>
+              </div>
+              <div class="ep right">
+                <span id="lbl-dest" class="ep-name">Destination</span>
+                <span id="time-dest" class="ep-time">—</span>
+              </div>
+            </div>
+            <div id="checkin-row" class="checkin-row hidden">
+              <span id="checkin-start">Started —</span>
+              <span id="checkin-due">Due —</span>
+            </div>
+          </div>
 
+          <div id="hero-foot" class="hero-foot">
+            <span class="foot-item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></svg>
+              <span id="foot-deadline">Deadline —</span>
+            </span>
+            <span id="foot-privacy" class="foot-item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+              <span id="foot-privacy-label">Location private</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- Dynamic Alerts -->
         <div id="eta-callout" class="callout eta-shift hidden">
           <svg class="callout-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C4E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></svg>
-          <div class="callout-body">
-            <span id="eta-callout-title" class="callout-title">Arrival time updated</span>
+          <div>
+            <span id="eta-callout-title" class="callout-title">Time updated</span>
             <span id="eta-callout-text" class="callout-text"></span>
           </div>
         </div>
 
         <div id="overdue-callout" class="callout overdue hidden">
           <svg class="callout-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#972B33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19zM12 9v4m0 3h.01"/></svg>
-          <div class="callout-body">
+          <div>
             <span id="overdue-title" class="callout-title">Try reaching out directly</span>
             <span id="overdue-text" class="callout-text"></span>
           </div>
         </div>
-      </section>
 
-      <aside id="map-section" class="area-map hidden">
+        <!-- Optional Vehicle / Note -->
+        <div id="vehicle-row" class="meta-strip hidden">
+          <div class="plate-card">
+            <span class="plate-label">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M5 16v2m14-2v2M7 13.5h.01M17 13.5h.01"/></svg>
+              Vehicle
+            </span>
+            <span id="plate-val" class="plate"></span>
+          </div>
+        </div>
+
+        <figure id="note-card" class="note-card hidden">
+          <small id="note-kicker">Note</small>
+          <p id="note-text"></p>
+        </figure>
+
+        <!-- Open-canvas Activity timeline -->
+        <section id="timeline-section" class="timeline-section hidden">
+          <h2 class="kicker">Activity</h2>
+          <div id="timeline" class="timeline"></div>
+        </section>
+      </div>
+
+      <!-- Interactive Map Column (only shown when live GPS is enabled) -->
+      <aside id="map-col" class="map-col hidden">
         <div class="map-card">
           <div class="map-stage">
             <div id="map"></div>
             <div id="map-waiting" class="map-waiting-overlay hidden">
               <span class="waiting-dot" aria-hidden="true"></span>
               <strong id="wait-title">Waiting for GPS signal</strong>
-              <span id="wait-sub">Live location is enabled for this link. The map will update as soon as a reading arrives.</span>
+              <span id="wait-sub">The live pin will appear as soon as a reading arrives.</span>
             </div>
             <button id="recenter-btn" class="recenter-btn hidden" type="button">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4m0 12v4M2 12h4m12 0h4m-2 0a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 10v4m-2-2h4"/></svg>
@@ -1131,74 +1219,11 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           </div>
         </div>
       </aside>
-
-      <section class="area-details">
-        <div class="details-panel">
-          <div id="progress-card" class="progress-card">
-            <div id="checkin-meter-head" class="checkin-meter-head hidden">
-              <strong>Check-in window</strong>
-              <span id="checkin-meter-pct">—</span>
-            </div>
-            <div class="rail-bar">
-              <div id="rail-fill" class="rail-fill"></div>
-              <div id="rail-knob" class="rail-knob"></div>
-            </div>
-            <div id="rail-endpoints" class="rail-endpoints">
-              <div class="endpoint">
-                <small>From</small>
-                <b id="lbl-origin">Start</b>
-              </div>
-              <div class="endpoint right">
-                <small>To</small>
-                <b id="lbl-dest">Destination</b>
-              </div>
-            </div>
-          </div>
-
-          <div class="ledger">
-            <div class="ledger-cell">
-              <div id="first-label" class="ledger-label">Departed</div>
-              <div id="started" class="ledger-val">—</div>
-            </div>
-            <div class="ledger-cell">
-              <div id="second-label" class="ledger-label">Expected</div>
-              <div id="eta" class="ledger-val">—</div>
-            </div>
-            <div class="ledger-cell">
-              <div id="third-label" class="ledger-label">Deadline</div>
-              <div id="third-val" class="ledger-val">—</div>
-            </div>
-          </div>
-
-          <div id="vehicle-row" class="vehicle-row hidden">
-            <span class="vehicle-label">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M5 16v2m14-2v2M7 13.5h.01M17 13.5h.01"/></svg>
-              Vehicle plate
-            </span>
-            <span id="plate-val" class="plate"></span>
-          </div>
-
-          <figure id="note-card" class="note-card hidden">
-            <small id="note-kicker">Note</small>
-            <p id="note-text"></p>
-          </figure>
-
-          <div id="privacy-note" class="privacy-note hidden">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
-            <span id="privacy-note-text">Live GPS stays private on this link. Status updates arrive automatically.</span>
-          </div>
-
-          <div id="timeline-card" class="timeline-card hidden">
-            <h2 class="block-kicker">Activity</h2>
-            <div id="timeline" class="timeline"></div>
-          </div>
-        </div>
-      </section>
     </main>
 
     <footer class="footer">
-      <span id="updated-row">No app required · Auto-updates every 15s</span>
-      <span id="footer-right">Link expires automatically when the trip ends.</span>
+      <span id="updated-row">Auto-updates every 15s</span>
+      <span id="footer-right">Closes automatically on arrival</span>
     </footer>
   </div>
 
@@ -1210,6 +1235,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     let pollFailed = false;
     let pollTimer = null;
     let tickTimer = null;
+    let footerTimer = null;
     let mapInstance = null;
     let liveMarker = null;
     let originMarker = null;
@@ -1220,9 +1246,20 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     let isProgrammaticMove = false;
     let lastBoundsPts = [];
     let forceClosed = false;
-    let footerTimer = null;
 
     const STALE_GPS_MS = 180000;
+
+    const MODE_ICONS = {
+      cab: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M5 16v2m14-2v2"/></svg>',
+      drive: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M5 16v2m14-2v2"/></svg>',
+      transit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5Zm0 6h12M8 21l2-4m6 4-2-4"/></svg>',
+      walk: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="5" r="2"/><path d="m10 21 2-6 3 2v4M9 11l3-2 3 2 2 3M12 9v6"/></svg>',
+      check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>',
+      dot: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m0-14 6 6m-6-6-6 6"/></svg>',
+    };
+
+    const COPY_ICON = '<path d="M9 9h10v11H9zM5 15H4V4h11v1"/>';
+    const CHECK_ICON = '<path d="m5 12 4 4L19 6"/>';
 
     function fmtTime(iso) {
       if (!iso) return '—';
@@ -1300,7 +1337,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
 
     function updateMap(data, isClosed) {
       const shell = document.getElementById('shell');
-      const mapSection = document.getElementById('map-section');
+      const mapCol = document.getElementById('map-col');
       const waitEl = document.getElementById('map-waiting');
       const waitTitle = document.getElementById('wait-title');
       const waitSub = document.getElementById('wait-sub');
@@ -1308,20 +1345,16 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       const mapBarDot = document.getElementById('map-bar-dot');
       const mapBarLabel = document.getElementById('map-bar-label');
       const mapUpdated = document.getElementById('map-updated');
-      const distChip = document.getElementById('distance-chip');
-      const staleChip = document.getElementById('stale-chip');
 
       if (isClosed || !data.include_location) {
         clearMap();
-        mapSection.classList.add('hidden');
+        mapCol.classList.add('hidden');
         shell.classList.remove('has-map');
-        distChip.classList.add('hidden');
-        staleChip.classList.add('hidden');
-        return;
+        return null;
       }
 
       shell.classList.add('has-map');
-      mapSection.classList.remove('hidden');
+      mapCol.classList.remove('hidden');
 
       const loc = data.location;
       const hasLive = Boolean(loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number');
@@ -1330,16 +1363,14 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       const hasAnyRoute = Boolean(oCoords || dCoords);
 
       if (!hasLive) {
-        distChip.classList.add('hidden');
-        staleChip.classList.add('hidden');
         mapLink.classList.add('hidden');
         mapBarDot.className = 'map-bar-dot wait';
         mapBarLabel.textContent = 'Waiting for GPS';
         mapUpdated.textContent = 'No location fix yet';
         waitTitle.textContent = `Waiting for ${data.first_name}’s GPS`;
         waitSub.textContent = hasAnyRoute
-          ? 'Live pin appears here once a GPS update arrives.'
-          : 'Live location is enabled. The map will appear once the first reading arrives.';
+          ? 'Live pin appears once a GPS reading arrives.'
+          : 'Live location is on. Map updates automatically.';
 
         if (hasAnyRoute && typeof L !== 'undefined') {
           const pts = [];
@@ -1348,7 +1379,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           ensureMap(pts[0]);
           if (oCoords && !originMarker) {
             originMarker = L.circleMarker([oCoords.latitude, oCoords.longitude], {
-              radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#6E5B72', fillOpacity: 1,
+              radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#2A1130', fillOpacity: 1,
             }).bindTooltip(data.origin_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
           }
           if (dCoords && !destMarker) {
@@ -1357,7 +1388,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
             }).bindTooltip(data.destination_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
           }
           if (pts.length === 2 && !remainingLine) {
-            remainingLine = L.polyline(pts, { color: '#4720EA', weight: 2.5, opacity: 0.55, dashArray: '6 8' }).addTo(mapInstance);
+            remainingLine = L.polyline(pts, { color: '#4720EA', weight: 2.5, opacity: 0.5, dashArray: '6 8' }).addTo(mapInstance);
           }
           lastBoundsPts = pts;
           waitEl.className = 'map-waiting-overlay partial';
@@ -1365,77 +1396,70 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         } else {
           waitEl.className = 'map-waiting-overlay';
         }
-        return;
+        return null;
       }
 
       const lat = loc.latitude;
       const lng = loc.longitude;
       const capturedMs = loc.captured_at ? Date.parse(loc.captured_at) : NaN;
       const isStale = Number.isFinite(capturedMs) && (Date.now() - capturedMs > STALE_GPS_MS);
+      const distLabel = dCoords ? fmtDistance(lat, lng, dCoords.latitude, dCoords.longitude) : null;
 
       waitEl.classList.add('hidden');
       mapLink.classList.remove('hidden');
       mapLink.href = `https://maps.google.com/?q=${lat},${lng}`;
       mapBarDot.className = isStale ? 'map-bar-dot stale' : 'map-bar-dot';
-      mapBarLabel.textContent = isStale ? 'Last known location' : 'Live location';
+      mapBarLabel.textContent = isStale ? 'Signal delayed' : distLabel ? `Live · ${distLabel}` : 'Live location';
       mapUpdated.textContent = Number.isFinite(capturedMs)
         ? `Updated ${fmtTime(loc.captured_at)} · ${fmtAgo(capturedMs)}`
         : 'Live pin active';
-      staleChip.classList.toggle('hidden', !isStale);
 
-      if (dCoords) {
-        distChip.textContent = fmtDistance(lat, lng, dCoords.latitude, dCoords.longitude);
-        distChip.classList.remove('hidden');
-      } else {
-        distChip.classList.add('hidden');
-      }
-
-      if (typeof L === 'undefined') return;
-      ensureMap([lat, lng]);
-
-      const pinHtml = `<div class="sender-pin${isStale ? ' stale' : ''}">${esc(data.initial || 'H')}</div>`;
-      if (!liveMarker) {
-        liveMarker = L.marker([lat, lng], {
-          icon: L.divIcon({ className: '', html: pinHtml, iconSize: [34, 34], iconAnchor: [17, 17] }),
-          zIndexOffset: 600,
-        }).addTo(mapInstance);
-      } else {
-        liveMarker.setLatLng([lat, lng]);
-        liveMarker.setIcon(L.divIcon({ className: '', html: pinHtml, iconSize: [34, 34], iconAnchor: [17, 17] }));
-      }
-
-      const pts = [[lat, lng]];
-      if (oCoords) {
-        const o = [oCoords.latitude, oCoords.longitude];
-        pts.push(o);
-        if (!originMarker) {
-          originMarker = L.circleMarker(o, {
-            radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#6E5B72', fillOpacity: 1,
-          }).bindTooltip(data.origin_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
-        }
-        if (!travelledLine) {
-          travelledLine = L.polyline([o, [lat, lng]], { color: '#4720EA', weight: 3.5, opacity: 0.82 }).addTo(mapInstance);
+      if (typeof L !== 'undefined') {
+        ensureMap([lat, lng]);
+        const pinHtml = `<div class="sender-pin${isStale ? ' stale' : ''}">${esc(data.initial || 'H')}</div>`;
+        if (!liveMarker) {
+          liveMarker = L.marker([lat, lng], {
+            icon: L.divIcon({ className: '', html: pinHtml, iconSize: [34, 34], iconAnchor: [17, 17] }),
+            zIndexOffset: 600,
+          }).addTo(mapInstance);
         } else {
-          travelledLine.setLatLngs([o, [lat, lng]]);
+          liveMarker.setLatLng([lat, lng]);
+          liveMarker.setIcon(L.divIcon({ className: '', html: pinHtml, iconSize: [34, 34], iconAnchor: [17, 17] }));
         }
-      }
-      if (dCoords) {
-        const d = [dCoords.latitude, dCoords.longitude];
-        pts.push(d);
-        if (!destMarker) {
-          destMarker = L.circleMarker(d, {
-            radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1,
-          }).bindTooltip(data.destination_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
-        }
-        if (!remainingLine) {
-          remainingLine = L.polyline([[lat, lng], d], { color: '#167262', weight: 2.5, opacity: 0.65, dashArray: '6 8' }).addTo(mapInstance);
-        } else {
-          remainingLine.setLatLngs([[lat, lng], d]);
-        }
-      }
 
-      lastBoundsPts = pts;
-      if (!userMovedMap) setTimeout(fitMapToBounds, 30);
+        const pts = [[lat, lng]];
+        if (oCoords) {
+          const o = [oCoords.latitude, oCoords.longitude];
+          pts.push(o);
+          if (!originMarker) {
+            originMarker = L.circleMarker(o, {
+              radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#2A1130', fillOpacity: 1,
+            }).bindTooltip(data.origin_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
+          }
+          if (!travelledLine) {
+            travelledLine = L.polyline([o, [lat, lng]], { color: '#4720EA', weight: 3.5, opacity: 0.85 }).addTo(mapInstance);
+          } else {
+            travelledLine.setLatLngs([o, [lat, lng]]);
+          }
+        }
+        if (dCoords) {
+          const d = [dCoords.latitude, dCoords.longitude];
+          pts.push(d);
+          if (!destMarker) {
+            destMarker = L.circleMarker(d, {
+              radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1,
+            }).bindTooltip(data.destination_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
+          }
+          if (!remainingLine) {
+            remainingLine = L.polyline([[lat, lng], d], { color: '#167262', weight: 2.5, opacity: 0.65, dashArray: '6 8' }).addTo(mapInstance);
+          } else {
+            remainingLine.setLatLngs([[lat, lng], d]);
+          }
+        }
+        lastBoundsPts = pts;
+        if (!userMovedMap) setTimeout(fitMapToBounds, 30);
+      }
+      return { isStale, distLabel };
     }
 
     function updateFooter() {
@@ -1447,11 +1471,11 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       }
       if (pollFailed) {
         row.className = 'offline-warn';
-        row.textContent = `Connection lost · showing update from ${fmtAgo(lastFetchedAt)}`;
+        row.textContent = `Offline · last update ${fmtAgo(lastFetchedAt)}`;
         return;
       }
       row.className = '';
-      row.textContent = `Updated ${fmtAgo(lastFetchedAt)} · Auto-refreshes every 15s`;
+      row.textContent = `Updated ${fmtAgo(lastFetchedAt)} · Auto-refreshes`;
     }
 
     function render(data) {
@@ -1459,97 +1483,108 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       const isArrived = !isClosed && data.status === 'arrived';
       const isCheckin = Boolean(data.is_checkin);
 
-      const brandTag = document.getElementById('brand-tag');
-      const statusPill = document.getElementById('status-pill');
+      const heroCard = document.getElementById('hero-card');
+      const avatarDisc = document.getElementById('avatar-disc');
+      const personName = document.getElementById('person-name');
+      const personSub = document.getElementById('person-sub');
+      const statusBadge = document.getElementById('status-badge');
       const statusText = document.getElementById('status-text');
-      const modeChip = document.getElementById('mode-chip');
-      const safeMark = document.getElementById('safe-mark');
-      const headline = document.getElementById('headline');
-      const sub = document.getElementById('sub');
+      const heroKicker = document.getElementById('hero-kicker');
+      const clockRow = document.getElementById('clock-row');
+      const heroClock = document.getElementById('hero-clock');
+      const etaPill = document.getElementById('eta-pill');
+      const heroHeadline = document.getElementById('hero-headline');
+      const heroCaption = document.getElementById('hero-caption');
+      const ticket = document.getElementById('ticket');
+      const trackFill = document.getElementById('track-fill');
+      const trackMover = document.getElementById('track-mover');
+      const endpoints = document.getElementById('endpoints');
+      const checkinRow = document.getElementById('checkin-row');
+      const heroFoot = document.getElementById('hero-foot');
+      const footDeadline = document.getElementById('foot-deadline');
+      const footPrivacy = document.getElementById('foot-privacy');
       const etaCallout = document.getElementById('eta-callout');
       const overdueCallout = document.getElementById('overdue-callout');
-      const progressCard = document.getElementById('progress-card');
-      const checkinHead = document.getElementById('checkin-meter-head');
-      const railEndpoints = document.getElementById('rail-endpoints');
-      const railFill = document.getElementById('rail-fill');
-      const railKnob = document.getElementById('rail-knob');
       const vehicleRow = document.getElementById('vehicle-row');
       const noteCard = document.getElementById('note-card');
-      const privacyNote = document.getElementById('privacy-note');
-      const timelineCard = document.getElementById('timeline-card');
+      const timelineSection = document.getElementById('timeline-section');
       const timeline = document.getElementById('timeline');
       const footerRight = document.getElementById('footer-right');
       const copyBtn = document.getElementById('copy-btn');
       const refreshBtn = document.getElementById('refresh-btn');
 
-      brandTag.textContent = isCheckin
+      const mapMeta = updateMap(data, isClosed || isArrived);
+
+      avatarDisc.textContent = data.initial || 'H';
+      personName.textContent = data.first_name;
+      const modeText = data.travel_mode_label || '';
+      personSub.textContent = isCheckin
         ? 'Safety check-in'
-        : data.include_location && !isClosed
-          ? 'Live trip'
-          : 'Trip update';
-
-      if (!isCheckin && data.travel_mode_label && !isClosed) {
-        modeChip.textContent = data.travel_mode_label;
-        modeChip.classList.remove('hidden');
-      } else {
-        modeChip.classList.add('hidden');
-      }
-
-      document.getElementById('first-label').textContent = 'Started';
-      document.getElementById('second-label').textContent = isCheckin ? 'Due' : 'Expected';
-      document.getElementById('third-label').textContent = 'Deadline';
-      document.getElementById('started').textContent = fmtTime(data.started_at);
-      document.getElementById('eta').textContent = fmtTime(data.expected_arrival_at);
-      document.getElementById('third-val').textContent = fmtTime(data.alert_at);
-
-      document.getElementById('lbl-origin').textContent = data.origin_label;
-      document.getElementById('lbl-dest').textContent = data.destination_label;
+        : modeText
+          ? `${modeText} · Shared via Halo`
+          : 'Shared via Halo';
 
       const startMs = Date.parse(data.started_at);
       const dueMs = Date.parse(data.expected_arrival_at);
       const alertMs = Date.parse(data.alert_at);
       const now = Date.now();
       const totalSpan = Math.max(1, dueMs - startMs);
-      const livePct = isArrived ? 100 : Math.max(4, Math.min(100, Math.round(((now - startMs) / totalSpan) * 100)));
-      railFill.style.width = `${livePct}%`;
-      railKnob.style.left = `${livePct}%`;
-
-      if (isCheckin) {
-        checkinHead.classList.remove('hidden');
-        railEndpoints.classList.add('hidden');
-        const minsLeft = Math.max(0, Math.ceil((dueMs - now) / 60000));
-        document.getElementById('checkin-meter-pct').textContent = isArrived
-          ? 'Checked in'
-          : now >= dueMs
-            ? 'Deadline window'
-            : `${minsLeft} min left`;
-      } else {
-        checkinHead.classList.add('hidden');
-        railEndpoints.classList.remove('hidden');
-      }
+      const rawPct = isArrived ? 100 : Math.max(0, Math.min(100, Math.round(((now - startMs) / totalSpan) * 100)));
+      const moverPct = isArrived ? 94 : Math.max(10, Math.min(90, rawPct));
+      trackFill.style.width = `${moverPct}%`;
+      trackMover.style.left = `${moverPct}%`;
+      trackMover.innerHTML = isArrived
+        ? MODE_ICONS.check
+        : (MODE_ICONS[data.travel_mode] || MODE_ICONS.dot);
 
       const etaClock = fmtTime(data.expected_arrival_at);
+      const startClock = fmtTime(data.started_at);
       const alertClock = fmtTime(data.alert_at);
       const minsLeft = Math.max(0, Math.ceil((dueMs - now) / 60000));
       const events = Array.isArray(data.events) ? data.events : [];
       const latestEtaEvent = [...events].reverse().find(ev => ev.kind === 'eta_updated');
 
+      document.getElementById('lbl-origin').textContent = data.origin_label;
+      document.getElementById('lbl-dest').textContent = data.destination_label;
+      document.getElementById('time-origin').textContent = startClock;
+      document.getElementById('time-dest').textContent = isArrived
+        ? `Arrived ${fmtTime(data.closed_at || data.expected_arrival_at)}`
+        : etaClock;
+      document.getElementById('checkin-start').textContent = `Started ${startClock}`;
+      document.getElementById('checkin-due').textContent = `Deadline ${alertClock}`;
+      footDeadline.textContent = `Deadline ${alertClock}`;
+
+      if (data.include_location && !isClosed && !isArrived) {
+        const privacyText = mapMeta && mapMeta.isStale ? 'GPS delayed' : 'Live GPS on';
+        footPrivacy.innerHTML = '<span class="foot-dot" aria-hidden="true"></span><span>' + esc(privacyText) + '</span>';
+      } else {
+        footPrivacy.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><span>Location private</span>';
+      }
+
+      if (isCheckin) {
+        endpoints.classList.add('hidden');
+        checkinRow.classList.remove('hidden');
+      } else {
+        endpoints.classList.remove('hidden');
+        checkinRow.classList.add('hidden');
+      }
+
       if (isArrived) {
         document.title = `${data.first_name} arrived safe — halo.`;
-        statusPill.className = 'status-pill safe';
-        statusText.textContent = isCheckin ? 'Checked in safe' : 'Arrived safe';
-        safeMark.classList.remove('hidden');
-        headline.textContent = `${data.first_name} ${isCheckin ? 'checked in safe.' : 'arrived safe.'}`;
-        sub.innerHTML = isCheckin
-          ? `Confirmed safe at <strong>${fmtTime(data.closed_at || data.expected_arrival_at)}</strong>.`
-          : `Checked in at <strong>${fmtTime(data.closed_at || data.expected_arrival_at)}</strong> at ${esc(data.destination_label)}.`;
-        railFill.className = 'rail-fill safe';
-        railKnob.className = 'rail-knob safe';
+        heroCard.className = 'hero-card safe';
+        statusBadge.className = 'status-badge safe';
+        statusText.textContent = 'Safe';
+        heroKicker.textContent = isCheckin ? 'Confirmed safe' : `Arrived at ${data.destination_label}`;
+        clockRow.classList.add('hidden');
+        heroHeadline.classList.remove('hidden');
+        heroHeadline.textContent = `${data.first_name} ${isCheckin ? 'checked in safe.' : 'arrived safe.'}`;
+        heroCaption.innerHTML = `Confirmed at <strong>${fmtTime(data.closed_at || data.expected_arrival_at)}</strong>.`;
+        ticket.classList.remove('hidden');
+        heroFoot.classList.remove('hidden');
+        footDeadline.textContent = 'Completed';
         etaCallout.classList.add('hidden');
         overdueCallout.classList.add('hidden');
-        privacyNote.classList.remove('hidden');
-        document.getElementById('privacy-note-text').textContent = 'Live updates and location closed automatically once they arrived safe.';
-        footerRight.textContent = 'This Halo link is now closed.';
+        footerRight.textContent = 'This link is now closed';
         refreshBtn.classList.add('hidden');
         copyBtn.classList.add('hidden');
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -1557,87 +1592,92 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         if (footerTimer) { clearInterval(footerTimer); footerTimer = null; }
       } else if (isClosed) {
         document.title = 'halo. — Link closed';
-        statusPill.className = 'status-pill closed';
+        heroCard.className = 'hero-card closed';
+        statusBadge.className = 'status-badge closed';
         statusText.textContent = 'Closed';
-        safeMark.classList.add('hidden');
-        headline.textContent = 'This link has closed.';
-        sub.textContent = 'For privacy, live updates and location data are no longer available.';
-        progressCard.classList.add('hidden');
+        heroKicker.textContent = 'Privacy';
+        clockRow.classList.add('hidden');
+        heroHeadline.classList.remove('hidden');
+        heroHeadline.textContent = 'This link has closed.';
+        heroCaption.textContent = 'Live updates and location data are no longer available.';
+        ticket.classList.add('hidden');
+        heroFoot.classList.add('hidden');
         etaCallout.classList.add('hidden');
         overdueCallout.classList.add('hidden');
         vehicleRow.classList.add('hidden');
         noteCard.classList.add('hidden');
-        privacyNote.classList.add('hidden');
-        timelineCard.classList.add('hidden');
-        footerRight.textContent = 'No location data is stored on this page.';
+        timelineSection.classList.add('hidden');
+        footerRight.textContent = 'No location data stored';
         refreshBtn.classList.add('hidden');
         copyBtn.classList.add('hidden');
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
         if (footerTimer) { clearInterval(footerTimer); footerTimer = null; }
-        updateMap(data, true);
         updateFooter();
         return;
       } else {
-        safeMark.classList.add('hidden');
-        progressCard.classList.remove('hidden');
+        ticket.classList.remove('hidden');
+        heroFoot.classList.remove('hidden');
         refreshBtn.classList.remove('hidden');
         copyBtn.classList.remove('hidden');
+        footerRight.textContent = 'Closes automatically on arrival';
 
         if (data.status === 'overdue' || now >= alertMs) {
           document.title = `Overdue — ${data.first_name} · halo.`;
-          statusPill.className = 'status-pill overdue live';
+          heroCard.className = 'hero-card overdue';
+          statusBadge.className = 'status-badge overdue live';
           statusText.textContent = 'Overdue';
-          headline.textContent = 'Check-in overdue.';
-          sub.innerHTML = `${esc(data.first_name)} hasn’t checked in yet. Expected time was <strong>${etaClock}</strong>.`;
-          railFill.className = 'rail-fill overdue';
-          railKnob.className = 'rail-knob overdue';
+          heroKicker.textContent = 'Check-in missed';
+          clockRow.classList.add('hidden');
+          heroHeadline.classList.remove('hidden');
+          heroHeadline.textContent = 'Check-in overdue.';
+          heroCaption.innerHTML = `Expected <strong>${etaClock}</strong> · deadline passed <strong>${alertClock}</strong>.`;
           overdueCallout.classList.remove('hidden');
           document.getElementById('overdue-title').textContent = `Try reaching ${data.first_name} directly`;
-          document.getElementById('overdue-text').textContent = `The check-in deadline passed at ${alertClock}. Consider calling or messaging them to confirm they’re okay.`;
+          document.getElementById('overdue-text').textContent = `Consider calling or messaging them to confirm they’re okay.`;
         } else if (now >= dueMs) {
           document.title = `Arriving shortly — ${data.first_name} · halo.`;
-          statusPill.className = 'status-pill grace live';
-          statusText.textContent = 'Grace period';
-          headline.textContent = isCheckin ? 'Check-in due now.' : 'Arriving shortly.';
-          sub.innerHTML = `Expected at <strong>${etaClock}</strong>. Deadline is <strong>${alertClock}</strong>.`;
-          railFill.className = 'rail-fill grace';
-          railKnob.className = 'rail-knob grace';
+          heroCard.className = 'hero-card grace';
+          statusBadge.className = 'status-badge grace live';
+          statusText.textContent = 'Due now';
+          heroKicker.textContent = isCheckin ? 'Grace window' : `Arriving at ${data.destination_label}`;
+          clockRow.classList.remove('hidden');
+          heroHeadline.classList.add('hidden');
+          heroClock.textContent = etaClock;
+          etaPill.classList.remove('hidden');
+          etaPill.textContent = 'Grace period';
+          heroCaption.innerHTML = `Waiting for <strong>${esc(data.first_name)}</strong> to confirm safe by <strong>${alertClock}</strong>.`;
           overdueCallout.classList.add('hidden');
         } else {
           document.title = isCheckin
             ? `${data.first_name}’s check-in · halo.`
             : `${data.first_name} to ${data.destination_label} · halo.`;
-          statusPill.className = 'status-pill live';
-          statusText.textContent = isCheckin ? 'Check-in active' : 'On the way';
-          headline.textContent = isCheckin
-            ? `Check-in by ${etaClock}.`
-            : `${data.destination_label} by ${etaClock}.`;
-          sub.innerHTML = isCheckin
-            ? `<strong>${esc(data.first_name)}</strong> will confirm safe in about <strong>${minsLeft} min</strong>.`
-            : minsLeft > 0
-              ? `<strong>${esc(data.first_name)}</strong> is on the way · about <strong>${minsLeft} min</strong> left.`
-              : `<strong>${esc(data.first_name)}</strong> is arriving now.`;
-          railFill.className = 'rail-fill';
-          railKnob.className = 'rail-knob';
+          heroCard.className = 'hero-card';
+          statusBadge.className = 'status-badge live';
+          statusText.textContent = isCheckin ? 'Active' : 'On the way';
+          heroKicker.textContent = isCheckin
+            ? 'Check-in due'
+            : `Arriving at ${data.destination_label}`;
+          clockRow.classList.remove('hidden');
+          heroHeadline.classList.add('hidden');
+          heroClock.textContent = etaClock;
+          etaPill.classList.remove('hidden');
+          etaPill.textContent = minsLeft > 0 ? `~${minsLeft} min left` : 'Arriving now';
+          heroCaption.innerHTML = isCheckin
+            ? `<strong>${esc(data.first_name)}</strong> will confirm they’re safe by <strong>${etaClock}</strong>.`
+            : mapMeta && mapMeta.distLabel
+              ? `About <strong>${esc(mapMeta.distLabel)}</strong> · live updates on.`
+              : `From <strong>${esc(data.origin_label)}</strong> to <strong>${esc(data.destination_label)}</strong>.`;
           overdueCallout.classList.add('hidden');
         }
 
         if (latestEtaEvent && latestEtaEvent.new_eta) {
           etaCallout.classList.remove('hidden');
-          document.getElementById('eta-callout-title').textContent = `Updated to ${fmtTime(latestEtaEvent.new_eta)}`;
-          document.getElementById('eta-callout-text').textContent = `${data.first_name} updated this time at ${fmtTime(latestEtaEvent.at)}.`;
+          document.getElementById('eta-callout-title').textContent = `Time updated to ${fmtTime(latestEtaEvent.new_eta)}`;
+          document.getElementById('eta-callout-text').textContent = `${data.first_name} adjusted this at ${fmtTime(latestEtaEvent.at)}.`;
         } else {
           etaCallout.classList.add('hidden');
         }
-
-        if (!data.include_location) {
-          privacyNote.classList.remove('hidden');
-          document.getElementById('privacy-note-text').textContent = 'Live GPS stays private on this link. You’ll still see status and safe arrival updates automatically.';
-        } else {
-          privacyNote.classList.add('hidden');
-        }
-        footerRight.textContent = 'Link expires automatically when the trip ends.';
       }
 
       if (data.vehicle_plate) {
@@ -1655,10 +1695,8 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         noteCard.classList.add('hidden');
       }
 
-      updateMap(data, isClosed || isArrived);
-
       if (events.length) {
-        timelineCard.classList.remove('hidden');
+        timelineSection.classList.remove('hidden');
         timeline.innerHTML = events.map(ev => {
           const dotCls = ev.kind === 'arrived'
             ? 'ev-dot arrived'
@@ -1673,7 +1711,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           return `<div class="ev"><div class="ev-rail"><span class="${dotCls}"></span></div><span class="ev-stem" aria-hidden="true"></span><div class="ev-label">${esc(ev.label + extra)}</div><div class="ev-time">${fmtTime(ev.at)}</div></div>`;
         }).join('');
       } else {
-        timelineCard.classList.add('hidden');
+        timelineSection.classList.add('hidden');
       }
 
       updateFooter();
@@ -1711,15 +1749,15 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     document.getElementById('recenter-btn').addEventListener('click', fitMapToBounds);
     document.getElementById('copy-btn').addEventListener('click', async () => {
       const btn = document.getElementById('copy-btn');
-      const label = document.getElementById('copy-label');
+      const icon = document.getElementById('copy-icon');
       try {
         await navigator.clipboard.writeText(window.location.href);
         btn.classList.add('done');
-        label.textContent = 'Copied';
+        icon.innerHTML = CHECK_ICON;
         setTimeout(() => {
           btn.classList.remove('done');
-          label.textContent = 'Copy';
-        }, 1800);
+          icon.innerHTML = COPY_ICON;
+        }, 1600);
       } catch (_e) {
         // Clipboard unavailable in restricted webview.
       }
