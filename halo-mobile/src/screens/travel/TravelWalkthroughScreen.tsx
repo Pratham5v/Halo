@@ -352,7 +352,7 @@ export function TravelWalkthroughScreen() {
           palette={palette}
           onPress={() => {
             if (firstPending) void toggleStep(firstPending.id);
-            else (router.canGoBack() ? router.back() : router.replace('/'));
+            else if (router.canGoBack()) router.back(); else router.replace('/');
           }}
         />
       </View>

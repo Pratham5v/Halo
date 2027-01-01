@@ -43,6 +43,10 @@ function distanceBetweenPlaces(a: Place, b: Place): number {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
 }
 
+function etaIsoFromNow(minutes: number): string {
+  return new Date(Date.now() + Math.max(5, minutes) * 60_000).toISOString();
+}
+
 export function TravelStayScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ placeId?: string }>();
@@ -218,7 +222,7 @@ export function TravelStayScreen() {
     setBusy(true);
     setError(null);
     try {
-      const expected = new Date(Date.now() + Math.max(5, etaMinutes) * 60_000).toISOString();
+      const expected = etaIsoFromNow(etaMinutes);
       const result = await api.start({
         circle_id: primaryCircle.id,
         ...(effectiveMemberIds.length ? { recipient_ids: effectiveMemberIds } : {}),

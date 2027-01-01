@@ -175,7 +175,7 @@ export function DelhiMetroScreen() {
             if (active) {
               setActive(false);
             } else {
-              (router.canGoBack() ? router.back() : router.replace('/'));
+              if (router.canGoBack()) router.back(); else router.replace('/');
             }
           }}
           accessibilityRole="button"
