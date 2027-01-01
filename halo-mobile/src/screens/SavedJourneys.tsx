@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -172,7 +173,10 @@ function JourneyEditor({ trip, circles }: { trip?: SavedTrip; circles: Circle[] 
         default_circle_id: circle?.id ?? null, quick_access: quickAccess, is_pinned: pinned,
       };
       if (trip) await api.updateTrip(trip.id, body);
-      else await api.createTrip(body);
+      else {
+        await api.createTrip(body);
+        trackEvent('saved_journey_created', { mode, quick_access: Boolean(quickAccess), is_pinned: Boolean(pinned) });
+      }
       await refresh();
       back();
     });

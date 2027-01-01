@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -131,6 +132,7 @@ function DaybookContent() {
       <DaybookRealMap trip={trip} profileName={data.me.first_name || undefined} profileAvatar={profileAvatar} variant={trip && !(goingHome && origin === 'work') ? 1 + trips.indexOf(trip) % 3 : 0}
         heightLimit={viewportHeight && actionsHeight ? viewportHeight - actionsHeight - 16 : undefined}
         controls={<JourneyChips onManage={setMenu} trips={trips} selected={trip?.id} onSelect={item => {
+          trackEvent('quick_chip_used', { is_pinned: Boolean(item.is_pinned) });
           setSelectedId(item.id);
           depart.action.clear();
         }} onAdd={() => setChipsSheetOpen(true)} />}>

@@ -152,7 +152,7 @@ export function DelhiMetroScreen() {
       if (station.id === fromId) setFromId(toId);
       setToId(station.id);
     }
-    trackEvent('metro_route_selected', { city: isDubai ? 'dubai' : 'delhi' });
+    trackEvent('metro_route_selected', { city: isDubai ? 'dubai' : 'delhi', picker: pickerTarget ?? 'unknown' });
     setPickerTarget(null);
     setSearch('');
   };

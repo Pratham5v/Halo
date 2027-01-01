@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -43,6 +44,7 @@ export default function Onboarding() {
     if (!api || !code) return;
     void action.run(async () => {
       const joined = await api.acceptInvite(code);
+      trackEvent('invite_accepted', { source: 'onboarding' });
       setCircle(joined);
       await refresh();
       setStep('profile');
@@ -54,6 +56,7 @@ export default function Onboarding() {
     if (!api || !trimmed) return;
     void action.run(async () => {
       const created = await api.createCircle(trimmed);
+      trackEvent('circle_created', { source: 'onboarding' });
       setCircle(created);
       await refresh();
       setStep('profile');

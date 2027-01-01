@@ -59,11 +59,27 @@ function Navigator() {
   const { ready, account, employee, needsOnboarding, data } = useSession();
   const pathname = usePathname();
   const userId = data?.me.id;
+  const circleCount = data?.circles.length;
+  const multiMemberCircleCount = data?.circles.filter(circle => circle.members.length >= 2).length;
+  const savedJourneyCount = data?.trips.length;
+  const emergencyContactCount = data?.emergencyContacts.length;
 
   useEffect(() => {
-    setAnalyticsUser(userId ?? null);
+    setAnalyticsUser(
+      userId ?? null,
+      userId !== undefined && circleCount !== undefined
+        ? {
+            circle_count: circleCount,
+            multi_member_circle_count: multiMemberCircleCount ?? 0,
+            saved_journey_count: savedJourneyCount ?? 0,
+            has_saved_journey: (savedJourneyCount ?? 0) > 0,
+            emergency_contact_count: emergencyContactCount ?? 0,
+            has_emergency_contact: (emergencyContactCount ?? 0) > 0,
+          }
+        : undefined,
+    );
     setSentryUser(userId ?? null);
-  }, [userId]);
+  }, [circleCount, emergencyContactCount, multiMemberCircleCount, savedJourneyCount, userId]);
 
   useEffect(() => {
     if (ready && pathname) trackScreen(pathname);

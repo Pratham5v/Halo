@@ -98,6 +98,10 @@ if not DEBUG and not all((COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_DOMAIN)):
 
 PUSH_ACCESS_TOKEN = os.getenv("HALO_PUSH_ACCESS_TOKEN", "")
 
+# Optional server-side PostHog events (disabled unless POSTHOG_API_KEY is set).
+POSTHOG_API_KEY = os.getenv("POSTHOG_API_KEY", "").strip()
+POSTHOG_HOST = os.getenv("POSTHOG_HOST", "https://us.i.posthog.com").strip().rstrip("/")
+
 # Optional local voice-note STT microservice (disabled unless explicitly configured).
 STT_ENABLED = os.getenv("HALO_STT_ENABLED") == "1"
 STT_SERVICE_URL = os.getenv("HALO_STT_SERVICE_URL", "").strip().rstrip("/")

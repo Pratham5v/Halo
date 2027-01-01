@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +48,7 @@ export function ScreenshotShareSheet({
       .createShareLink(trip.id, trip.include_location)
       .then(async ({ share_url }) => {
         hapticStart();
+        trackEvent('share_link_created', { include_location: Boolean(trip.include_location), source: 'screenshot_sheet' });
         await shareTripContent(trip, share_url);
         closeSheet();
       })
@@ -63,6 +65,7 @@ export function ScreenshotShareSheet({
     hapticStart();
     void shareTripContent(trip)
       .then(() => {
+        trackEvent('trip_details_shared', { include_link: false, source: 'screenshot_sheet' });
         closeSheet();
       })
       .catch(err => {

@@ -288,6 +288,13 @@ class InviteAcceptView(APIView):
         if invite.email:
             invite.accepted_at = timezone.now()
             invite.save(update_fields=["accepted_at"])
+        from config.analytics import capture
+        capture(
+            "invite_accepted",
+            request.user.id,
+            {"invite_kind": "email" if invite.email else "open_link"},
+            after_commit=True,
+        )
         return Response(CircleSerializer(invite.circle).data)
 
 

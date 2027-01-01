@@ -1,3 +1,4 @@
+import { trackEvent } from '../../analytics';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -178,7 +179,14 @@ export function TravelPocketCheckScreen() {
                 key={item.id}
                 item={item}
                 isLast={idx === items.length - 1}
-                onToggle={() => void togglePocketCheckItem(item.id)}
+                onToggle={() => {
+                  const willCheck = !item.checked;
+                  const allOthersDone = items.every(other => other.id === item.id || other.checked);
+                  if (willCheck && allOthersDone) {
+                    trackEvent('pocket_check_completed', { scope: isDaily ? 'daily' : 'travel', group });
+                  }
+                  void togglePocketCheckItem(item.id);
+                }}
                 onRemove={() => void removePocketCheckItem(item.id)}
               />
             ))}

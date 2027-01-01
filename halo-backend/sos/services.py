@@ -122,14 +122,25 @@ def record_recipient_response(recipient, incident_id, response_status):
     if incident.status != SOSIncident.Status.ACTIVE:
         raise Conflict("This SOS incident is closed.")
     existing = RecipientResponse.objects.select_for_update().filter(incident=incident, recipient=recipient).first()
+    changed = False
     if existing is None:
         RecipientResponse.objects.create(incident=incident, recipient=recipient, status=response_status)
+        changed = True
     elif response_status == RecipientResponse.Status.SEEN and existing.status != RecipientResponse.Status.SEEN:
         # Never downgrade Calling / On my way back to Seen on automatic screen open.
         return incident
     elif existing.status != response_status:
         existing.status = response_status
         existing.save(update_fields=["status", "updated_at"])
+        changed = True
+    if changed:
+        from config.analytics import capture
+        capture(
+            "sos_recipient_responded",
+            recipient.id,
+            {"status": response_status},
+            after_commit=True,
+        )
     return incident
 
 

@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { router, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -66,6 +67,7 @@ function CircleContent() {
     if (!api || !field.trim()) return;
     void action.run(async () => {
       const created = await api.createCircle(field.trim());
+      trackEvent('circle_created', { source: 'circles' });
       setCreating(false);
       setField('');
       await refresh();
@@ -78,6 +80,7 @@ function CircleContent() {
     void action.run(async () => {
       if (accept) {
         const joined = await api.acceptInvite({ invite_id: invite.id });
+        trackEvent('invite_accepted', { source: 'circles_pending' });
         await refresh();
         router.push({ pathname: '/circle/[id]', params: { id: joined.id } });
       } else {

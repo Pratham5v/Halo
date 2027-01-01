@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { requireOptionalNativeModule } from 'expo';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -97,6 +98,7 @@ function ShareIntentHandlerNative() {
         };
 
         const active = data.journeys.find(j => j.sender_id === data.me.id && (j.status === 'active' || j.status === 'overdue'));
+        trackEvent('ride_link_imported', { has_active_journey: Boolean(active) });
         setLoadingSource(null);
         if (active) {
           Alert.alert(

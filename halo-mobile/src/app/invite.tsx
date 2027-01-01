@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -43,6 +44,7 @@ export default function InviteLink() {
     if (!api || !resolvedCode) return;
     void action.run(async () => {
       await api.acceptInvite(resolvedCode);
+      trackEvent('invite_accepted', { source: 'invite_link' });
       await refresh();
       router.replace('/circles');
     });

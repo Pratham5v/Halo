@@ -1,3 +1,4 @@
+import { trackEvent } from './analytics';
 import {
   createContext,
   useCallback,
@@ -702,6 +703,7 @@ export function TravelModeProvider({ children }: { children: ReactNode }) {
 
   const setTravelActive = useCallback(
     async (active: boolean) => {
+      if (active) trackEvent('travel_mode_opened');
       await persist(current => ({ ...current, active }));
     },
     [persist],

@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { requireOptionalNativeModule } from 'expo';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
@@ -118,12 +119,14 @@ export function InviteSheet({
     void shareAction.run(async () => {
       if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(linkValue);
+        trackEvent('invite_shared', { channel: 'copy' });
         setCopied(true);
         return;
       }
       await Share.share({
         message: `Join my ${circle.name} circle on Halo: ${linkValue}\n\nOr enter code ${displayCode} in Circles → Join with an invitation.`,
       });
+      trackEvent('invite_shared', { channel: 'share_sheet' });
     });
   };
 
@@ -257,6 +260,7 @@ export function JoinSheet({
     if (!api || !code) return;
     void action.run(async () => {
       const circle = await api.acceptInvite(code);
+      trackEvent('invite_accepted', { source: 'invite_sheet' });
       await onJoined(circle);
     });
   };

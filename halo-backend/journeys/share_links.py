@@ -263,6 +263,17 @@ def public_share_page(_request, token: str):
         return _apply_privacy_headers(HttpResponse(body, status=404))
 
     initial = _serialize_public_status(link, timezone.now())
+    from config.analytics import capture
+    capture(
+        "share_link_viewed",
+        link.journey.sender_id,
+        {
+            "viewer": "web_public",
+            "include_location": bool(link.include_location),
+            "is_expired": bool(initial.get("expired")),
+            "status": str(initial.get("status") or ""),
+        },
+    )
     initial_json = json.dumps(initial).replace("</", "<\\/")
     safe_token = html.escape(token)
     first_name = html.escape(initial["first_name"])

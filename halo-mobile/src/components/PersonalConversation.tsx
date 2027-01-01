@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -334,6 +335,14 @@ export function PersonalConversation({
 
     void api.sendMessage(thread, finalBody, isPing, attachment, replySnapshot?.id ?? null)
       .then(created => {
+        const threadType = thread.startsWith('circle:') ? 'circle' : 'dm';
+        if (isPing) {
+          trackEvent('quick_update_sent', { kind: 'ping', thread_type: threadType });
+        } else if (attachment?.kind === 'voice') {
+          trackEvent('voice_note_sent', { thread_type: threadType });
+        } else {
+          trackEvent('message_sent', { thread_type: threadType, has_photo: attachment?.kind === 'photo' });
+        }
         if (isPing) {
           setPingCooldown(true);
           if (pingTimerRef.current) clearTimeout(pingTimerRef.current);

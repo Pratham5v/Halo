@@ -480,6 +480,7 @@ export default function SOS() {
     const incidentId = incident.id;
     playSafeTransition(snapshot, async () => {
       await api.resolveSOS(incidentId);
+      trackEvent('sos_cancelled', { had_location: Boolean(incident.location) });
     });
   }
 
@@ -1392,7 +1393,7 @@ export default function SOS() {
       <View style={styles.quickToolsRow}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setPanel('nearby')}
+          onPress={() => { trackEvent('nearby_help_opened', { source: 'sos_active' }); setPanel('nearby'); }}
           style={({ pressed }) => [styles.toolCard, pressed && styles.dim]}
         >
           <View style={styles.toolIconCircle}>
@@ -1463,8 +1464,8 @@ export default function SOS() {
           <Tool label="Fake call" icon="call-outline" onPress={() => setPanel('fake')} />
         </View>
         <View style={styles.secondaryLinks}>
-          <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => setPanel('medical-id')} />
-          <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => setPanel('nearby')} />
+          <Button label="Medical ID" variant="link" icon="person-circle-outline" onPress={() => { trackEvent('medical_id_opened', { source: 'sos_ready' }); setPanel('medical-id'); }} />
+          <Button label="Nearby help" variant="link" icon="locate-outline" onPress={() => { trackEvent('nearby_help_opened', { source: 'sos_ready' }); setPanel('nearby'); }} />
           <Button label="Helping hands" variant="link" icon="people-outline" onPress={() => setPanel('helping-hands')} />
         </View>
         <Notice text={notice} />

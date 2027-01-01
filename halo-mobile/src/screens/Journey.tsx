@@ -194,7 +194,11 @@ function JourneyContent({ id }: { id?: string }) {
               label={quick ? 'Update check-in time' : 'Update ETA'}
               icon="checkmark"
               disabled={!validExtra}
-              onPress={() => handler(() => api.eta(trip.id, nextEta))}
+              onPress={() => handler(async () => {
+                const next = await api.eta(trip.id, nextEta);
+                trackEvent('eta_extended', { is_checkin: Boolean(quick) });
+                return next;
+              })}
               busy={action.busy}
             />
             <Button label="Back to journey" variant="link" onPress={() => changeMode('trip')} />

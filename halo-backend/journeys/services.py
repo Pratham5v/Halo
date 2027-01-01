@@ -259,4 +259,15 @@ def mark_overdue(limit=100):
         journey.status = Journey.Status.OVERDUE
         journey.save(update_fields=["status", "updated_at"])
         record_event(journey, JourneyEvent.Kind.OVERDUE)
+        from config.analytics import capture
+        capture(
+            "journey_overdue",
+            journey.sender_id,
+            {
+                "mode": journey.travel_mode or "unspecified",
+                "is_checkin": bool(journey.is_checkin),
+                "sharing_mode": journey.sharing_mode,
+            },
+            after_commit=True,
+        )
     return len(due)

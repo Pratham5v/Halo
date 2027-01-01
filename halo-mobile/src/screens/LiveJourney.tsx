@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -49,6 +50,7 @@ export function LiveJourney({
     focused && Boolean(api && (trip.status === 'active' || trip.status === 'overdue') && !screenshotOpen && !sharingLink),
     () => {
       hapticTap();
+      trackEvent('screenshot_share_opened', { status: trip.status ?? null });
       setScreenshotOpen(true);
     },
   );
@@ -60,6 +62,7 @@ export function LiveJourney({
       .createShareLink(trip.id, shareable.include_location)
       .then(async ({ share_url }) => {
         hapticStart();
+        trackEvent('share_link_created', { include_location: Boolean(shareable.include_location), source: 'live_journey' });
         await shareTripContent(shareable, share_url);
       })
       .catch(() => undefined)
