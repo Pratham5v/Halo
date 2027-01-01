@@ -1,14 +1,12 @@
 const isBeta = process.env.HALO_APP_VARIANT === "beta";
 const allowLocalHttp = process.env.HALO_LOCAL_HTTP === "1" || Boolean(process.env.EXPO_PUBLIC_HALO_MAYA_TOKEN);
-const now = new Date();
-const isChristmasWindow = (now.getMonth() === 11 && now.getDate() >= 18) || (now.getMonth() === 0 && now.getDate() <= 2);
 const seasonalIconEnv = process.env.HALO_SEASONAL_ICON;
-const useChristmasIcon = seasonalIconEnv === "christmas" || (seasonalIconEnv !== "classic" && isChristmasWindow);
+const useChristmasIcon = seasonalIconEnv === "christmas";
 
 module.exports = {
   name: "Halo",
   slug: "halo-daybook",
-  version: "1.1.0",
+  version: "1.2.0",
   scheme: "halo",
   orientation: "portrait",
   icon: useChristmasIcon ? "./assets/icon-christmas.png" : "./assets/icon.png",

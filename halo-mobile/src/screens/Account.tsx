@@ -559,18 +559,18 @@ function AccountContent() {
         />
         <Row
           title="Check for updates"
-          detail={updateStatus ?? 'Pull the latest Halo Beta update and reload'}
+          detail={updateStatus ?? 'Pull the latest Halo update and reload'}
           leading={<Icon name="checkmark-circle-outline" tint={seasonal.accent} />}
           trailing={updateChecking ? <ActivityIndicator size="small" color={seasonal.accent} /> : undefined}
           onPress={updateChecking ? undefined : () => {
             if (Platform.OS === 'web' || !requireOptionalNativeModule('ExpoUpdates')) {
-              setUpdateStatus('Running a local build — updates apply on Halo Beta.');
+              setUpdateStatus('Running a local build. Updates apply on published builds.');
               return;
             }
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             const Updates: typeof import('expo-updates') = require('expo-updates');
             if (!Updates.isEnabled) {
-              setUpdateStatus('Running a local build — updates apply on Halo Beta.');
+              setUpdateStatus('Running a local build. Updates apply on published builds.');
               return;
             }
             setUpdateChecking(true);

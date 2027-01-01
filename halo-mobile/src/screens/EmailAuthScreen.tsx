@@ -64,8 +64,8 @@ export function EmailAuthScreen() {
             <Title compact>{creating ? 'Create your account' : 'Welcome back'}</Title>
             <Quiet style={styles.lede}>
               {creating
-                ? 'Start using Halo Beta with your email and a password.'
-                : 'Sign in with your Halo Beta email and password.'}
+                ? 'Start using Halo with your email and a password.'
+                : 'Sign in with your Halo email and password.'}
             </Quiet>
           </View>
 
