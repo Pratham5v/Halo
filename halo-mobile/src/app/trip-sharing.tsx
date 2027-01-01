@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { circleDisplayName, isDirectCircle } from '../api';
 import { SessionNotice } from '../components/SessionNotice';
 import { AvatarStack, Button, color, Copy, Dock, Icon, Page, Quiet, Row, Strong } from '../components/ui';
 import { s, sf } from '../layout';
@@ -114,8 +115,8 @@ export default function TripSharing() {
             <View style={styles.listCard}>
               {circle ? (
                 <Row
-                  title={`Open ${circle.name}`}
-                  detail={`${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`}
+                  title={`Open ${circleDisplayName(circle, data?.me.id)}`}
+                  detail={isDirectCircle(circle) ? '1-to-1 connection' : `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`}
                   leading={<Icon name="people-outline" tint={seasonal.accent} />}
                   onPress={() => router.push({ pathname: '/circle/[id]', params: { id: circle.id } })}
                 />
@@ -174,8 +175,10 @@ export default function TripSharing() {
               <View style={styles.peopleRow}>
                 <AvatarStack names={memberNames} size={42} />
                 <View style={styles.copy}>
-                  <Strong style={styles.heroTitle}>{circle.name}</Strong>
-                  <Quiet numberOfLines={2}>{memberNames.join(', ')}</Quiet>
+                  <Strong style={styles.heroTitle}>{circleDisplayName(circle, data?.me.id)}</Strong>
+                  <Quiet numberOfLines={2}>
+                    {isDirectCircle(circle) ? '1-to-1 connection' : memberNames.join(', ')}
+                  </Quiet>
                 </View>
               </View>
             </View>

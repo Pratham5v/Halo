@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, EmergencyContact } from '../api';
+import { circleDisplayName, isDirectCircle, type Circle, type EmergencyContact } from '../api';
 import { Avatar, Button, color, Copy, Field, Icon, Notice, Page, Quiet, Row, Section, Strong } from '../components/ui';
 import { hapticSuccess, hapticTap } from '../haptics';
 import { s, sf } from '../layout';
@@ -96,13 +96,28 @@ export function SOSContacts({ contacts, circles, onChange, onBack }: Props) {
     contacts.map(item => item.halo_user_id).filter((id): id is number => id != null),
   );
 
-  const circleGroups = circles
-    .map(circle => ({
-      id: circle.id,
-      name: circle.name,
-      members: circle.members.filter(member => member.user_id !== data?.me.id),
-    }))
-    .filter(group => group.members.length > 0);
+  const directMembers = Array.from(
+    new Map(
+      circles
+        .filter(isDirectCircle)
+        .flatMap(circle => circle.members.filter(member => member.user_id !== data?.me.id))
+        .map(member => [member.user_id, member] as const),
+    ).values(),
+  );
+
+  const circleGroups = [
+    ...(directMembers.length > 0
+      ? [{ id: '__direct__', name: 'Direct connections', members: directMembers }]
+      : []),
+    ...circles
+      .filter(circle => !isDirectCircle(circle))
+      .map(circle => ({
+        id: circle.id,
+        name: circleDisplayName(circle, data?.me.id),
+        members: circle.members.filter(member => member.user_id !== data?.me.id),
+      }))
+      .filter(group => group.members.length > 0),
+  ];
 
   const quickAddMember = (member: { user_id: number; name: string }, circleName: string) => {
     if (!api || quickAddingId !== null || addedUserIds.has(member.user_id)) return;

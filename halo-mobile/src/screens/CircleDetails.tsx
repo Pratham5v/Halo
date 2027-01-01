@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, PendingCircleInvite } from '../api';
+import { getDirectPeer, isDirectCircle, type Circle, type PendingCircleInvite } from '../api';
 import { ChatInfoView } from '../components/ChatInfoSheet';
 import { expiryLabel, formatInviteCode, InviteSheet, type ActiveInviteShare } from '../components/InviteSheets';
 import { SessionNotice } from '../components/SessionNotice';
@@ -34,7 +34,9 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
 
   const circle = data?.circles.find(item => item.id === circleId);
   const member = circle?.members.find(item => item.user_id === data?.me.id);
-  const isOwner = Boolean(circle && data && circle.owner_id === data.me.id);
+  const isDirect = isDirectCircle(circle);
+  const directPeer = circle && isDirect ? getDirectPeer(circle, data?.me.id) : undefined;
+  const isOwner = Boolean(circle && data && !isDirect && circle.owner_id === data.me.id);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/circles'));
 
   const loadCircleInvites = useCallback(async () => {
@@ -112,6 +114,82 @@ function CircleDetailsContent({ circleId }: { circleId: string }) {
           });
         }}
       />
+    );
+  }
+
+  if (isDirect && directPeer) {
+    const peerName = directPeer.name || 'Halo user';
+    return (
+      <Page onBack={back} headerTitle={peerName} onRefresh={() => void refresh()} refreshing={refreshing} contentStyle={styles.pageContent}>
+        <View style={styles.heroCard}>
+          <View style={styles.heroTop}>
+            <Avatar name={peerName} portrait={directPeer.avatar || undefined} size={52} />
+            <View style={styles.memberBadge}>
+              <Strong style={styles.memberBadgeText}>1-to-1</Strong>
+            </View>
+          </View>
+          <Quiet>Updates only · Live location stays off</Quiet>
+          <View style={styles.heroActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/plan-journey', params: { circleId: circle.id } })}
+              style={({ pressed }) => [styles.heroActionPrimary, pressed && styles.pressed]}
+            >
+              <Icon name="route-outline" size={16} tint={color.white} />
+              <Strong style={styles.heroActionPrimaryText}>Plan journey</Strong>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({
+                pathname: '/conversation',
+                params: { thread: `dm:${directPeer.user_id}`, title: peerName, subtitle: 'Direct connection', avatarName: peerName },
+              })}
+              style={({ pressed }) => [styles.heroActionSecondary, pressed && styles.pressed]}
+            >
+              <Icon name="message-outline" size={16} tint={color.violet} />
+              <Strong style={styles.heroActionSecondaryText}>Message</Strong>
+            </Pressable>
+          </View>
+        </View>
+
+        <Notice text={action.error} />
+
+        <View style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfirmAction({ kind: 'leave', circle })}
+            style={({ pressed }) => [styles.activityRow, pressed && styles.pressed]}
+          >
+            <Icon name="close-circle-outline" size={18} tint={color.red} />
+            <Strong style={{ color: color.red, flex: 1 }}>Disconnect {peerName}</Strong>
+          </Pressable>
+        </View>
+
+        {confirmAction ? (
+          <Modal transparent animationType="fade" onRequestClose={() => !action.busy && setConfirmAction(null)}>
+            <View style={styles.modalBackdrop}>
+              <Pressable style={{ flex: 1 }} accessibilityLabel="Close" disabled={action.busy} onPress={() => setConfirmAction(null)} />
+              <View style={styles.confirmSheet}>
+                <Title compact>Disconnect {peerName}?</Title>
+                <Quiet>You’ll stop sharing trip updates with each other. You can reconnect anytime using QR.</Quiet>
+                <Notice text={action.error} />
+                <Button
+                  variant="danger"
+                  label="Disconnect"
+                  busy={action.busy}
+                  onPress={() => void action.run(async () => {
+                    await api!.leaveCircle(circle.id);
+                    setConfirmAction(null);
+                    await refresh();
+                    router.replace('/circles');
+                  })}
+                />
+                <Button variant="link" label="Cancel" disabled={action.busy} onPress={() => setConfirmAction(null)} />
+              </View>
+            </View>
+          </Modal>
+        ) : null}
+      </Page>
     );
   }
 

@@ -5,7 +5,7 @@ import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } fro
 
 import { trackEvent } from '../analytics';
 import { scheduleCheckinReminder } from '../checkin-notifications';
-import type { Circle, SavedTrip } from '../api';
+import { circleDisplayName, type Circle, type SavedTrip } from '../api';
 import { AvatarStack, Button, color, Dock, Icon, Notice, Page, Quiet, Row, Strong } from '../components/ui';
 import { buildExtraPeople, JourneySharingSheet, formatSharingSummary, getCircleMemberIds, resolveExtraRecipientIds, resolveSelectedMemberIds, toggleMemberSelection } from '../components/JourneySharingPicker';
 import { SlidingPill } from '../components/Motion';
@@ -338,7 +338,7 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         </Animated.View>
         {circle ? (
           <Quiet numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: sf(12.5), lineHeight: sf(17) }}>
-            Alerts {circle.name} at <Strong style={{ fontSize: sf(12.5), lineHeight: sf(17) }}>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} if missed.
+            Alerts {circleDisplayName(circle, data?.me.id)} at <Strong style={{ fontSize: sf(12.5), lineHeight: sf(17) }}>{formatTime(new Date(alertAt).toISOString())}</Strong>{new Date(alertAt).toDateString() !== new Date().toDateString() ? ' tomorrow' : ''} if missed.
           </Quiet>
         ) : null}
       </View>

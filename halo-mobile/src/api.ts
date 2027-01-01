@@ -8,7 +8,46 @@ import type { components } from './api-schema';
 type Schema = components['schemas'];
 export type Me = Schema['Me'] & { avatar?: string };
 export type CircleMember = Schema['Member'] & { avatar?: string };
-export type Circle = Omit<Schema['Circle'], 'members'> & { members: CircleMember[] };
+export type Circle = Omit<Schema['Circle'], 'members'> & { kind?: 'group' | 'direct'; members: CircleMember[] };
+export type ConnectRequestItem = {
+  id: string;
+  user_id: number;
+  name: string;
+  avatar?: string;
+  context_label?: string;
+  created_at: string;
+};
+export type ConnectProfile = {
+  short_code: string;
+  token: string;
+  link_url: string;
+  paused: boolean;
+  updated_at: string;
+  pending_requests: ConnectRequestItem[];
+};
+export type ConnectPreview = {
+  is_self: boolean;
+  user_id: number;
+  name: string;
+  avatar?: string;
+  context_label?: string;
+  already_connected?: boolean;
+  circle_id?: string | null;
+  pending_direction?: 'incoming' | 'outgoing' | null;
+  request_id?: string | null;
+};
+export function isDirectCircle(circle: Circle | undefined): boolean {
+  return circle?.kind === 'direct';
+}
+export function getDirectPeer(circle: Circle, myUserId?: number): CircleMember | undefined {
+  return circle.members.find(m => m.user_id !== myUserId) ?? circle.members[0];
+}
+export function circleDisplayName(circle: Circle, myUserId?: number): string {
+  if (circle.kind === 'direct') {
+    return getDirectPeer(circle, myUserId)?.name || circle.name;
+  }
+  return circle.name;
+}
 export type InviteOutput = Schema['InviteOutput'];
 export type PendingCircleInvite = Schema['PendingCircleInvite'];
 export type InvitePreview = Schema['InvitePreview'];
@@ -453,6 +492,19 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
       id ? request<EmergencyContact>(`/emergency-contacts/${id}/`, 'PATCH', body)
         : request<EmergencyContact>('/emergency-contacts/', 'POST', body),
     deleteEmergencyContact: (id: string) => request<void>(`/emergency-contacts/${id}/`, 'DELETE'),
+    connectMe: () => request<ConnectProfile>('/connect/me/'),
+    updateConnectSettings: (paused: boolean) => request<ConnectProfile>('/connect/me/', 'PATCH', { paused }),
+    resetConnectCode: () => request<ConnectProfile>('/connect/me/reset/', 'POST', {}),
+    previewConnect: (code: string) => request<ConnectPreview>('/connect/preview/', 'POST', { code }),
+    sendConnectRequest: (code: string) =>
+      request<{ status: 'connected'; circle: Circle } | { status: 'pending'; request_id: string; target_name: string }>(
+        '/connect/request/',
+        'POST',
+        { code },
+      ),
+    connectRequests: () => request<ConnectRequestItem[]>('/connect/requests/'),
+    acceptConnectionRequest: (requestId: string) => request<Circle>(`/connect/requests/${requestId}/accept/`, 'POST', {}),
+    declineConnectionRequest: (requestId: string) => request<void>(`/connect/requests/${requestId}/decline/`, 'POST', {}),
   };
 }
 

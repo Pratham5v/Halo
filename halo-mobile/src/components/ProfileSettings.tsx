@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
+import { router } from 'expo-router';
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Me } from '../api';
@@ -225,6 +226,15 @@ export function ProfileSettings({
           </ScrollView>
         </View>
       </Section>
+
+      <View style={styles.summaryPanel}>
+        <Row
+          title="My QR code"
+          detail="Connect 1-to-1 or invite to a Circle"
+          leading={<Icon name="qr-code-outline" tint={color.violet} />}
+          onPress={() => router.push('/my-qr')}
+        />
+      </View>
 
       <View style={styles.sectionHeaderWrap}>
         <View style={styles.sectionHeaderRow}>

@@ -113,6 +113,10 @@ function Navigator() {
           <Stack.Screen name="save-journey" />
           <Stack.Screen name="journey/[id]" />
           <Stack.Screen name="circle/[id]" />
+          <Stack.Screen name="my-qr" />
+          <Stack.Screen name="scan-qr" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="connect" />
+          <Stack.Screen name="invite" />
           <Stack.Screen name="trip-sharing" />
           <Stack.Screen name="quick-checkin" />
           <Stack.Screen name="travel-prepare" />

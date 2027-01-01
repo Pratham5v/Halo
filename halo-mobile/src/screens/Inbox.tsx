@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import Animated, { Easing, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
-import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
+import { isDirectCircle, type CircleMessage, type EmergencyContact, type SOSAlert } from '../api';
 import {
   getCachedPreviews,
   prefetchThread,
@@ -249,6 +249,7 @@ function InboxContent() {
   const conversations = useMemo<ThreadItem[]>(() => {
     const list: ThreadItem[] = [];
     for (const circle of data?.circles ?? []) {
+      if (isDirectCircle(circle)) continue;
       const thread = `circle:${circle.id}`;
       const latest = previewByThread.get(thread);
       const demoCircle = !latest && isDemo && circle.name === 'Flatmates';
@@ -367,6 +368,7 @@ function InboxContent() {
     const activeThreads = new Set(matchingConversations.map(item => item.thread));
     const circleHits = (data?.circles ?? [])
       .filter(circle =>
+        !isDirectCircle(circle) &&
         circle.name.toLowerCase().includes(trimmedQuery) &&
         !activeThreads.has(`circle:${circle.id}`),
       )
@@ -762,7 +764,7 @@ function InboxContent() {
                 <View style={styles.sheetSection}>
                   <Quiet style={styles.sheetLabel}>CIRCLES</Quiet>
                   <View style={styles.sheetCard}>
-                    {data?.circles.map((circle, idx) => {
+                    {data?.circles.filter(circle => !isDirectCircle(circle)).map((circle, idx) => {
                       const otherNames = circle.members
                         .filter(m => m.user_id !== data.me.id)
                         .map(m => m.name)

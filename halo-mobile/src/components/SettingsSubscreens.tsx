@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Circle } from '../api';
+import { circleDisplayName, isDirectCircle, type Circle } from '../api';
 import { MiniTripMap, TravelGlyph } from '../components/TravelChrome';
 import { useAction, useSession } from '../session';
 import { saveDuressPin, saveSOSPin } from '../sos-pin';
@@ -279,11 +279,15 @@ export function PhoneVisibilitySettings({
           {circles.map((circle, index) => {
             const me = circle.members.find(m => m.user_id === userId);
             const shared = Boolean(me?.share_phone);
+            const label = circleDisplayName(circle, userId);
+            const subtitle = isDirectCircle(circle)
+              ? '1-to-1 connection'
+              : `${circle.members.length} ${circle.members.length === 1 ? 'member' : 'members'}`;
             return (
               <Pressable
                 key={circle.id}
                 accessibilityRole="switch"
-                accessibilityLabel={`Share phone number with ${circle.name}`}
+                accessibilityLabel={`Share phone number with ${label}`}
                 accessibilityState={{ checked: shared, disabled: !hasPhone && !shared }}
                 disabled={action.busy || (!hasPhone && !shared)}
                 onPress={() => {
@@ -300,8 +304,8 @@ export function PhoneVisibilitySettings({
                 ]}
               >
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Strong>{circle.name}</Strong>
-                  <Quiet>{circle.members.length} {circle.members.length === 1 ? 'member' : 'members'}</Quiet>
+                  <Strong>{label}</Strong>
+                  <Quiet>{subtitle}</Quiet>
                 </View>
                 <View style={[styles.switchTrack, shared && styles.switchTrackOn]}>
                   <View style={styles.switchThumb} />

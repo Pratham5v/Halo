@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Circle, EmergencyContact } from '../api';
+import { circleDisplayName, getDirectPeer, isDirectCircle, type Circle, type EmergencyContact } from '../api';
 import { hapticTap, hapticTick, hapticWarn } from '../haptics';
 import { s, sf } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
@@ -226,7 +226,7 @@ export function JourneySharingSheet({
   const wholeCircle = effectiveSelected.length === 0;
   const onlyOneLeft = !wholeCircle && effectiveSelected.length === 1;
   const effectiveExtras = resolveExtraRecipientIds(extraRecipientIds, extraPeople);
-  const showMembers = Boolean(selectedCircle && members.length > 1);
+  const showMembers = Boolean(selectedCircle && !isDirectCircle(selectedCircle) && members.length > 1);
   const showExtras = Boolean(selectedCircle && extraPeople.length > 0 && onToggleExtra);
   const extrasOpen = extrasExpanded || effectiveExtras.length > 0;
   const recipientCount = getRecipientCount({
@@ -267,61 +267,114 @@ export function JourneySharingSheet({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {circles.length > 0 ? (
-              <View style={styles.section}>
-                <Quiet style={styles.sectionLabel}>CIRCLES</Quiet>
-                <View style={styles.circleWrap}>
-                  {circles.map(item => {
-                    const active = item.id === selectedCircle?.id;
-                    const count = getCircleMemberIds(item, ownerId).length;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: active }}
-                        onPress={() => {
-                          if (!active) {
-                            hapticTick();
-                            onSelectCircle(item.id);
-                          }
-                        }}
-                        style={({ pressed }) => [
-                          styles.circlePill,
-                          active && {
-                            backgroundColor: accentSoft,
-                            borderColor: accentBorder,
-                          },
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Icon
-                          name={active ? 'checkmark-circle' : 'radio-button-off'}
-                          size={16}
-                          tint={active ? accent : color.muted}
-                        />
-                        <Strong
-                          numberOfLines={1}
-                          style={{
-                            ...styles.circlePillName,
-                            color: active ? accentText : ink,
-                          }}
-                        >
-                          {item.name}
-                        </Strong>
-                        <Quiet
-                          style={{
-                            ...styles.circleCountInline,
-                            color: active ? countMutedActive : color.muted,
-                          }}
-                        >
-                          · {count}
-                        </Quiet>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
+            {(() => {
+              const directList = circles.filter(isDirectCircle);
+              const groupList = circles.filter(item => !isDirectCircle(item));
+              return (
+                <>
+                  {directList.length > 0 ? (
+                    <View style={styles.section}>
+                      <Quiet style={styles.sectionLabel}>PEOPLE · 1-TO-1</Quiet>
+                      <View style={styles.circleWrap}>
+                        {directList.map(item => {
+                          const active = item.id === selectedCircle?.id;
+                          const peer = getDirectPeer(item, ownerId);
+                          const display = circleDisplayName(item, ownerId);
+                          return (
+                            <Pressable
+                              key={item.id}
+                              accessibilityRole="radio"
+                              accessibilityState={{ checked: active }}
+                              onPress={() => {
+                                if (!active) {
+                                  hapticTick();
+                                  onSelectCircle(item.id);
+                                }
+                              }}
+                              style={({ pressed }) => [
+                                styles.circlePill,
+                                active && {
+                                  backgroundColor: accentSoft,
+                                  borderColor: accentBorder,
+                                },
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Avatar name={display} portrait={peer?.avatar || undefined} size={20} />
+                              <Strong
+                                numberOfLines={1}
+                                style={{
+                                  ...styles.circlePillName,
+                                  color: active ? accentText : ink,
+                                }}
+                              >
+                                {display}
+                              </Strong>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {groupList.length > 0 ? (
+                    <View style={styles.section}>
+                      <Quiet style={styles.sectionLabel}>CIRCLES</Quiet>
+                      <View style={styles.circleWrap}>
+                        {groupList.map(item => {
+                          const active = item.id === selectedCircle?.id;
+                          const count = getCircleMemberIds(item, ownerId).length;
+                          return (
+                            <Pressable
+                              key={item.id}
+                              accessibilityRole="radio"
+                              accessibilityState={{ checked: active }}
+                              onPress={() => {
+                                if (!active) {
+                                  hapticTick();
+                                  onSelectCircle(item.id);
+                                }
+                              }}
+                              style={({ pressed }) => [
+                                styles.circlePill,
+                                active && {
+                                  backgroundColor: accentSoft,
+                                  borderColor: accentBorder,
+                                },
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Icon
+                                name={active ? 'checkmark-circle' : 'radio-button-off'}
+                                size={16}
+                                tint={active ? accent : color.muted}
+                              />
+                              <Strong
+                                numberOfLines={1}
+                                style={{
+                                  ...styles.circlePillName,
+                                  color: active ? accentText : ink,
+                                }}
+                              >
+                                {item.name}
+                              </Strong>
+                              <Quiet
+                                style={{
+                                  ...styles.circleCountInline,
+                                  color: active ? countMutedActive : color.muted,
+                                }}
+                              >
+                                · {count}
+                              </Quiet>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
+                </>
+              );
+            })()}
 
             {showMembers && selectedCircle ? (
               <View style={styles.section}>

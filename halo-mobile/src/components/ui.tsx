@@ -68,6 +68,9 @@ const paths = {
   'search-outline': 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35',
   'refresh-outline': 'M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5',
   'volume-high-outline': 'M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6',
+  'qr-code-outline': 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
+  'download-outline': 'M12 4v11m0 0-4-4m4 4 4-4M5 19h14',
+  'more-outline': 'M5 12h.01M12 12h.01M19 12h.01',
   add: 'M12 5v14M5 12h14',
 };
 export type IconName = keyof typeof paths;
@@ -226,13 +229,14 @@ export function AvatarStack({ names, size = 38 }: { names: string[]; size?: numb
 }
 
 export function Page({
-  children, onSos, onBack, onRefresh, refreshing = false, profile, onProfilePress, footer, contentStyle, brandAccessory,
+  children, onSos, onBack, onRefresh, refreshing = false, profile, onProfilePress, footer, contentStyle, brandAccessory, headerAccessory,
   onViewportHeight, scrollOnlyWhenNeeded = false, showBrand = false, headerTitle, profileIconOnly = false, profileAvatar,
 }: {
   children: ReactNode; onSos?: () => void; onBack?: () => void;
   onRefresh?: () => void; refreshing?: boolean; profile?: string; profileIconOnly?: boolean; profileAvatar?: string | null; onProfilePress?: () => void; footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   brandAccessory?: ReactNode;
+  headerAccessory?: ReactNode;
   onViewportHeight?: (height: number) => void;
   scrollOnlyWhenNeeded?: boolean;
   showBrand?: boolean;
@@ -283,17 +287,22 @@ export function Page({
             compact={Boolean(onBack && headerTitle)}
             onPress={onSos ?? (() => router.push('/sos'))}
           />
-        ) : profile ? (
-          onProfilePress ? (
-            <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
-              hitSlop={8} style={({ pressed }) => [styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly, pressed && { opacity: 0.65 }]}>
-              <Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />
-              {profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}
-            </Pressable>
-          ) : (
-            <View style={[styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly]}><Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />{profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}</View>
-          )
-        ) : null}
+        ) : (
+          <View style={styleSheet.headerRightGroup}>
+            {headerAccessory}
+            {profile ? (
+              onProfilePress ? (
+                <Pressable onPress={onProfilePress} accessibilityRole="button" accessibilityLabel={`Open profile for ${profile}`}
+                  hitSlop={8} style={({ pressed }) => [styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly, pressed && { opacity: 0.65 }]}>
+                  <Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />
+                  {profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}
+                </Pressable>
+              ) : (
+                <View style={[styleSheet.profile, profileIconOnly && styleSheet.profileIconOnly]}><Avatar name={profile} size={narrow ? 32 : 35} portrait={profileAvatar ?? undefined} />{profileIconOnly ? null : <Strong numberOfLines={1}>{profile}</Strong>}</View>
+              )
+            ) : null}
+          </View>
+        )}
       </View>
       <ScrollView
         style={styleSheet.scroll}
@@ -444,6 +453,7 @@ const styleSheet = StyleSheet.create({
   sosLabel: { fontFamily: 'DMSans_700Bold', color: color.white, fontSize: sf(17), lineHeight: sf(22), letterSpacing: 1.6 },
   sosLabelNarrow: { fontSize: sf(15), lineHeight: sf(20), letterSpacing: 1.3 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: s(7), flexShrink: 1, paddingLeft: s(12) },
+  headerRightGroup: { flexDirection: 'row', alignItems: 'center', gap: s(8), flexShrink: 0 },
   profileIconOnly: { paddingLeft: 0, marginRight: s(15) },
   scroll: { flex: 1, minHeight: 0 },
   body: { paddingHorizontal: s(22), paddingTop: s(10), paddingBottom: s(28), gap: s(16) },

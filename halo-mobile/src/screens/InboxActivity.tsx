@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, InboxItem, SOSAlert } from '../api';
+import { circleDisplayName, isDirectCircle, type Circle, type InboxItem, type SOSAlert } from '../api';
 import { Avatar, Button, color, Icon, Quiet, Row, Section, Status, Strong, type IconName } from '../components/ui';
-import { formatTime } from '../session';
+import { formatTime, useSession } from '../session';
 
 import { s, sf } from '../layout';
 type Scope = { circleId: string; personId?: number };
@@ -73,12 +73,15 @@ function sosEntry(item: SOSAlert): ActivityEntry {
 export function InboxActivity({ alerts, updates, circles, error, ready }: {
   alerts: SOSAlert[]; updates: InboxItem[]; circles: Circle[]; error: boolean; ready: boolean;
 }) {
+  const { data } = useSession();
+  const meId = data?.me.id;
   const [activeOnly, setActiveOnly] = useState(false);
   const [scope, setScope] = useState<Scope | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const circle = circles.find(item => item.id === scope?.circleId);
   const person = circle?.members.find(item => item.user_id === scope?.personId);
-  const scopeLabel = circle ? [circle.name, person && (person.name || 'Circle member')].filter(Boolean).join(' · ') : 'All circles';
+  const circleLabel = circle ? circleDisplayName(circle, meId) : '';
+  const scopeLabel = circle ? [circleLabel, person && (person.name || 'Circle member')].filter(Boolean).join(' · ') : 'All circles';
 
   const allEntries = useMemo(
     () => [...alerts.map(sosEntry), ...updates.map(journeyEntry)]
@@ -135,11 +138,11 @@ export function InboxActivity({ alerts, updates, circles, error, ready }: {
       <Quiet style={styles.pickerLabel}>Circle of Care</Quiet>
       <Row title="All circles" selected={!circle} onPress={() => chooseScope(null)}
         trailing={!circle ? <Icon name="checkmark" tint={color.violet} size={17} /> : undefined} />
-      {circles.map(item => <Row key={item.id} title={item.name} selected={item.id === circle?.id}
+      {circles.map(item => <Row key={item.id} title={circleDisplayName(item, meId)} selected={item.id === circle?.id}
         onPress={() => chooseScope(item.id === circle?.id ? scope : { circleId: item.id }, true)}
         trailing={item.id === circle?.id ? <Icon name="checkmark" tint={color.violet} size={17} /> : undefined} />)}
-      {circle ? <View style={styles.people}>
-        <Quiet style={styles.pickerLabel}>Person in {circle.name}</Quiet>
+      {circle && !isDirectCircle(circle) ? <View style={styles.people}>
+        <Quiet style={styles.pickerLabel}>Person in {circleLabel}</Quiet>
         <Row title="Everyone" selected={!person} onPress={() => chooseScope({ circleId: circle.id })}
           trailing={!person ? <Icon name="checkmark" tint={color.violet} size={17} /> : undefined} />
         {circle.members.map(member => <Row key={member.user_id} title={member.name || 'Circle member'}

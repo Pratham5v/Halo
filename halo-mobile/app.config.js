@@ -68,6 +68,14 @@ module.exports = {
     ["expo-contacts", {
       contactsPermission: "Allow Halo to access your contacts to add emergency contacts.",
     }],
+    ["expo-camera", {
+      cameraPermission: "Allow Halo to use your camera to scan QR codes and connect with people you trust.",
+    }],
+    ["expo-media-library", {
+      savePhotosPermission: "Allow Halo to save your QR card to your photos.",
+      isAccessMediaLocationEnabled: false,
+      granularPermissions: ["photo"],
+    }],
     ["expo-share-intent", {
       androidIntentFilters: ["text/*"],
       disableIOS: true,

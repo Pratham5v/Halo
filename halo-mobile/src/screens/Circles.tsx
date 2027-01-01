@@ -3,7 +3,7 @@ import { router, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import type { Circle, InvitePreview, JourneySummary } from '../api';
+import { circleDisplayName, isDirectCircle, getDirectPeer, type Circle, type ConnectRequestItem, type InvitePreview, type JourneySummary } from '../api';
 import { expiryLabel, JoinSheet } from '../components/InviteSheets';
 import { FocusSettle, PressScale, StaggerIn } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
@@ -90,6 +90,19 @@ function CircleContent() {
     });
   };
 
+  const respondConnection = (req: ConnectRequestItem, accept: boolean) => {
+    if (!api) return;
+    void action.run(async () => {
+      if (accept) {
+        await api.acceptConnectionRequest(req.id);
+        await refresh();
+      } else {
+        await api.declineConnectionRequest(req.id);
+        await refresh();
+      }
+    });
+  };
+
   const planReturn = getPlanReturnTarget();
   const returnToPlan = () => {
     if (!planReturn) return;
@@ -107,6 +120,17 @@ function CircleContent() {
   return (
     <Page headerTitle="Circles" onRefresh={() => void refresh()} refreshing={refreshing} profile={profileName} profileAvatar={profileAvatar} profileIconOnly
       onProfilePress={() => router.navigate('/account')}
+      headerAccessory={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open my QR code"
+          hitSlop={8}
+          onPress={() => router.push('/my-qr')}
+          style={({ pressed }) => [styles.qrHeaderBtn, pressed && styles.pressed]}
+        >
+          <Icon name="qr-code-outline" size={20} tint={color.ink} />
+        </Pressable>
+      }
       contentStyle={[styles.pageContent, compact && styles.compactContent]}
       scrollOnlyWhenNeeded onViewportHeight={setViewportHeight}>
       {planReturn ? (
@@ -119,6 +143,31 @@ function CircleContent() {
       ) : null}
       <FocusSettle style={{ gap: 14 }}>
       <SessionNotice />
+
+      {data && (data.connectionRequests?.length ?? 0) > 0 ? (
+        <View style={styles.pendingSection}>
+          <Strong style={styles.addTitle}>Connection requests</Strong>
+          {data.connectionRequests.map(req => (
+            <View key={req.id} style={styles.pendingCard}>
+              <View style={styles.pendingTop}>
+                <Avatar name={req.name} portrait={req.avatar || undefined} size={40} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Strong style={{ fontSize: 16 }}>{req.name}</Strong>
+                  <Quiet style={styles.detailText}>
+                    {req.context_label ? `${req.context_label} · 1-to-1` : 'Wants to connect 1-to-1 · Live location stays off'}
+                  </Quiet>
+                </View>
+              </View>
+              <View style={styles.pendingActions}>
+                <Button label="Accept" icon="checkmark" style={{ flex: 1, minHeight: 44 }} busy={action.busy}
+                  onPress={() => respondConnection(req, true)} />
+                <Button label="Decline" variant="secondary" style={{ flex: 1, minHeight: 44 }} disabled={action.busy}
+                  onPress={() => respondConnection(req, false)} />
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {data && data.pendingInvites.length > 0 ? (
         <View style={styles.pendingSection}>
@@ -145,9 +194,68 @@ function CircleContent() {
         </View>
       ) : null}
 
-      {data ? (
+      {data ? (() => {
+        const directPeople = data.circles.filter(isDirectCircle);
+        const groupCircles = data.circles.filter(c => !isDirectCircle(c));
+        return (
         <>
-          {data.circles.map((item, idx) => (
+          {directPeople.length > 0 ? (
+            <View style={styles.peopleSection}>
+              <View style={styles.sectionHeaderRow}>
+                <Strong style={styles.addTitle}>People</Strong>
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/my-qr')}>
+                  <Strong style={{ fontSize: sf(13), color: seasonal.accent }}>+ Connect</Strong>
+                </Pressable>
+              </View>
+              <View style={styles.peopleCard}>
+                {directPeople.map((item, idx) => {
+                  const peer = getDirectPeer(item, data.me.id);
+                  const peerName = circleDisplayName(item, data.me.id);
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      onPress={() => router.push({ pathname: '/circle/[id]', params: { id: item.id } })}
+                      style={({ pressed }) => [styles.directRow, idx > 0 && styles.memberDivider, pressed && styles.pressed]}
+                    >
+                      <Avatar name={peerName} portrait={peer?.avatar || undefined} size={40} />
+                      <View style={styles.directCopy}>
+                        <Strong numberOfLines={1} style={styles.directName}>{peerName}</Strong>
+                        <Quiet style={styles.detailText}>1-to-1 · Updates only</Quiet>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Message ${peerName}`}
+                        hitSlop={6}
+                        onPress={() => peer && router.push({
+                          pathname: '/conversation',
+                          params: { thread: `dm:${peer.user_id}`, title: peerName, subtitle: 'Direct connection', avatarName: peerName },
+                        })}
+                        style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+                      >
+                        <Icon name="message-outline" size={16} tint={seasonal.accent} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Plan journey with ${peerName}`}
+                        hitSlop={6}
+                        onPress={() => router.push({ pathname: '/plan-journey', params: { circleId: item.id } })}
+                        style={({ pressed }) => [styles.quickPill, pressed && styles.pressed]}
+                      >
+                        <Icon name="route-outline" size={16} tint={color.ink} />
+                      </Pressable>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {groupCircles.length > 0 && directPeople.length > 0 ? (
+            <Strong style={styles.addTitle}>Circles</Strong>
+          ) : null}
+
+          {groupCircles.map((item, idx) => (
             <StaggerIn key={item.id} index={idx} style={styles.circleGroup}>
               <CircleCard circle={item} journeys={data.journeys} me={data.me.id} now={now} room={room}
                 expanded={false} disabled={action.busy}
@@ -194,12 +302,15 @@ function CircleContent() {
                 </PressScale>
                 </View>)}
               </View>)}
-              <Button variant="secondary" icon="mail-open-outline" label="Join with an invitation" style={styles.joinButton} disabled={action.busy}
+              <Button variant="secondary" icon="qr-code-outline" label="Connect via QR or code" style={styles.joinButton} disabled={action.busy}
+                onPress={() => router.push('/my-qr')} />
+              <Button variant="link" icon="mail-open-outline" label="Have a Circle invite code?" disabled={action.busy}
                 onPress={() => setJoining(true)} />
             </View>
           )}
         </>
-      ) : null}
+        );
+      })() : null}
 
       {joining ? (
         <JoinSheet
@@ -357,4 +468,37 @@ const styles = StyleSheet.create({
   },
   planReturnText: { flex: 1, fontSize: sf(13.5), color: color.ink },
   planReturnHint: { fontSize: sf(11.5), color: color.violet },
+  qrHeaderBtn: {
+    width: s(38),
+    height: s(38),
+    borderRadius: s(19),
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  peopleSection: { gap: s(8) },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  peopleCard: {
+    borderRadius: s(18),
+    borderWidth: 1,
+    borderColor: '#E5DAEE',
+    backgroundColor: '#FFFCFA',
+    paddingHorizontal: s(13),
+    paddingVertical: s(2),
+  },
+  directRow: { flexDirection: 'row', alignItems: 'center', gap: s(10), paddingVertical: s(11) },
+  directCopy: { flex: 1, minWidth: 0, gap: 1 },
+  directName: { fontSize: sf(15.5), color: color.ink },
+  quickPill: {
+    width: s(36),
+    height: s(36),
+    borderRadius: s(18),
+    backgroundColor: '#F6F1FA',
+    borderWidth: 1,
+    borderColor: '#E6DCF0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

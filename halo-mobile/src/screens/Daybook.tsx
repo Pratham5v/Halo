@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { SavedTrip } from '../api';
+import { circleDisplayName, type SavedTrip } from '../api';
 import { DaybookRealMap } from '../components/DaybookRealMap';
 import { CrossFadeSlot } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
@@ -158,7 +158,7 @@ function DaybookContent() {
               {names.length ? `${names.slice(0, 2).join(' and ')}${names.length > 2 ? ` +${names.length - 2}` : ''}` : 'Choose a circle'}
             </Strong>
             <Quiet numberOfLines={1} ellipsizeMode="tail" style={styles.sharingDetail}>
-              {employee ? 'Shift manager · Updates only' : circle ? `${circle.name} · Updates only` : 'Choose who gets journey updates'}
+              {employee ? 'Shift manager · Updates only' : circle ? `${circleDisplayName(circle, data?.me.id)} · Updates only` : 'Choose who gets journey updates'}
             </Quiet>
           </View>
           <Button label={employee?'Plan':'Edit'} variant="link" style={styles.inlineAction} onPress={() => depart.plan(trip, !employee)} />

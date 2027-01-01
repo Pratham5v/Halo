@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip, type SOSIncident } from './api';
+import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type ConnectRequestItem, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip, type SOSIncident } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
@@ -12,7 +12,7 @@ import { readAvatarChoice } from './user-preferences';
 
 import type { WorkFeed } from './work-inbox';
 
-type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; pendingInvites: InvitePreview[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[]; emergencyContacts: EmergencyContact[] };
+type Data = { assignments: WorkFeed[]; shift?: WorkFeed; me: Me; circles: Circle[]; pendingInvites: InvitePreview[]; connectionRequests: ConnectRequestItem[]; trips: SavedTrip[]; journeys: JourneySummary[]; inbox: InboxItem[]; emergencyContacts: EmergencyContact[] };
 type Account =
   | { kind: 'demo'; name: string; token: string }
   | { kind: 'cognito'; name: string; session: CognitoSession };
@@ -155,8 +155,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
-      const [me, allCircles, pendingInvites, trips, journeys, inbox, feeds, emergencyContacts, sosList] = await Promise.all([
+      const [me, allCircles, pendingInvites, connectionRequests, trips, journeys, inbox, feeds, emergencyContacts, sosList] = await Promise.all([
         api.me(), personal ? api.circles() : [], personal && !employee ? api.pendingInvites().catch(() => []) : [],
+        personal && !employee ? api.connectRequests().catch(() => [] as ConnectRequestItem[]) : [],
         employee || !work ? api.savedTrips() : [],
         personal ? api.journeys() : [], !work ? api.inbox() : [],
         employee ? api.workInbox('', '') : [],
@@ -174,7 +175,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSnapshot(previous => {
           if (!personal && previous?.account === account.name && !previous.data.circles.length &&
               !previous.data.journeys.length && JSON.stringify(previous.data.me) === JSON.stringify(me)) return previous;
-          return { account: account.name, data: { me, circles, pendingInvites, trips, journeys, inbox, assignments, shift, emergencyContacts } };
+          return { account: account.name, data: { me, circles, pendingInvites, connectionRequests, trips, journeys, inbox, assignments, shift, emergencyContacts } };
         });
         setActiveSosState({ account: account.name, incident: openSos });
         if (!openSos) {
