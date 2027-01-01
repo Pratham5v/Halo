@@ -4,7 +4,13 @@ import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, Text
 import Animated, { Easing, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import type { CircleMessage, EmergencyContact, SOSAlert } from '../api';
-import { prefetchThread } from '../chat-cache';
+import {
+  getCachedPreviews,
+  prefetchThread,
+  readCachedPreviews,
+  setCachedPreviews,
+  subscribeMessagePreviews,
+} from '../chat-cache';
 import { FocusSettle, SlidingPill, StaggerIn } from '../components/Motion';
 import { SessionNotice } from '../components/SessionNotice';
 import {
@@ -68,8 +74,20 @@ function InboxContent() {
   const [view, setView] = useState<'Messages' | 'Activity'>('Messages');
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [snapshot, setSnapshot] = useState<{ api: typeof api; alerts: SOSAlert[]; previews: CircleMessage[] } | null>(null);
+  const userId = data?.me.id;
+  const [snapshot, setSnapshot] = useState<{
+    api: typeof api;
+    userId: number | undefined;
+    alerts: SOSAlert[];
+    previews: CircleMessage[];
+    previewsLoaded: boolean;
+  } | null>(() => {
+    const cached = getCachedPreviews(userId);
+    if (!api || !cached) return null;
+    return { api, userId, alerts: [], previews: cached, previewsLoaded: true };
+  });
   const [alertError, setAlertError] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const [demoRead, setDemoRead] = useState(false);
   const [notice, setNotice] = useState('');
   const [composeOpen, setComposeOpen] = useState(false);
@@ -77,12 +95,13 @@ function InboxContent() {
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [seenThreads, setSeenThreads] = useState<SeenThreadsMap>({});
   const [seenActivityAt, setSeenActivityAt] = useState(0);
-  const userId = data?.me.id;
   const seenPingId = useRef<number | null>(null);
-  const alerts = useMemo(() => (snapshot?.api === api ? snapshot?.alerts ?? [] : []), [snapshot, api]);
+  const snapshotMatches = snapshot?.api === api && snapshot?.userId === userId;
+  const alerts = useMemo(() => (snapshotMatches ? snapshot.alerts : []), [snapshot, snapshotMatches]);
+  const previewsLoaded = Boolean(snapshotMatches && snapshot.previewsLoaded);
   const previewByThread = useMemo(
-    () => new Map((snapshot?.api === api ? snapshot.previews : []).map(m => [m.thread ?? '', m])),
-    [snapshot, api],
+    () => new Map((snapshotMatches ? snapshot.previews : []).map(m => [m.thread ?? '', m])),
+    [snapshot, snapshotMatches],
   );
 
   const loadAlerts = useCallback(async (current: () => boolean = () => true) => {
@@ -90,6 +109,7 @@ function InboxContent() {
     const [alertsRes, previewsRes] = await Promise.allSettled([api.sosAlerts(), api.messagePreviews()]);
     if (!current()) return;
     if (previewsRes.status === 'fulfilled') {
+      setCachedPreviews(userId, previewsRes.value);
       const latestPing = previewsRes.value.find(m => m.is_ping && !m.mine);
       if (seenPingId.current === null) {
         seenPingId.current = latestPing?.id ?? 0;
@@ -98,16 +118,51 @@ function InboxContent() {
         if (Platform.OS !== 'web') Vibration.vibrate([0, 260, 140, 260, 140, 420]);
       }
     }
-    setSnapshot(prev => ({
-      api,
-      alerts: alertsRes.status === 'fulfilled' ? alertsRes.value : (prev?.api === api ? prev.alerts : []),
-      previews: previewsRes.status === 'fulfilled' ? previewsRes.value : (prev?.api === api ? prev.previews : []),
-    }));
+    setSnapshot(prev => {
+      const same = prev?.api === api && prev?.userId === userId;
+      return {
+        api,
+        userId,
+        alerts: alertsRes.status === 'fulfilled' ? alertsRes.value : (same ? prev.alerts : []),
+        previews: previewsRes.status === 'fulfilled' ? previewsRes.value : (same ? prev.previews : []),
+        previewsLoaded: previewsRes.status === 'fulfilled' || Boolean(same && prev.previewsLoaded),
+      };
+    });
     setAlertError(alertsRes.status === 'rejected');
-  }, [api]);
+    setPreviewError(previewsRes.status === 'rejected');
+  }, [api, userId]);
 
   useFocusEffect(useCallback(() => {
     let current = true;
+    const mem = getCachedPreviews(userId);
+    if (mem && api) {
+      setSnapshot(prev => {
+        const same = prev?.api === api && prev?.userId === userId;
+        if (same && prev.previewsLoaded) return prev;
+        return {
+          api,
+          userId,
+          alerts: same ? prev.alerts : [],
+          previews: mem,
+          previewsLoaded: true,
+        };
+      });
+    } else if (userId !== undefined && api) {
+      void readCachedPreviews(userId).then(stored => {
+        if (!current || !stored) return;
+        setSnapshot(prev => {
+          const same = prev?.api === api && prev?.userId === userId;
+          if (same && prev.previewsLoaded) return prev;
+          return {
+            api,
+            userId,
+            alerts: same ? prev.alerts : [],
+            previews: stored,
+            previewsLoaded: true,
+          };
+        });
+      });
+    }
     const load = () => void loadAlerts(() => current);
     load();
     if (userId !== undefined) {
@@ -118,6 +173,20 @@ function InboxContent() {
         if (current) setSeenActivityAt(ts);
       });
     }
+    const unsubPreviews = subscribeMessagePreviews((uid, next) => {
+      if (!current || uid !== userId || !api) return;
+      setSnapshot(prev => {
+        const same = prev?.api === api && prev?.userId === userId;
+        return {
+          api,
+          userId,
+          alerts: same ? prev.alerts : [],
+          previews: next,
+          previewsLoaded: true,
+        };
+      });
+      setPreviewError(false);
+    });
     const unsub = subscribeInboxSeen((uid, map) => {
       if (current && uid === userId) setSeenThreads(map);
     });
@@ -125,8 +194,8 @@ function InboxContent() {
       if (current && uid === userId) setSeenActivityAt(ts);
     });
     const timer = setInterval(load, 12_000);
-    return () => { current = false; clearInterval(timer); unsub(); unsubActivity(); };
-  }, [loadAlerts, userId]));
+    return () => { current = false; clearInterval(timer); unsubPreviews(); unsub(); unsubActivity(); };
+  }, [api, loadAlerts, userId]));
 
   const latestAlerts = useMemo(() => {
     const seen = new Set<string>();
@@ -405,7 +474,7 @@ function InboxContent() {
             </View>
           ) : null}
 
-          {(conversations.length > 0 || canStartChat) ? (
+          {(conversations.length > 0 || (previewsLoaded && canStartChat)) ? (
             <View style={styles.searchBar}>
               <Icon name="search-outline" size={16} tint={color.muted} />
               <TextInput
@@ -591,6 +660,23 @@ function InboxContent() {
                 </View>
               )}
             </>
+          ) : !previewsLoaded && !previewError ? (
+            <View style={styles.threadCard} accessibilityLabel="Loading conversations">
+              {[0, 1, 2].map(idx => (
+                <View key={idx} style={[styles.thread, idx > 0 && styles.divider]}>
+                  <View style={styles.skeletonAvatar} />
+                  <View style={styles.threadCopy}>
+                    <View style={[styles.skeletonLine, idx === 1 ? styles.skeletonTitleShort : styles.skeletonTitle]} />
+                    <View style={[styles.skeletonLine, idx === 2 ? styles.skeletonDetailShort : styles.skeletonDetail]} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : !previewsLoaded && previewError ? (
+            <View style={styles.emptyCard}>
+              <Quiet style={styles.emptyCopy}>Halo couldn’t load your messages right now.</Quiet>
+              <Button label="Try again" variant="link" onPress={() => void loadAlerts()} />
+            </View>
           ) : (
             <View style={styles.emptyHero}>
               <View style={styles.emptyIconCircle}>
@@ -1001,6 +1087,21 @@ const styles = StyleSheet.create({
     gap: s(4),
   },
   emptyCopy: { textAlign: 'center' },
+  skeletonAvatar: {
+    width: s(42),
+    height: s(42),
+    borderRadius: s(21),
+    backgroundColor: '#EFE7F2',
+  },
+  skeletonLine: {
+    height: s(11),
+    borderRadius: s(6),
+    backgroundColor: '#EFE7F2',
+  },
+  skeletonTitle: { width: '46%' },
+  skeletonTitleShort: { width: '36%' },
+  skeletonDetail: { width: '74%', height: s(9) },
+  skeletonDetailShort: { width: '58%', height: s(9) },
   notice: { backgroundColor: color.lilac, borderRadius: s(12), padding: s(12) },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#1C153A66' },
   modalScrim: { flex: 1 },

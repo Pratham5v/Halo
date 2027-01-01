@@ -1,3 +1,6 @@
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
 import type { CircleMessage, HaloApi } from './api';
 
 const MAX_CACHED_MESSAGES = 60;
@@ -112,4 +115,99 @@ export function prefetchThread(
     });
   inFlightPrefetch.set(k, promise);
   return promise;
+}
+
+const PREVIEW_KEY_PREFIX = 'halo.inbox-previews.v1.';
+const MAX_PERSISTED_PREVIEWS = 10;
+const MAX_PERSISTED_BYTES = 1850;
+const previewCache = new Map<number, CircleMessage[]>();
+type PreviewListener = (userId: number, previews: CircleMessage[]) => void;
+const previewListeners = new Set<PreviewListener>();
+
+function previewStorageKey(userId: number): string {
+  return `${PREVIEW_KEY_PREFIX}${userId}`;
+}
+
+function compactPreview(item: CircleMessage): CircleMessage {
+  return {
+    id: item.id,
+    thread: item.thread,
+    body: item.body.length > 90 ? `${item.body.slice(0, 89)}…` : item.body,
+    sender_id: item.sender_id,
+    sender_name: item.sender_name,
+    is_ping: Boolean(item.is_ping),
+    mine: Boolean(item.mine),
+    sent_at: item.sent_at,
+  };
+}
+
+function persistPreviews(userId: number, previews: CircleMessage[]): void {
+  const sorted = [...previews]
+    .sort((a, b) => Date.parse(b.sent_at) - Date.parse(a.sent_at))
+    .slice(0, MAX_PERSISTED_PREVIEWS)
+    .map(compactPreview);
+  // Keep payload comfortably under Android SecureStore's 2 KB limit.
+  while (sorted.length > 0 && JSON.stringify(sorted).length > MAX_PERSISTED_BYTES) {
+    sorted.pop();
+  }
+  const payload = JSON.stringify(sorted);
+  void (async () => {
+    try {
+      if (Platform.OS === 'web') globalThis.localStorage?.setItem(previewStorageKey(userId), payload);
+      else await SecureStore.setItemAsync(previewStorageKey(userId), payload);
+    } catch {
+      // Non-blocking storage fallback.
+    }
+  })();
+}
+
+export function subscribeMessagePreviews(listener: PreviewListener): () => void {
+  previewListeners.add(listener);
+  return () => {
+    previewListeners.delete(listener);
+  };
+}
+
+export function getCachedPreviews(userId: number | undefined): CircleMessage[] | null {
+  if (userId === undefined) return null;
+  return previewCache.get(userId) ?? null;
+}
+
+export async function readCachedPreviews(userId: number | undefined): Promise<CircleMessage[] | null> {
+  if (userId === undefined) return null;
+  const cached = previewCache.get(userId);
+  if (cached) return cached;
+  try {
+    const raw = Platform.OS === 'web'
+      ? globalThis.localStorage?.getItem(previewStorageKey(userId))
+      : await SecureStore.getItemAsync(previewStorageKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const valid = parsed.filter(
+      (m): m is CircleMessage =>
+        Boolean(m) &&
+        typeof m.id === 'number' &&
+        typeof m.body === 'string' &&
+        typeof m.sender_id === 'number' &&
+        typeof m.sender_name === 'string' &&
+        typeof m.sent_at === 'string',
+    );
+    // Do not overwrite if a live network response populated memory while reading disk.
+    const latest = previewCache.get(userId);
+    if (latest) return latest;
+    previewCache.set(userId, valid);
+    return valid;
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedPreviews(userId: number | undefined, previews: CircleMessage[]): void {
+  if (userId === undefined) return;
+  previewCache.set(userId, previews);
+  persistPreviews(userId, previews);
+  for (const listener of previewListeners) {
+    listener(userId, previews);
+  }
 }

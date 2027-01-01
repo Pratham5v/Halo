@@ -5,6 +5,12 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CircleMessage, SOSAlert } from '../../api';
+import {
+  getCachedPreviews,
+  readCachedPreviews,
+  setCachedPreviews,
+  subscribeMessagePreviews,
+} from '../../chat-cache';
 import { BreathingDot } from '../../components/Motion';
 import { Icon, type IconName, color } from '../../components/ui';
 import { hapticTap } from '../../haptics';
@@ -37,7 +43,7 @@ export default function TabLayout() {
   const { travelActive, palette } = useTravelMode();
   const seasonal = useSeasonalTheme();
   const userId = data?.me.id;
-  const [previews, setPreviews] = useState<CircleMessage[]>([]);
+  const [previewState, setPreviewState] = useState<{ userId: number; items: CircleMessage[] } | null>(null);
   const [alerts, setAlerts] = useState<SOSAlert[]>([]);
   const [seen, setSeen] = useState<SeenThreadsMap>({});
   const [seenActivityAt, setSeenActivityAt] = useState(0);
@@ -52,23 +58,36 @@ export default function TabLayout() {
   useEffect(() => {
     let active = true;
     if (!api || userId === undefined || mode !== 'personal') return;
+    if (!getCachedPreviews(userId)) {
+      void readCachedPreviews(userId).then(stored => {
+        if (active && stored) {
+          setPreviewState(prev => (prev?.userId === userId ? prev : { userId, items: stored }));
+        }
+      });
+    }
     const poll = () => {
       void Promise.all([
-        api.messagePreviews().catch(() => [] as CircleMessage[]),
-        api.sosAlerts().catch(() => [] as SOSAlert[]),
+        api.messagePreviews().catch(() => null),
+        api.sosAlerts().catch(() => null),
         readSeenThreads(userId),
         readSeenActivityAt(userId),
       ])
         .then(([msgs, sosAlerts, map, activityTs]) => {
           if (!active) return;
-          setPreviews(msgs);
-          setAlerts(sosAlerts);
+          if (msgs !== null) {
+            setCachedPreviews(userId, msgs);
+            setPreviewState({ userId, items: msgs });
+          }
+          if (sosAlerts !== null) setAlerts(sosAlerts);
           setSeen(map);
           setSeenActivityAt(activityTs);
         })
         .catch(() => undefined);
     };
     poll();
+    const unsubPreviews = subscribeMessagePreviews((uid, next) => {
+      if (active && uid === userId) setPreviewState({ userId, items: next });
+    });
     const unsub = subscribeInboxSeen((uid, map) => {
       if (active && uid === userId) setSeen(map);
     });
@@ -78,12 +97,16 @@ export default function TabLayout() {
     const timer = setInterval(poll, 20_000);
     return () => {
       active = false;
+      unsubPreviews();
       unsub();
       unsubActivity();
       clearInterval(timer);
     };
   }, [api, mode, userId]);
 
+  const previews = userId === undefined
+    ? []
+    : (previewState?.userId === userId ? previewState.items : (getCachedPreviews(userId) ?? []));
   const inboxHasUnread = mode === 'personal' && (hasAnyUnread(previews, seen) || hasUnreadActivity(alerts, data?.inbox ?? [], seenActivityAt));
   const visibleTabs = tabs.map(tab => {
     if (mode !== 'work') return tab;
