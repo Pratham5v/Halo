@@ -131,6 +131,17 @@ function JourneyContent({ id }: { id?: string }) {
   const lastJourneyUpdate = trip.events.filter(event => event.kind === 'departed' || event.kind === 'eta_updated')
     .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at))[0];
   const lastUpdated = formatTime(lastJourneyUpdate?.recorded_at ?? trip.started_at);
+  const tripMetrics = () => {
+    const startedMs = Date.parse(trip.started_at);
+    const alertMs = Date.parse(trip.alert_at);
+    const nowMs = Date.now();
+    return {
+      is_checkin: Boolean(trip.is_checkin),
+      duration_minutes: Number.isFinite(startedMs) ? Math.max(0, Math.round((nowMs - startedMs) / 60_000)) : 0,
+      was_overdue: trip.status === 'overdue' || (Number.isFinite(alertMs) && nowMs >= alertMs),
+      eta_extended_count: trip.events.filter(event => event.kind === 'eta_updated').length,
+    };
+  };
   const activity = trip.events.filter(event => !arrival || event.kind !== 'arrived')
     .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at)).slice(0, 6);
   const activityRows = activity.map(event => (
@@ -326,7 +337,11 @@ function JourneyContent({ id }: { id?: string }) {
         footer={
           <Dock>
             {error}
-            <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(() => api.cancel(trip.id))} />
+            <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(async () => {
+              const next = await api.cancel(trip.id);
+              trackEvent('journey_cancelled', tripMetrics());
+              return next;
+            })} />
             <Button label="Keep journey active" variant="secondary" disabled={action.busy} onPress={() => changeMode('trip')} />
           </Dock>
         }
@@ -387,7 +402,7 @@ function JourneyContent({ id }: { id?: string }) {
           const next = await api.arrive(trip.id);
           void cancelCheckinReminder(trip.id);
           hapticSuccess();
-          trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
+          trackEvent('journey_arrived', tripMetrics());
           return next;
         })} onRefresh={() => void load()} error={error}>
         {syncNotice}
@@ -403,7 +418,7 @@ function JourneyContent({ id }: { id?: string }) {
         const next = await api.arrive(trip.id);
         void cancelCheckinReminder(trip.id);
         hapticSuccess();
-        trackEvent('journey_arrived', { is_checkin: Boolean(trip.is_checkin) });
+        trackEvent('journey_arrived', tripMetrics());
         return next;
       })} busy={action.busy} />
       {active ? <Button label={quick ? 'Add time' : 'Running late?'} variant="link" onPress={() => changeMode('eta')} /> : null}

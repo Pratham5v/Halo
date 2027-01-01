@@ -26,12 +26,13 @@ type Editor = 'eta' | 'grace' | 'sharing';
 const alertOptions = [5, 10, 15, 20, 30, 45, 60];
 
 export default function PlanJourney() {
-  const { tripId, circleId, sharing, imported, sourceLabel } = useLocalSearchParams<{
+  const { tripId, circleId, sharing, imported, sourceLabel, fromChip } = useLocalSearchParams<{
     tripId?: string;
     circleId?: string;
     sharing?: string;
     imported?: string;
     sourceLabel?: string;
+    fromChip?: string;
   }>();
   const { data, account } = useSession();
   const trip = data?.trips.find(item => item.id === tripId);
@@ -51,14 +52,21 @@ export default function PlanJourney() {
   };
 
   return <PlanForm key={draftKey} draftKey={draftKey} tripId={tripId} trip={trip} circles={circles} circleId={circleId}
-    ownerId={data.me.id} showSharing={sharing === 'open'}
+    ownerId={data.me.id} showSharing={sharing === 'open'} isFromQuickChip={fromChip === '1'}
     importedLabel={imported === '1' ? (sourceLabel || 'Shared link') : undefined}
     back={leaveBack} />;
 }
 
-function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showSharing, importedLabel, back }: {
-  draftKey: string; tripId?: string; trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; importedLabel?: string; back: () => void;
+function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showSharing, isFromQuickChip, importedLabel, back }: {
+  draftKey: string; tripId?: string; trip?: SavedTrip; circles: Circle[]; circleId?: string; ownerId: number; showSharing: boolean; isFromQuickChip: boolean; importedLabel?: string; back: () => void;
 }) {
+  useEffect(() => {
+    trackEvent('plan_journey_opened', {
+      is_saved_trip: Boolean(trip),
+      is_from_quick_chip: isFromQuickChip,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { api, isDemo, refresh, data } = useSession();
   const action = useAction();
   const [initialDraft] = useState(() => readPlanDraft(draftKey));
@@ -179,6 +187,11 @@ function PlanForm({ draftKey, tripId, trip, circles, circleId, ownerId, showShar
         mode,
         has_extras: effectiveExtraIds.length > 0,
         filtered_members: effectiveMemberIds.length > 0,
+        sharing_mode: canDemoRoute && shareRoute ? 'live' : 'updates_only',
+        is_saved_trip: Boolean(trip),
+        is_from_quick_chip: isFromQuickChip,
+        has_vehicle_plate: Boolean(showPlate && normalizedPlate),
+        grace_minutes: grace,
       });
       void saveJourneyPrefs(ownerId, { defaultMode: mode, defaultGraceMinutes: grace as 5 | 10 | 15 }).catch(() => undefined);
       clearPlanDraft(draftKey);

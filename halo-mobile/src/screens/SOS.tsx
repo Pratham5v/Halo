@@ -478,9 +478,12 @@ export default function SOS() {
     if (!api || !incident) return;
     const snapshot = buildResolvedSummary(incident);
     const incidentId = incident.id;
+    const hadLocation = Boolean(incident.location);
+    const startedMs = Date.parse(incident.started_at);
     playSafeTransition(snapshot, async () => {
       await api.resolveSOS(incidentId);
-      trackEvent('sos_cancelled', { had_location: Boolean(incident.location) });
+      const durationSeconds = Number.isFinite(startedMs) ? Math.max(0, Math.round((Date.now() - startedMs) / 1000)) : 0;
+      trackEvent('sos_cancelled', { had_location: hadLocation, duration_seconds: durationSeconds });
     });
   }
 

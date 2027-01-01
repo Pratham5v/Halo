@@ -116,7 +116,9 @@ export default function QuickCheckin() {
         expectedArrivalAt: retry.current.eta,
         isCheckin: true,
       });
-      trackEvent('checkin_started', { minutes: duration });
+      const memberCount = circle.members.length;
+      const circleSizeBucket = memberCount <= 1 ? '1' : memberCount <= 3 ? '2-3' : '4+';
+      trackEvent('checkin_started', { minutes: duration, circle_size_bucket: circleSizeBucket });
       retry.current = null;
       void refresh();
       router.replace({ pathname: '/journey/[id]', params: { id: result.id } });

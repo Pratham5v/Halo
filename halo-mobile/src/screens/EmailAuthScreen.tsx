@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -30,6 +31,7 @@ export function EmailAuthScreen() {
 
   const submit = () => {
     if (!canSubmit) return;
+    trackEvent('auth_started', { method: 'email', mode: creating ? 'signup' : 'signin' });
     void action.run(async () => {
       if (creating) {
         await registerEmail(trimmedEmail, password, firstName.trim());

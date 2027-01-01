@@ -1,3 +1,4 @@
+import { trackEvent } from './analytics';
 import { router } from 'expo-router';
 import { useRef } from 'react';
 
@@ -15,7 +16,7 @@ export function useSavedDeparture(fromSheet = false) {
 
   function plan(trip?: SavedTrip, sharing = false) {
     navigate({ pathname: '/plan-journey', params: {
-      ...(trip ? { tripId: trip.id } : {}), ...(sharing ? { sharing: 'open' } : {}),
+      ...(trip ? { tripId: trip.id, fromChip: '1' } : {}), ...(sharing ? { sharing: 'open' } : {}),
     } });
   }
 
@@ -43,6 +44,16 @@ export function useSavedDeparture(fromSheet = false) {
           travel_mode: trip.default_mode ?? 'cab', vehicle_plate: '', sharing_mode: 'updates_only',
         });
         id = journey.id;
+        trackEvent('journey_started', {
+          mode: trip.default_mode ?? 'cab',
+          has_extras: false,
+          filtered_members: false,
+          sharing_mode: 'updates_only',
+          is_saved_trip: true,
+          is_from_quick_chip: true,
+          has_vehicle_plate: false,
+          grace_minutes: trip.default_grace_minutes ?? 10,
+        });
       } catch (error) {
         if (!(error instanceof ApiError) || !error.status || error.status >= 500) throw error;
         retry.current = null;

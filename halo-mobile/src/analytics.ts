@@ -46,10 +46,31 @@ export function trackEvent(event: string, properties?: Record<string, string | n
   }, distinctId);
 }
 
+const UUID_SEG_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUMERIC_SEG_RE = /^\d+$/;
+
+export function normalizeScreenPath(pathname: string): string {
+  const clean = pathname.split('?')[0].split('#')[0];
+  if (!clean) return clean;
+  return clean
+    .split('/')
+    .map((segment, index, parts) => {
+      if (!segment) return segment;
+      if (UUID_SEG_RE.test(segment) || NUMERIC_SEG_RE.test(segment)) return '[id]';
+      const prev = parts[index - 1];
+      if (prev === 'circle' || prev === 'journey' || prev === 'sos-alert' || prev === 'halo-log') {
+        return '[id]';
+      }
+      return segment;
+    })
+    .join('/');
+}
+
 export function trackScreen(pathname: string) {
-  if (!POSTHOG_KEY || !pathname || pathname === lastScreenPath) return;
-  lastScreenPath = pathname;
-  trackEvent('$screen', { $screen_name: pathname });
+  const normalized = normalizeScreenPath(pathname);
+  if (!POSTHOG_KEY || !normalized || normalized === lastScreenPath) return;
+  lastScreenPath = normalized;
+  trackEvent('$screen', { $screen_name: normalized });
 }
 
 async function sendPostHog(event: string, properties: Record<string, unknown>, distinctId: string) {

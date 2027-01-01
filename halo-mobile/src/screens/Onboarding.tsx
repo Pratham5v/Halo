@@ -77,12 +77,14 @@ export default function Onboarding() {
         await saveUserCountry(data.me.id, country).catch(() => undefined);
       }
       await refresh();
+      trackEvent('onboarding_completed', { skipped: false, has_circle: Boolean(circle) });
       await completeOnboarding();
     });
   };
 
   const skipAll = () => {
     void action.run(async () => {
+      trackEvent('onboarding_completed', { skipped: true, has_circle: Boolean(circle) });
       await completeOnboarding();
     });
   };
