@@ -76,8 +76,8 @@ class CircleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Circle
-        fields = ["id", "name", "owner_id", "members"]
-        read_only_fields = ["owner_id", "members"]
+        fields = ["id", "name", "kind", "owner_id", "members"]
+        read_only_fields = ["kind", "owner_id", "members"]
 
     @extend_schema_field(MemberSerializer(many=True))
     def get_members(self, circle) -> list:
@@ -153,6 +153,8 @@ class InviteView(APIView):
     @transaction.atomic
     def post(self, request, circle_id):
         circle = get_object_or_404(Circle, id=circle_id, owner=request.user)
+        if circle.kind == Circle.Kind.DIRECT:
+            raise ValidationError("Direct connections can’t invite more members. Create a Circle instead.")
         payload = InviteInput(data=request.data)
         payload.is_valid(raise_exception=True)
         email = payload.validated_data["email"].strip().lower()
@@ -331,6 +333,11 @@ class MembershipView(APIView):
     @transaction.atomic
     def delete(self, request, circle_id):
         circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id)
+        if circle.kind == Circle.Kind.DIRECT:
+            get_object_or_404(Membership, circle=circle, user=request.user, active=True)
+            Membership.objects.filter(circle=circle).update(active=False, share_phone=False)
+            JourneyRecipient.objects.filter(journey__circle=circle).update(revoked=True)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         if circle.owner_id == request.user.id:
             raise ValidationError("As the owner, delete the circle instead of leaving.")
         member = get_object_or_404(Membership, circle=circle, user=request.user, active=True)
@@ -352,6 +359,8 @@ class CircleDetailView(APIView):
         payload = CircleRenameInput(data=request.data)
         payload.is_valid(raise_exception=True)
         circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id, owner=request.user)
+        if circle.kind == Circle.Kind.DIRECT:
+            raise ValidationError("Direct connections can’t be renamed.")
         circle.name = payload.validated_data["name"]
         circle.save(update_fields=["name"])
         return Response(CircleSerializer(circle).data)
@@ -360,6 +369,10 @@ class CircleDetailView(APIView):
     @transaction.atomic
     def delete(self, request, circle_id):
         circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id, owner=request.user)
+        if circle.kind == Circle.Kind.DIRECT:
+            Membership.objects.filter(circle=circle).update(active=False, share_phone=False)
+            JourneyRecipient.objects.filter(journey__circle=circle).update(revoked=True)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         circle.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -369,6 +382,8 @@ class MemberRemovalView(APIView):
     @transaction.atomic
     def delete(self, request, circle_id, user_id):
         circle = get_object_or_404(Circle.objects.select_for_update(), id=circle_id, owner=request.user)
+        if circle.kind == Circle.Kind.DIRECT:
+            raise ValidationError("Use disconnect to remove a 1-to-1 connection.")
         if user_id == request.user.id:
             raise ValidationError("The circle owner cannot be removed.")
         Membership.objects.filter(circle=circle, user_id=user_id).update(active=False, share_phone=False)

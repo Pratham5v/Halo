@@ -10,6 +10,10 @@ from circles.api import (
     InvitePreviewView, InviteView, MemberRemovalView, MembershipView, MessageOverviewView,
     MessageReactView, MessageThreadView, MessageTranscribeView, PendingInviteListView,
 )
+from circles.connect import (
+    ConnectMeView, ConnectPreviewView, ConnectRequestAcceptView, ConnectRequestCreateView,
+    ConnectRequestDeclineView, ConnectRequestListView, ConnectResetView, public_connect_page,
+)
 from followups.api import ContactAttemptView, FollowUpAcceptView, FollowUpRequestView
 from journeys.api import (
     CloseJourneyView, JourneyLocationView, EtaView, JourneyDetailView, JourneyHistoryView, JourneyListView,
@@ -58,6 +62,13 @@ api = [
     path("invites/preview/", InvitePreviewView.as_view()),
     path("invites/accept/", InviteAcceptView.as_view()),
     path("invites/<int:invite_id>/decline/", InviteDeclineView.as_view()),
+    path("connect/me/", ConnectMeView.as_view()),
+    path("connect/me/reset/", ConnectResetView.as_view()),
+    path("connect/preview/", ConnectPreviewView.as_view()),
+    path("connect/request/", ConnectRequestCreateView.as_view()),
+    path("connect/requests/", ConnectRequestListView.as_view()),
+    path("connect/requests/<uuid:request_id>/accept/", ConnectRequestAcceptView.as_view()),
+    path("connect/requests/<uuid:request_id>/decline/", ConnectRequestDeclineView.as_view()),
     path("messages/", MessageOverviewView.as_view()),
     path("messages/thread/", MessageThreadView.as_view()),
     path("messages/<int:message_id>/react/", MessageReactView.as_view()),
@@ -95,4 +106,9 @@ api = [
     path("sos-alerts/", SOSAlertListView.as_view()),
 ]
 
-urlpatterns = [path("health/", health), path("t/<str:token>/", public_share_page), path("api/v1/", include(api))]
+urlpatterns = [
+    path("health/", health),
+    path("t/<str:token>/", public_share_page),
+    path("c/<str:token>/", public_connect_page),
+    path("api/v1/", include(api)),
+]

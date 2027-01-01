@@ -6,9 +6,15 @@ from django.utils import timezone
 
 
 class Circle(models.Model):
+    class Kind(models.TextChoices):
+        GROUP = "group", "Group"
+        DIRECT = "direct", "Direct"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owned_circles")
     name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.GROUP)
+    direct_key = models.CharField(max_length=64, unique=True, null=True, blank=True)
 
 
 class Membership(models.Model):
@@ -84,4 +90,42 @@ class CircleThreadState(models.Model):
         ]
         indexes = [
             models.Index(fields=["thread"], name="thread_state_thread_idx"),
+        ]
+
+
+class UserConnectCode(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="connect_code")
+    short_code = models.CharField(max_length=12, unique=True)
+    token = models.CharField(max_length=64, unique=True, db_index=True)
+    paused = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ConnectionRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_connection_requests"
+    )
+    target = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="received_connection_requests"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["requester", "target"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_connection_request",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["target", "status", "-created_at"], name="conn_req_target_status"),
         ]

@@ -167,6 +167,14 @@ class JourneyStateSerializer(serializers.ModelSerializer):
         fields = ["id", "status", "expected_arrival_at", "alert_at", "started_at", "closed_at", "updated_at", "is_checkin", "note"]
 
 
+def circle_display_name(circle, viewer_id: int | None) -> str:
+    if getattr(circle, "kind", None) == "direct":
+        peer = circle.memberships.filter(active=True).exclude(user_id=viewer_id).select_related("user").first()
+        if peer and peer.user.first_name:
+            return peer.user.first_name
+    return circle.name
+
+
 class JourneySummarySerializer(JourneyStateSerializer):
     location_active = serializers.SerializerMethodField()
 
@@ -177,7 +185,11 @@ class JourneySummarySerializer(JourneyStateSerializer):
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField(source="sender.first_name")
     circle_id = serializers.UUIDField()
-    circle_name = serializers.CharField(source="circle.name")
+    circle_name = serializers.SerializerMethodField()
+
+    def get_circle_name(self, journey) -> str:
+        viewer_id = self.context["request"].user.pk
+        return circle_display_name(journey.circle, viewer_id)
     route = serializers.SerializerMethodField()
     saved_trip_id = serializers.SerializerMethodField()
     sharing_mode = serializers.SerializerMethodField()
@@ -317,7 +329,11 @@ class JourneyDetailSerializer(JourneyStateSerializer):
     sender_id = serializers.IntegerField()
     sender_name = serializers.CharField(source="sender.first_name")
     circle_id = serializers.UUIDField()
-    circle_name = serializers.CharField(source="circle.name")
+    circle_name = serializers.SerializerMethodField()
+
+    def get_circle_name(self, journey) -> str:
+        viewer_id = self.context["request"].user.pk
+        return circle_display_name(journey.circle, viewer_id)
     events = EventSerializer(many=True)
     vehicle_plate = serializers.SerializerMethodField()
     route_labels = serializers.SerializerMethodField()
