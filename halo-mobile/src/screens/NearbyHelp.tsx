@@ -260,15 +260,23 @@ function PlaceRow({ place, selected, onSelect, onAction }: {
   onAction: (action: PlaceActionLabel) => void;
 }) {
   const label = categoryLabels[place.category] ?? 'Nearby place';
+  const distanceText = place.distance_label || `${place.distance_km.toFixed(1)} km`;
+  const rawSubtitle = place.subtitle?.trim() ?? '';
+  const isRedundantSubtitle =
+    !rawSubtitle || rawSubtitle.toLowerCase().includes(distanceText.toLowerCase());
+  const detailLine = isRedundantSubtitle ? (place.address?.trim() ?? '') : rawSubtitle;
+  const showDetail = Boolean(
+    detailLine && detailLine.toLowerCase() !== place.name.trim().toLowerCase(),
+  );
 
   return (
     <View style={[styles.card, selected && styles.cardSelected]}>
       <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onSelect}
         style={({ pressed }) => [styles.placeInfo, pressed && styles.pressed]}>
         <Strong style={styles.placeName}>{place.name}</Strong>
-        <Quiet style={styles.meta}>{label} · {place.distance_label || `${place.distance_km.toFixed(1)} km`}</Quiet>
-        {place.subtitle || place.address ? (
-          <Quiet style={styles.meta}>{place.subtitle || place.address}</Quiet>
+        <Quiet style={styles.meta}>{label} · {distanceText}</Quiet>
+        {showDetail ? (
+          <Quiet style={styles.meta}>{detailLine}</Quiet>
         ) : null}
       </Pressable>
       <View style={styles.placeActions}>
