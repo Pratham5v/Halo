@@ -1,6 +1,7 @@
 import type { WorkFeed } from './work-inbox';
 import type { ShiftReport } from './shift-report';
 import { Platform } from 'react-native';
+import { reportHaloError, type HaloSentryFlow } from './sentry';
 
 import type { components } from './api-schema';
 
@@ -263,6 +264,13 @@ export async function demoPhoneSignIn(phone_number: string, code: string): Promi
   return data;
 }
 
+function flowForPath(path: string): HaloSentryFlow | null {
+  if (path.startsWith('/sos-incidents/')) return 'sos';
+  if (path.startsWith('/journeys/')) return 'journey';
+  if (path.startsWith('/auth/') || path.startsWith('/me/')) return 'auth';
+  return null;
+}
+
 export function createApi(token: string | (() => Promise<string>), scheme: 'Token' | 'Bearer' = 'Token') {
   const pending = new Map<string, string>();
 
@@ -272,6 +280,8 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     const action = `${path}:${json ?? ''}`;
     const key = idempotent ? pending.get(action) ?? newKey() : undefined;
     if (key) pending.set(action, key);
+    const cleanPath = path.split('?')[0];
+    const flow = flowForPath(cleanPath);
 
     let response: Response;
     try {
@@ -286,7 +296,14 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
         body: json,
         signal: typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(12_000) : undefined,
       });
-    } catch {
+    } catch (err) {
+      if (flow === 'sos' || flow === 'journey') {
+        reportHaloError(flow, err, {
+          critical: flow === 'sos',
+          message: `Network or timeout error on ${method} ${cleanPath}`,
+          extra: { method, path: cleanPath, kind: 'network_or_timeout' },
+        });
+      }
       throw new ApiError('Can’t reach Halo. Check your API connection and try again.');
     }
 
@@ -294,6 +311,12 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     if (response.status === 204) return undefined as T;
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status >= 500) {
+        reportHaloError(flow ?? 'journey', new ApiError(`HTTP ${response.status} on ${method} ${cleanPath}`, response.status), {
+          critical: flow === 'sos',
+          extra: { method, path: cleanPath, status: response.status },
+        });
+      }
       throw new ApiError(parseMessage(data) || 'Halo couldn’t complete this request. Try again.', response.status);
     }
     return data;

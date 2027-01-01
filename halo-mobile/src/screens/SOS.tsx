@@ -30,6 +30,7 @@ import {
 } from '../sos-helpers';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { trackEvent } from '../analytics';
+import { addHaloBreadcrumb, reportHaloError } from '../sentry';
 import { BreathingRing } from '../components/Motion';
 import { hapticSafe, hapticWarning } from '../haptics';
 import { emergencyNumberForCountry, readUserCountry } from '../user-country';
@@ -172,6 +173,7 @@ export default function SOS() {
   const send = useCallback(async () => {
     if (!api || sent.current) return;
     sent.current = true;
+    addHaloBreadcrumb('sos', 'SOS dispatch requested', { has_journey: Boolean(journeyId) });
     for (const timer of activatingTimersRef.current) clearTimeout(timer);
     activatingTimersRef.current = [];
     const startedAtMs = Date.now();
@@ -184,10 +186,12 @@ export default function SOS() {
         });
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 409) {
+          reportHaloError('sos', error, { critical: true, extra: { stage: 'start_sos' } });
           throw error;
         }
         active = (await api.sosIncidents()).find(item => item.status === 'active');
         if (!active) {
+          reportHaloError('sos', error, { critical: true, extra: { stage: 'start_sos_conflict_missing' } });
           throw error;
         }
       }
@@ -203,11 +207,19 @@ export default function SOS() {
       if (reading && !active.location) {
         const id = active.id;
         void reading.then(async location => {
-          if (!location) return;
+          if (!location) {
+            reportHaloError('sos', new Error('SOS initial GPS reading returned null'), {
+              critical: true,
+              extra: { stage: 'attach_location_null' },
+            });
+            return;
+          }
           const updated = await api.attachSOSLocation(id, location);
           setIncident(current => current?.id === id && current.status === 'active' ? updated : current);
           setActiveSos(updated);
-        }).catch(() => {}).finally(() => setLocationPending(false));
+        }).catch(err => {
+          reportHaloError('sos', err, { critical: true, extra: { stage: 'attach_location' } });
+        }).finally(() => setLocationPending(false));
       } else {
         setLocationPending(false);
       }
@@ -369,11 +381,15 @@ export default function SOS() {
 
   function start(silent = false) {
     if (!api) return;
+    addHaloBreadcrumb('sos', 'SOS countdown started', { silent, has_journey: Boolean(journeyId) });
     const now = Date.now();
     setClock(now);
     setDeadline(now + SECONDS * 1000);
     sent.current = false;
-    locationAttempt.current = readSOSLocation().catch(() => null);
+    locationAttempt.current = readSOSLocation().catch(err => {
+      reportHaloError('sos', err, { critical: true, extra: { stage: 'initial_gps_read' } });
+      return null;
+    });
     setLocationPending(true);
     setDigits('');
     setPinError('');
@@ -463,6 +479,7 @@ export default function SOS() {
       try {
         await work();
       } catch (err) {
+        reportHaloError('sos', err, { critical: true, extra: { stage: 'resolve_sos' } });
         setMode('active');
         setPanel('safe');
         throw err;
@@ -480,6 +497,7 @@ export default function SOS() {
     const incidentId = incident.id;
     const hadLocation = Boolean(incident.location);
     const startedMs = Date.parse(incident.started_at);
+    addHaloBreadcrumb('sos', 'SOS resolve requested', { had_location: hadLocation });
     playSafeTransition(snapshot, async () => {
       await api.resolveSOS(incidentId);
       const durationSeconds = Number.isFinite(startedMs) ? Math.max(0, Math.round((Date.now() - startedMs) / 1000)) : 0;
@@ -491,9 +509,14 @@ export default function SOS() {
     if (!api || !incident || refreshingLocation) return;
     setRefreshingLocation(true);
     setNotice('');
+    addHaloBreadcrumb('sos', 'SOS manual GPS refresh requested');
     try {
       const loc = await readSOSLocation();
       if (!loc) {
+        reportHaloError('sos', new Error('Manual SOS GPS refresh returned null'), {
+          critical: true,
+          extra: { stage: 'refresh_location_null' },
+        });
         setNotice('Couldn’t get a new GPS reading.');
         return;
       }
@@ -504,7 +527,8 @@ export default function SOS() {
       if (prevCapturedAt && updated.location?.captured_at === prevCapturedAt) {
         setNotice(`Still showing the latest reading from ${formatTime(prevCapturedAt)}.`);
       }
-    } catch {
+    } catch (err) {
+      reportHaloError('sos', err, { critical: true, extra: { stage: 'refresh_location' } });
       setNotice('Couldn’t update location. Try again in a moment.');
     } finally {
       setRefreshingLocation(false);
@@ -1088,6 +1112,10 @@ export default function SOS() {
             return;
           }
           if (!player) {
+            reportHaloError('sos', new Error('SOS siren player unavailable'), {
+              critical: true,
+              extra: { stage: 'siren_start' },
+            });
             setNotice('Siren isn’t available on this build.');
             return;
           }

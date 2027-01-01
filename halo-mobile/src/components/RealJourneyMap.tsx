@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, NativeModules, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Journey, Place } from '../api';
+import { reportHaloError } from '../sentry';
 import { useSeasonalTheme, CHRISTMAS_PALETTE } from '../seasonal-theme';
 import { useSession } from '../session';
 import { FestiveSleigh } from './ChristmasDecor';
@@ -237,7 +238,12 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       logoEnabled attributionEnabled logoPosition={{ bottom: 28, left: 10 }} attributionPosition={{ bottom: 28, left: 106 }}
       compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}
       onMapLoadingError={event => {
-        if (!event?.type || event.type === 'source' || event.type === 'style') setFailed(true);
+        if (!event?.type || event.type === 'source' || event.type === 'style') {
+          reportHaloError('map', new Error(`Mapbox load error (${event?.type ?? 'unknown'})`), {
+            extra: { component: 'RoutePreview', event_type: event?.type ?? 'unknown' },
+          });
+          setFailed(true);
+        }
       }}>
       <Mapbox.Camera key={width + 'x' + height} {...camera} animationDuration={450} />
       {line && <Mapbox.ShapeSource id="journey-route" shape={line}>
@@ -398,7 +404,13 @@ export function PreviewMap({
       surfaceView={false}
       scaleBarEnabled={false}
       compassEnabled={false}
-      onMapLoadingError={() => setFailed(true)}
+      onMapLoadingError={() => {
+        reportHaloError('map', new Error('Mapbox preview load error'), {
+          critical: accent === 'sos',
+          extra: { component: 'PreviewMap', accent },
+        });
+        setFailed(true);
+      }}
       onCameraChanged={interactive ? event => {
         if (event?.gestures?.isGestureActive) setDetached(true);
       } : undefined}
@@ -519,7 +531,12 @@ export function PinDropMap({ point, onSelect, height = 210 }: {
       scaleBarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}
-      onMapLoadingError={() => setFailed(true)}
+      onMapLoadingError={() => {
+        reportHaloError('map', new Error('Mapbox pin-drop load error'), {
+          extra: { component: 'PinDropMap' },
+        });
+        setFailed(true);
+      }}
       onPress={event => {
         const coords = (event?.geometry as { coordinates?: unknown } | undefined)?.coordinates;
         if (valid(coords)) onSelect([coords[0], coords[1]]);

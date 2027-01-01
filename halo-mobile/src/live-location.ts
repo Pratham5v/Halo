@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { ApiError, createApi, demoAccounts, type Journey } from './api';
 import { restoreCognitoSession } from './cognito';
+import { reportHaloError } from './sentry';
 
 type Api = ReturnType<typeof createApi>;
 type Binding = { account: string; id: string; session: string; since: number; until: number };
@@ -69,7 +70,11 @@ if (supported) {
     }
     if (Date.now() >= active.until) return stopDevice(active.session);
     if (error) {
-      if (!(await Location.getBackgroundPermissionsAsync()).granted) {
+      const bgGranted = (await Location.getBackgroundPermissionsAsync()).granted;
+      reportHaloError('live_location', error, {
+        extra: { stage: 'background_task_error', background_permission_granted: bgGranted },
+      });
+      if (!bgGranted) {
         await stopDevice(active.session);
         const api = await client(active.account);
         await api?.stopLive(active.id).catch(() => undefined);
@@ -85,7 +90,11 @@ if (supported) {
       const { latitude, longitude } = fix.coords;
       await api.publishLive(active.id, active.session, { latitude, longitude, captured_at: new Date(fix.timestamp).toISOString() });
     } catch (e) {
-      if (e instanceof ApiError && [401, 403, 404, 409].includes(e.status ?? 0)) await stopDevice(active.session);
+      if (e instanceof ApiError && [401, 403, 404, 409].includes(e.status ?? 0)) {
+        await stopDevice(active.session);
+      } else if (!(e instanceof ApiError)) {
+        reportHaloError('live_location', e, { extra: { stage: 'publish_live' } });
+      }
       // Transient network failures skip one update. Never replay old positions.
     }
   });

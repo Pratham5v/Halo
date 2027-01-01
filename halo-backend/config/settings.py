@@ -57,7 +57,7 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
-CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
+CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "sentry-trace", "baggage")
 CORS_URLS_REGEX = r"^/api/v1/"
 
 def database_config():
@@ -108,22 +108,13 @@ STT_SERVICE_URL = os.getenv("HALO_STT_SERVICE_URL", "").strip().rstrip("/")
 STT_SERVICE_API_KEY = os.getenv("HALO_STT_SERVICE_API_KEY", "").strip()
 STT_SERVICE_TIMEOUT_SECS = float(os.getenv("HALO_STT_SERVICE_TIMEOUT_SECS", "45"))
 
-SENTRY_DSN = os.getenv("HALO_SENTRY_DSN", os.getenv("SENTRY_DSN", "")).strip()
-if SENTRY_DSN:
-    import sentry_sdk
-    from sentry_sdk.integrations.django import DjangoIntegration
+from config.sentry import init_sentry
 
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        integrations=[DjangoIntegration()],
-        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "1.0")),
-        send_default_pii=False,
-        environment=os.getenv("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
-    )
+SENTRY_DSN = init_sentry(DEBUG)
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "accounts.authentication.CognitoAuthentication",
-        *(["rest_framework.authentication.TokenAuthentication"] if (DEMO_AUTH or BETA_EMAIL_AUTH) else []),
+        *(["accounts.authentication.SentryTokenAuthentication"] if (DEMO_AUTH or BETA_EMAIL_AUTH) else []),
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],

@@ -9,6 +9,8 @@ from django.db import IntegrityError, transaction
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import authentication, exceptions
 
+from config.sentry import set_sentry_user
+
 from .models import User
 
 
@@ -45,6 +47,7 @@ class CognitoAuthentication(authentication.BaseAuthentication):
             user = self.create_user(claims["sub"], token)
         if not user.is_active:
             raise exceptions.AuthenticationFailed("Account is inactive.")
+        set_sentry_user(user)
         return user, claims
 
     @staticmethod
@@ -71,6 +74,14 @@ class CognitoAuthentication(authentication.BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+class SentryTokenAuthentication(authentication.TokenAuthentication):
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None:
+            set_sentry_user(result[0])
+        return result
 
 
 class CognitoAuthenticationSchema(OpenApiAuthenticationExtension):

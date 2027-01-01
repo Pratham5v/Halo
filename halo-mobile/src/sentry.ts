@@ -115,21 +115,98 @@ function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
   return next;
 }
 
+export type HaloSentryFlow = 'sos' | 'journey' | 'live_location' | 'map' | 'auth';
+
+function resolveTracePropagationTargets(): (string | RegExp)[] {
+  const raw = process.env.EXPO_PUBLIC_HALO_API_URL?.trim();
+  if (!raw) {
+    return [/^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?\/api\/v1\//];
+  }
+  try {
+    const parsed = new URL(raw);
+    return [parsed.origin];
+  } catch {
+    return [];
+  }
+}
+
+function tagOtaMetadata() {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Optional in Expo Go and web.
+    const Updates = require('expo-updates') as typeof import('expo-updates');
+    if (Updates.updateId) Sentry.setTag('ota_update_id', Updates.updateId);
+    if (Updates.channel) Sentry.setTag('ota_channel', Updates.channel);
+    if (Updates.runtimeVersion) Sentry.setTag('ota_runtime_version', Updates.runtimeVersion);
+    Sentry.setTag('ota_is_embedded', Updates.isEmbeddedLaunch ? 'true' : 'false');
+  } catch {
+    // expo-updates is unavailable in Expo Go or web environments.
+  }
+}
+
 let initialized = false;
 
 export function initSentry() {
   if (initialized || !sentryEnabled) return;
   initialized = true;
+  const enableReplay = !__DEV__ && !isRunningInExpoGo();
   Sentry.init({
     dsn: SENTRY_DSN,
     environment: resolveEnvironment(),
     sendDefaultPii: false,
     tracesSampleRate: __DEV__ ? 0 : 0.2,
+    tracePropagationTargets: resolveTracePropagationTargets(),
     enableNativeFramesTracking: !isRunningInExpoGo(),
-    integrations: [navigationIntegration],
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: enableReplay ? 1.0 : 0,
+    integrations: [
+      navigationIntegration,
+      ...(enableReplay
+        ? [
+            Sentry.mobileReplayIntegration({
+              maskAllText: true,
+              maskAllImages: true,
+              maskAllVectors: true,
+            }),
+          ]
+        : []),
+    ],
     beforeSend: event => scrubEvent(event),
     beforeSendTransaction: event => scrubEvent(event),
     beforeBreadcrumb: breadcrumb => scrubBreadcrumb(breadcrumb),
+  });
+  tagOtaMetadata();
+}
+
+export function addHaloBreadcrumb(
+  category: string,
+  message: string,
+  data?: Record<string, unknown>,
+  level: Sentry.SeverityLevel = 'info',
+) {
+  if (!sentryEnabled) return;
+  Sentry.addBreadcrumb(scrubBreadcrumb({ category, message, data, level }));
+}
+
+export function reportHaloError(
+  flow: HaloSentryFlow,
+  error: unknown,
+  context?: { critical?: boolean; message?: string; extra?: Record<string, unknown> },
+) {
+  if (!sentryEnabled) return;
+  Sentry.withScope(scope => {
+    scope.setTag('flow', flow);
+    if (context?.critical) {
+      scope.setTag('critical', 'true');
+      scope.setLevel('error');
+    }
+    if (context?.extra) {
+      scope.setExtras(scrubValue(context.extra) as Record<string, unknown>);
+    }
+    if (error instanceof Error) {
+      Sentry.captureException(error);
+    } else {
+      Sentry.captureException(new Error(scrubString(context?.message ?? String(error))));
+    }
   });
 }
 
