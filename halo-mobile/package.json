@@ -7,6 +7,7 @@
     "@expo-google-fonts/playfair-display": "0.4.2",
     "@expo/metro-runtime": "~56.0.21",
     "@rnmapbox/maps": "^10.3.19",
+    "@sentry/react-native": "~7.11.0",
     "expo": "~56.0.24",
     "expo-application": "~56.0.3",
     "expo-asset": "~56.0.25",

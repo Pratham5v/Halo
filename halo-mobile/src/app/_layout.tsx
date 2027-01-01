@@ -3,7 +3,7 @@ import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
 import { PlayfairDisplay_800ExtraBold } from '@expo-google-fonts/playfair-display/800ExtraBold';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useNavigationContainerRef, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,15 +14,26 @@ import { betaAuthEnabled, demoAccounts } from '../api';
 import { ShareIntentHandler } from '../components/ShareIntentHandler';
 import { PushNotifications } from '../push-notifications';
 import { SeasonalThemeProvider } from '../seasonal-theme';
+import { initSentry, navigationIntegration, setSentryUser, wrapRootLayout } from '../sentry';
 import { SessionProvider, useSession } from '../session';
 import { TravelModeProvider } from '../travel-mode';
 import { WorkModeProvider } from '../work-mode';
 
 import { s } from '../layout';
-export default function Layout() {
+
+initSentry();
+
+function Layout() {
   const [loaded] = useFonts({
     DMSans_400Regular, DMSans_700Bold, PlayfairDisplay_700Bold, PlayfairDisplay_800ExtraBold,
   });
+  const navigationRef = useNavigationContainerRef();
+
+  useEffect(() => {
+    if (navigationRef) {
+      navigationIntegration.registerNavigationContainer(navigationRef);
+    }
+  }, [navigationRef]);
 
   return (
     <View style={styles.canvas}>
@@ -51,6 +62,7 @@ function Navigator() {
 
   useEffect(() => {
     setAnalyticsUser(userId ?? null);
+    setSentryUser(userId ?? null);
   }, [userId]);
 
   useEffect(() => {
@@ -124,3 +136,5 @@ const styles = StyleSheet.create({
   canvas: { flex: 1, backgroundColor: '#F1EAF3', alignItems: 'center' },
   app: { flex: 1, width: '100%', maxWidth: s(520), backgroundColor: color.paper },
 });
+
+export default wrapRootLayout(Layout);

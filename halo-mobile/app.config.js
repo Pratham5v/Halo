@@ -6,7 +6,7 @@ const seasonalIconEnv = process.env.HALO_SEASONAL_ICON;
 const useChristmasIcon = seasonalIconEnv === "christmas" || (seasonalIconEnv !== "classic" && isChristmasWindow);
 
 module.exports = {
-  name: isBeta ? "Halo Beta" : "Halo",
+  name: "Halo",
   slug: "halo-daybook",
   version: "1.1.0",
   scheme: "halo",
@@ -88,6 +88,11 @@ module.exports = {
           updatePeriodMillis: 1800000,
         },
       ],
+    }],
+    ["@sentry/react-native/expo", {
+      url: "https://de.sentry.io/",
+      organization: process.env.SENTRY_ORG || "prathmesh-mehrotra",
+      ...(process.env.SENTRY_PROJECT ? { project: process.env.SENTRY_PROJECT } : {}),
     }],
     ["expo-build-properties", { android: { usesCleartextTraffic: allowLocalHttp } }],
   ],
