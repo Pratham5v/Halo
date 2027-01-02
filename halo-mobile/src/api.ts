@@ -445,6 +445,7 @@ export function createApi(token: string | (() => Promise<string>), scheme: 'Toke
     journeys: () => request<JourneySummary[]>('/journeys/?overview=true'),
     journeyHistory: (all = false) => request<JourneyHistory>(`/journeys/history/${all ? '?all=true' : ''}`),
     shareLive: (id: string, ids: number[]) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: ids }),
+    shareLinkLive: (id: string) => request<{ session: string }>(`/journeys/${id}/location/`, 'POST', { recipient_ids: [], link_only: true }),
     createShareLink: (id: string, includeLocation = false) =>
       request<{ token: string; share_url: string; expires_at: string; include_location: boolean }>(
         `/journeys/${id}/share-link/`,

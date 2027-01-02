@@ -16,6 +16,7 @@ type Binding = {
   until: number;
   dest?: { latitude: number; longitude: number; label?: string };
   wasAway?: boolean;
+  linkOnly?: boolean;
 };
 const task = 'halo-journey-location';
 const supported = Platform.OS === 'android' && !!requireOptionalNativeModule('ExpoTaskManager');
@@ -51,10 +52,24 @@ export async function leaveAccount(account: string, api: Api | null) {
   await api?.stopLive(active.id).catch(() => undefined);
 }
 
+export async function isLinkSharingActive(id: string): Promise<boolean> {
+  const active = await binding();
+  return Boolean(active && active.id === id && active.linkOnly && Date.now() < active.until);
+}
+
+export async function stopLinkSharing(api: Api, id: string) {
+  const active = await binding();
+  if (!active || active.id !== id || !active.linkOnly) return;
+  await stopDevice(active.session);
+  await api.stopLive(id).catch(() => undefined);
+}
+
 export async function reconcileLocation(account: string, trip: Journey) {
   const active = await binding();
   if (!active || active.account !== account || active.id !== trip.id) return;
-  if (!trip.live_recipients.length || trip.status !== 'active') return stopDevice(active.session);
+  if (trip.status !== 'active' || (!active.linkOnly && !trip.live_recipients.length)) {
+    return stopDevice(active.session);
+  }
   const until = Date.parse(trip.alert_at);
   if (until !== active.until) await SecureStore.setItemAsync(task, JSON.stringify({ ...active, until }));
 }
@@ -153,7 +168,7 @@ async function readInitialPoint() {
   };
 }
 
-export async function startSharing(account: string, api: Api, trip: Journey, ids: number[]) {
+async function requestLocationPermissions() {
   if (!supported) throw new Error('Install the updated Android build to share while locked.');
   const fg = await Location.requestForegroundPermissionsAsync();
   if (!fg.granted) {
@@ -167,6 +182,10 @@ export async function startSharing(account: string, api: Api, trip: Journey, ids
     if (!bg.canAskAgain) throw new LocationSettingsError(message);
     throw new Error(message);
   }
+}
+
+export async function startSharing(account: string, api: Api, trip: Journey, ids: number[]) {
+  await requestLocationPermissions();
   const since = Date.now() - 30_000;
   const point = await readInitialPoint();
   if (foreground?.account !== account) throw new Error('Account changed.');
@@ -187,6 +206,60 @@ export async function startSharing(account: string, api: Api, trip: Journey, ids
       foregroundService: {
         notificationTitle: 'Halo · Live sharing on',
         notificationBody: 'Selected contacts can see your position. Open Halo to stop sharing.',
+        notificationColor: '#4527E7', killServiceOnDestroy: true,
+      },
+    });
+    if (foreground?.account !== account) throw new Error('Account changed.');
+    await api.publishLive(trip.id, session, point);
+  } catch (e) {
+    await stopDevice(session).catch(() => undefined);
+    await api.stopLive(trip.id).catch(() => undefined);
+    throw e;
+  }
+}
+
+export async function startLinkSharing(account: string, api: Api, trip: Journey) {
+  const existing = await binding();
+  if (
+    existing &&
+    existing.account === account &&
+    existing.id === trip.id &&
+    Date.now() < existing.until &&
+    supported &&
+    await Location.hasStartedLocationUpdatesAsync(task)
+  ) {
+    return;
+  }
+  await requestLocationPermissions();
+  const since = Date.now() - 30_000;
+  const point = await readInitialPoint();
+  if (foreground?.account !== account) throw new Error('Account changed.');
+  const { session } = await api.shareLinkLive(trip.id);
+  try {
+    const dest = trip.sender_destination
+      ? {
+          latitude: trip.sender_destination.latitude,
+          longitude: trip.sender_destination.longitude,
+          label: trip.saved_trip?.destination_label,
+        }
+      : undefined;
+    const wasAway = dest ? distanceMeters(point, dest) > 200 : false;
+    const current: Binding = {
+      account,
+      session,
+      id: trip.id,
+      since,
+      until: Date.parse(trip.alert_at),
+      dest,
+      wasAway,
+      linkOnly: true,
+    };
+    await SecureStore.setItemAsync(task, JSON.stringify(current));
+    await Location.startLocationUpdatesAsync(task, {
+      accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 0,
+      foregroundService: {
+        notificationTitle: 'Halo · Live link sharing on',
+        notificationBody: 'People with your link can see your position. Open Halo to stop.',
         notificationColor: '#4527E7', killServiceOnDestroy: true,
       },
     });
