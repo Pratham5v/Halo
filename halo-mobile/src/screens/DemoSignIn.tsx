@@ -228,8 +228,8 @@ function WelcomeMap() {
       <Defs>
         <LinearGradient id="welcome-map-edges" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0" stopColor={color.paper} stopOpacity="1" />
-          <Stop offset=".30" stopColor={color.paper} stopOpacity="0" />
-          <Stop offset=".84" stopColor={color.paper} stopOpacity="0" />
+          <Stop offset="0.30" stopColor={color.paper} stopOpacity="0" />
+          <Stop offset="0.84" stopColor={color.paper} stopOpacity="0" />
           <Stop offset="1" stopColor={color.paper} stopOpacity="1" />
         </LinearGradient>
       </Defs>
@@ -249,10 +249,10 @@ function WelcomeMap() {
       <Path d="M125 275 V236 Q125 224 137 224 H234 Q245 224 245 212 V170" fill="none" stroke={color.violet} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <Path d="M245 170 V136 Q245 128 253 128 H302" fill="none" stroke="#A68DF8" strokeWidth="5" strokeDasharray="1 9" strokeLinecap="round" />
       <Circle cx="125" cy="275" r="6" fill={color.paper} stroke={color.violet} strokeWidth="3" />
-      <Circle cx="245" cy="170" r="17" fill="#9F87F5" opacity=".25" />
+      <Circle cx="245" cy="170" r="17" fill="#9F87F5" opacity="0.25" />
       <Circle cx="245" cy="170" r="9" fill={color.violet} stroke={color.paper} strokeWidth="3" />
-      <Circle cx="307" cy="128" r="34" fill="#855DFC" opacity=".12" />
-      <Circle cx="307" cy="128" r="25" fill="#855DFC" opacity=".22" />
+      <Circle cx="307" cy="128" r="34" fill="#855DFC" opacity="0.12" />
+      <Circle cx="307" cy="128" r="25" fill="#855DFC" opacity="0.22" />
       <Circle cx="307" cy="128" r="17" fill={color.violet} stroke="#FFFFFF" strokeWidth="2" />
       <Path d="M299 128 L307 121 L315 128 M301 127 V135 H313 V127 M306 135 V131 H308 V135"
         stroke="#FFFFFF" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />

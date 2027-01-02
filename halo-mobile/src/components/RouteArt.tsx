@@ -287,8 +287,8 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
         <Defs>
           <LinearGradient id="live-map-fade" x1="0%" y1="0%" x2="0%" y2="100%">
             <Stop offset="0" stopColor={color.paper} />
-            <Stop offset=".16" stopColor={color.paper} stopOpacity={0} />
-            <Stop offset=".84" stopColor={color.paper} stopOpacity={0} />
+            <Stop offset="0.16" stopColor={color.paper} stopOpacity={0} />
+            <Stop offset="0.84" stopColor={color.paper} stopOpacity={0} />
             <Stop offset="1" stopColor={color.paper} />
           </LinearGradient>
           <LinearGradient id="sleigh-trail-glow" x1="0%" y1="100%" x2="100%" y2="0%">
@@ -331,7 +331,7 @@ export function JourneyMap({ origin, destination, progress, height }: { origin: 
         </G>
         {!seasonal.isChristmas ? (
           <>
-            <Circle cx={position[0]} cy={position[1]} r="12" fill="#AE96FA" opacity=".55" />
+            <Circle cx={position[0]} cy={position[1]} r="12" fill="#AE96FA" opacity="0.55" />
             <Circle cx={position[0]} cy={position[1]} r="6.5" fill={color.violet} stroke={color.white} strokeWidth="2" />
           </>
         ) : null}
