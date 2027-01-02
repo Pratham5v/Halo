@@ -304,14 +304,14 @@ export function SafeSlideIn({ delay = 0, offset = 20, children }: { delay?: numb
   return <Animated.View style={animatedStyle}>{children}</Animated.View>;
 }
 
-export function ActivatingBreathView({ sent, title, subtitle }: { sent: boolean; title: string; subtitle: string }) {
+export function ActivatingBreathView({ sent, title, subtitle, names = [] }: { sent: boolean; title: string; subtitle: string; names?: string[] }) {
   const sealScale = useSharedValue(0.92);
   const textFade = useSharedValue(0);
 
   useEffect(() => {
     textFade.set(0);
     textFade.set(withTiming(1, { duration: 400, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
-    sealScale.set(withTiming(sent ? 1.07 : 0.96, { duration: 380, easing: Easing.out(Easing.back(1.6)), reduceMotion: ReduceMotion.System }));
+    sealScale.set(withTiming(sent ? 1.05 : 0.97, { duration: 380, easing: Easing.out(Easing.back(1.5)), reduceMotion: ReduceMotion.System }));
   }, [sent, sealScale, textFade]);
 
   const sealStyle = useAnimatedStyle(() => ({
@@ -323,37 +323,52 @@ export function ActivatingBreathView({ sent, title, subtitle }: { sent: boolean;
   }));
 
   return (
-    <View style={styles.closingCanvas}>
-      <View style={styles.closingSealStage}>
-        <BreathingRing size={s(104)} color={CORAL} duration={1900} delay={0} maxScale={1.6} peakOpacity={0.3} active />
-        <BreathingRing size={s(104)} color={CORAL} duration={1900} delay={950} maxScale={1.6} peakOpacity={0.2} active />
+    <View style={styles.transitionCanvas}>
+      <View style={styles.transitionSealStage}>
+        <BreathingRing size={s(112)} color={BRICK} duration={1900} delay={0} maxScale={1.58} peakOpacity={0.18} active />
+        <BreathingRing size={s(112)} color={CORAL} duration={1900} delay={950} maxScale={1.52} peakOpacity={0.16} active />
         <Animated.View style={[styles.activatingSealOuter, sealStyle]}>
           <View style={styles.activatingSealInner}>
             {sent ? (
-              <Icon name="radio-wave" size={34} tint={color.white} />
+              <Icon name="radio-wave" size={34} tint={BRICK} />
             ) : (
-              <ActivityIndicator size="large" color={color.white} />
+              <ActivityIndicator size="large" color={BRICK} />
             )}
           </View>
         </Animated.View>
       </View>
 
-      <Animated.View style={[styles.closingCopyWrap, textStyle]}>
-        <Text maxFontSizeMultiplier={1.1} style={styles.closingTitle}>{title}</Text>
-        <Copy style={styles.activatingSub}>{subtitle}</Copy>
+      <Animated.View style={[styles.transitionCopyWrap, textStyle]}>
+        <View style={styles.transitionEyebrowRed}>
+          <View style={styles.transitionDotRed} />
+          <Strong style={styles.transitionEyebrowRedText}>{sent ? 'SOS ACTIVE' : 'SENDING SOS'}</Strong>
+        </View>
+        <Text maxFontSizeMultiplier={1.1} style={styles.transitionTitle}>{title}</Text>
+        <View style={styles.transitionPillRed}>
+          {names.length ? (
+            <View style={styles.transitionAvatars}>
+              {names.slice(0, 3).map((n, i) => (
+                <View key={`${n}-${i}`} style={[styles.transitionAvatarDot, i > 0 && { marginLeft: s(-6) }]}>
+                  <Text maxFontSizeMultiplier={1} style={styles.transitionAvatarText}>{n.slice(0, 1).toUpperCase()}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Copy style={styles.transitionPillRedText}>{subtitle}</Copy>
+        </View>
       </Animated.View>
     </View>
   );
 }
 
-export function ClosingBreathView({ notified, title, subtitle }: { notified: boolean; title: string; subtitle: string }) {
-  const sealScale = useSharedValue(0.9);
+export function ClosingBreathView({ notified, title, subtitle, names = [] }: { notified: boolean; title: string; subtitle: string; names?: string[] }) {
+  const sealScale = useSharedValue(0.92);
   const textFade = useSharedValue(0);
 
   useEffect(() => {
     textFade.set(0);
     textFade.set(withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
-    sealScale.set(withTiming(notified ? 1.06 : 0.96, { duration: 380, easing: Easing.out(Easing.back(1.6)), reduceMotion: ReduceMotion.System }));
+    sealScale.set(withTiming(notified ? 1.05 : 0.97, { duration: 380, easing: Easing.out(Easing.back(1.5)), reduceMotion: ReduceMotion.System }));
   }, [notified, sealScale, textFade]);
 
   const sealStyle = useAnimatedStyle(() => ({
@@ -365,44 +380,138 @@ export function ClosingBreathView({ notified, title, subtitle }: { notified: boo
   }));
 
   return (
-    <View style={styles.closingCanvas}>
-      <View style={styles.closingSealStage}>
-        <BreathingRing size={s(104)} color="#48C9A9" duration={2200} delay={0} maxScale={1.55} peakOpacity={0.28} active />
-        <BreathingRing size={s(104)} color="#48C9A9" duration={2200} delay={1100} maxScale={1.55} peakOpacity={0.18} active />
+    <View style={styles.transitionCanvas}>
+      <View style={styles.transitionSealStage}>
+        <BreathingRing size={s(112)} color="#167262" duration={2200} delay={0} maxScale={1.58} peakOpacity={0.18} active />
+        <BreathingRing size={s(112)} color="#48C9A9" duration={2200} delay={1100} maxScale={1.5} peakOpacity={0.14} active />
         <Animated.View style={[styles.closingSealOuter, sealStyle]}>
           <View style={styles.closingSealInner}>
             {notified ? (
-              <Icon name="checkmark" size={38} tint={color.white} />
+              <Icon name="checkmark" size={36} tint="#167262" />
             ) : (
-              <ActivityIndicator size="large" color={color.white} />
+              <ActivityIndicator size="large" color="#167262" />
             )}
           </View>
         </Animated.View>
       </View>
 
-      <Animated.View style={[styles.closingCopyWrap, textStyle]}>
-        <Text maxFontSizeMultiplier={1.1} style={styles.closingTitle}>{title}</Text>
-        <Copy style={styles.closingSub}>{subtitle}</Copy>
+      <Animated.View style={[styles.transitionCopyWrap, textStyle]}>
+        <View style={styles.transitionEyebrowSafe}>
+          <View style={styles.transitionDotSafe} />
+          <Strong style={styles.transitionEyebrowSafeText}>{notified ? 'ALERT CLOSED' : 'CLOSING ALERT'}</Strong>
+        </View>
+        <Text maxFontSizeMultiplier={1.1} style={styles.transitionTitle}>{title}</Text>
+        <View style={styles.transitionPillSafe}>
+          {names.length ? (
+            <View style={styles.transitionAvatars}>
+              {names.slice(0, 3).map((n, i) => (
+                <View key={`${n}-${i}`} style={[styles.transitionAvatarDotSafe, i > 0 && { marginLeft: s(-6) }]}>
+                  <Text maxFontSizeMultiplier={1} style={styles.transitionAvatarText}>{n.slice(0, 1).toUpperCase()}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Copy style={styles.transitionPillSafeText}>{subtitle}</Copy>
+        </View>
       </Animated.View>
     </View>
   );
 }
 
-export function Countdown({ remaining, fraction, busy, failed }: { remaining: number; fraction: number; busy: boolean; failed: boolean }) {
-  const circumference = 2 * Math.PI * 60;
-  return <View style={styles.countdown} accessibilityLabel={busy ? 'Sending SOS' : failed ? 'SOS could not be sent' : `${remaining} seconds`}>
-    <BreathingRing size={s(164)} color={CORAL} duration={2400} delay={0} maxScale={1.34} peakOpacity={0.14} active={!busy && !failed} />
-    <BreathingRing size={s(164)} color={CORAL} duration={2400} delay={1200} maxScale={1.34} peakOpacity={0.09} active={!busy && !failed} />
-    <Svg viewBox="0 0 132 132" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-      <Circle cx="66" cy="66" r="60" stroke="rgba(255,140,124,0.14)" strokeWidth="10" fill="none" />
-      <Circle cx="66" cy="66" r="60" stroke="#413B59" strokeWidth="6" fill="none" />
-      <Circle cx="66" cy="66" r="60" stroke={CORAL} strokeWidth="6" fill="none" strokeLinecap="round"
-        strokeDasharray={circumference} strokeDashoffset={circumference * (1 - Math.max(0, Math.min(1, fraction)))}
-        transform="rotate(-90 66 66)" />
-    </Svg>
-    {busy ? <ActivityIndicator color={CORAL} /> : <Text maxFontSizeMultiplier={1.1} style={styles.countNumber}>{failed ? '!' : remaining}</Text>}
-    <Quiet style={styles.darkCopy}>{busy ? 'Sending' : failed ? 'Try again' : 'seconds'}</Quiet>
-  </View>;
+const DIAL_TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
+
+export function Countdown({
+  remaining,
+  fraction,
+  busy,
+  failed,
+  compact = false,
+}: {
+  remaining: number;
+  fraction: number;
+  busy: boolean;
+  failed: boolean;
+  compact?: boolean;
+}) {
+  const clamped = Math.max(0, Math.min(1, fraction));
+  if (compact) {
+    const c = 2 * Math.PI * 24;
+    return (
+      <View style={styles.countdownCompact} accessibilityLabel={busy ? 'Sending SOS' : failed ? 'SOS could not be sent' : `${remaining} seconds`}>
+        <Svg viewBox="0 0 56 56" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+          <Circle cx="28" cy="28" r="27" fill="#FAEDE9" />
+          <Circle cx="28" cy="28" r="24" stroke="#F0D0CA" strokeWidth="3.5" fill="none" />
+          <Circle
+            cx="28"
+            cy="28"
+            r="24"
+            stroke={BRICK}
+            strokeWidth="3.5"
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - clamped)}
+            transform="rotate(-90 28 28)"
+          />
+        </Svg>
+        {busy ? (
+          <ActivityIndicator size="small" color={BRICK} />
+        ) : (
+          <Text maxFontSizeMultiplier={1.05} style={[styles.countCompactNum, failed && { color: BRICK }]}>
+            {failed ? '!' : remaining}
+          </Text>
+        )}
+      </View>
+    );
+  }
+
+  const size = s(224);
+  const radius = 94;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <View style={[styles.countdown, { width: size, height: size }]} accessibilityLabel={busy ? 'Sending SOS' : failed ? 'SOS could not be sent' : `${remaining} seconds`}>
+      <BreathingRing size={size * 0.86} color={BRICK} duration={2000} delay={0} maxScale={1.24} peakOpacity={0.14} active={!busy && !failed} />
+      <BreathingRing size={size * 0.86} color={CORAL} duration={2000} delay={1000} maxScale={1.18} peakOpacity={0.16} active={!busy && !failed} />
+      <Svg viewBox="0 0 220 220" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+        <Circle cx="110" cy="110" r="108" fill="#FCEEEA" />
+        {DIAL_TICKS.map(deg => (
+          <Path
+            key={deg}
+            d="M110 8v6"
+            stroke={deg % 90 === 0 ? '#E0B5AC' : '#EED1CB'}
+            strokeWidth={deg % 90 === 0 ? 2 : 1.5}
+            strokeLinecap="round"
+            transform={`rotate(${deg} 110 110)`}
+          />
+        ))}
+        <Circle cx="110" cy="110" r={radius} stroke="#F1D5CF" strokeWidth="7" fill="none" />
+        <Circle
+          cx="110"
+          cy="110"
+          r={radius}
+          stroke={BRICK}
+          strokeWidth="7"
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - clamped)}
+          transform="rotate(-90 110 110)"
+        />
+      </Svg>
+      <View style={styles.dialInner}>
+        {busy ? (
+          <ActivityIndicator size="large" color={BRICK} />
+        ) : (
+          <Text maxFontSizeMultiplier={1.08} style={[styles.countNumber, failed && { color: BRICK }]}>
+            {failed ? '!' : remaining}
+          </Text>
+        )}
+        <Quiet style={styles.countCaption}>
+          {busy ? 'SENDING' : failed ? 'RETRY' : 'SECONDS'}
+        </Quiet>
+      </View>
+    </View>
+  );
 }
 
 const KEYPAD_KEYS: readonly { key: string; sub?: string }[] = [
@@ -412,7 +521,21 @@ const KEYPAD_KEYS: readonly { key: string; sub?: string }[] = [
   { key: '' }, { key: '0', sub: '+' }, { key: 'delete' },
 ];
 
-export function Keypad({ digits, error, onDigit, prompt }: { digits: string; error: string; onDigit: (key: string) => void; prompt: string }) {
+export function Keypad({
+  digits,
+  error,
+  onDigit,
+  prompt,
+  light = false,
+  accent = 'violet',
+}: {
+  digits: string;
+  error: string;
+  onDigit: (key: string) => void;
+  prompt: string;
+  light?: boolean;
+  accent?: 'violet' | 'red' | 'emerald';
+}) {
   const { width, height } = useWindowDimensions();
   const compact = width < 360 || height < 700;
   const keySize = compact ? 60 : 70;
@@ -422,21 +545,29 @@ export function Keypad({ digits, error, onDigit, prompt }: { digits: string; err
     if (Platform.OS !== 'web') Vibration.vibrate(12);
     onDigit(key);
   };
+  const dotFill = accent === 'emerald' ? '#167262' : accent === 'red' ? BRICK : color.ink;
+
   return <View style={styles.pin}>
-    <Strong style={styles.pinTitle}>{prompt}</Strong>
+    {prompt ? <Strong style={light ? styles.pinTitleLight : styles.pinTitle}>{prompt}</Strong> : null}
     <View style={styles.dots} accessibilityLabel={`${digits.length} of 4 digits entered`}>
       {Array.from({ length: 4 }, (_, index) => (
         <View
           key={index}
           style={[
-            styles.dot,
+            light ? styles.dotLight : styles.dot,
             error && styles.dotError,
-            index < digits.length && (error ? styles.dotErrorOn : styles.dotOn),
+            index < digits.length && (
+              error
+                ? styles.dotErrorOn
+                : light
+                  ? { backgroundColor: dotFill, borderColor: dotFill }
+                  : styles.dotOn
+            ),
           ]}
         />
       ))}
     </View>
-    {error ? <Quiet style={styles.pinError}>{error}</Quiet> : <View style={styles.pinErrorSpacer} />}
+    {error ? <Quiet style={light ? styles.pinErrorLight : styles.pinError}>{error}</Quiet> : <View style={styles.pinErrorSpacer} />}
     <View style={[styles.keys, { width: gridWidth, gap }]}>
       {KEYPAD_KEYS.map(({ key, sub }) => key ? (
         <Pressable
@@ -445,17 +576,17 @@ export function Keypad({ digits, error, onDigit, prompt }: { digits: string; err
           accessibilityLabel={key === 'delete' ? 'Delete digit' : key}
           onPress={() => tap(key)}
           style={({ pressed }) => [
-            styles.key,
+            light ? styles.keyLight : styles.key,
             { width: keySize, height: keySize, borderRadius: keySize / 2 },
             key === 'delete' && styles.keyClear,
-            pressed && (key === 'delete' ? styles.dim : styles.keyPressed),
+            pressed && (key === 'delete' ? styles.dim : light ? styles.keyLightPressed : styles.keyPressed),
           ]}
         >
           {key === 'delete' ? (
             <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
               <Path
                 d="M9 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-6-6 6-6Zm3.5 3.5 5 5m0-5-5 5"
-                stroke="#EAE3F7"
+                stroke={light ? color.ink : '#F2E6F7'}
                 strokeWidth={1.8}
                 fill="none"
                 strokeLinecap="round"
@@ -464,8 +595,8 @@ export function Keypad({ digits, error, onDigit, prompt }: { digits: string; err
             </Svg>
           ) : (
             <>
-              <Text maxFontSizeMultiplier={1.12} style={[styles.keyText, compact && { fontSize: 24, lineHeight: 28 }]}>{key}</Text>
-              {sub ? <Text maxFontSizeMultiplier={1.12} style={styles.keySub}>{sub}</Text> : null}
+              <Text maxFontSizeMultiplier={1.12} style={[light ? styles.keyTextLight : styles.keyText, compact && { fontSize: 24, lineHeight: 28 }]}>{key}</Text>
+              {sub ? <Text maxFontSizeMultiplier={1.12} style={light ? styles.keySubLight : styles.keySub}>{sub}</Text> : null}
             </>
           )}
         </Pressable>
@@ -490,30 +621,58 @@ export function LocationPanel({ label }: { label: string }) {
 
 
 const styles = StyleSheet.create({
-  activatingSealInner: { width: s(74), height: s(74), borderRadius: s(37), backgroundColor: BRICK, alignItems: 'center', justifyContent: 'center' },
-  activatingSealOuter: { width: s(104), height: s(104), borderRadius: s(52), backgroundColor: 'rgba(174, 48, 29, 0.3)', borderWidth: 1, borderColor: 'rgba(255, 140, 124, 0.45)', alignItems: 'center', justifyContent: 'center' },
-  activatingSub: { color: '#F5D5CE', fontSize: sf(14.5), lineHeight: sf(21), textAlign: 'center' },
+  activatingSealInner: { width: s(82), height: s(82), borderRadius: s(41), backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#F3D4CD', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 26px rgba(174, 48, 29, 0.14)' },
+  activatingSealOuter: { width: s(112), height: s(112), borderRadius: s(56), backgroundColor: 'rgba(247, 217, 210, 0.55)', borderWidth: 1, borderColor: '#ECC7BF', alignItems: 'center', justifyContent: 'center' },
   close: { width: s(44), height: s(44), borderRadius: s(22), borderWidth: 1, borderColor: color.line, backgroundColor: '#FFFEFE', alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
   closeDark: { backgroundColor: '#2C2549', borderColor: '#45395F' },
   closeText: { color: INK, fontSize: sf(26), lineHeight: sf(28) },
-  closingCanvas: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: s(28), paddingHorizontal: s(24) },
-  closingCopyWrap: { alignItems: 'center', gap: s(8) },
-  closingSealInner: { width: s(74), height: s(74), borderRadius: s(37), backgroundColor: '#167262', alignItems: 'center', justifyContent: 'center' },
-  closingSealOuter: { width: s(104), height: s(104), borderRadius: s(52), backgroundColor: 'rgba(22, 114, 98, 0.28)', borderWidth: 1, borderColor: 'rgba(108, 212, 185, 0.42)', alignItems: 'center', justifyContent: 'center' },
-  closingSealStage: { width: s(140), height: s(140), alignItems: 'center', justifyContent: 'center' },
-  closingSub: { color: '#C8E4DC', fontSize: sf(14.5), lineHeight: sf(21), textAlign: 'center' },
-  closingTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(30), lineHeight: sf(36), letterSpacing: -0.7, color: color.white, textAlign: 'center' },
+  closingSealInner: { width: s(82), height: s(82), borderRadius: s(41), backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#CFE6DA', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 26px rgba(22, 114, 98, 0.14)' },
+  closingSealOuter: { width: s(112), height: s(112), borderRadius: s(56), backgroundColor: 'rgba(216, 239, 226, 0.72)', borderWidth: 1, borderColor: '#C5E2D2', alignItems: 'center', justifyContent: 'center' },
+  transitionCanvas: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: s(28), paddingHorizontal: s(24) },
+  transitionSealStage: { width: s(156), height: s(156), alignItems: 'center', justifyContent: 'center' },
+  transitionCopyWrap: { alignItems: 'center', gap: s(12) },
+  transitionEyebrowRed: { flexDirection: 'row', alignItems: 'center', gap: s(6), backgroundColor: '#FBECE8', borderWidth: 1, borderColor: '#EED0C9', borderRadius: 999, paddingHorizontal: s(11), paddingVertical: s(5) },
+  transitionDotRed: { width: 6, height: 6, borderRadius: 3, backgroundColor: BRICK },
+  transitionEyebrowRedText: { color: BRICK, fontSize: sf(11), letterSpacing: 1 },
+  transitionEyebrowSafe: { flexDirection: 'row', alignItems: 'center', gap: s(6), backgroundColor: '#E7F5ED', borderWidth: 1, borderColor: '#C6E3D3', borderRadius: 999, paddingHorizontal: s(11), paddingVertical: s(5) },
+  transitionDotSafe: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#167262' },
+  transitionEyebrowSafeText: { color: '#146353', fontSize: sf(11), letterSpacing: 1 },
+  transitionTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(34), lineHeight: sf(40), letterSpacing: -0.9, color: color.ink, textAlign: 'center' },
+  transitionPillRed: { flexDirection: 'row', alignItems: 'center', gap: s(8), backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#ECE0E6', borderRadius: 999, paddingHorizontal: s(14), paddingVertical: s(8), boxShadow: '0 4px 12px rgba(48, 19, 51, 0.04)' },
+  transitionPillRedText: { color: color.muted, fontSize: sf(13.5), lineHeight: sf(18), textAlign: 'center' },
+  transitionPillSafe: { flexDirection: 'row', alignItems: 'center', gap: s(8), backgroundColor: '#FFFCFA', borderWidth: 1, borderColor: '#DAEBE1', borderRadius: 999, paddingHorizontal: s(14), paddingVertical: s(8), boxShadow: '0 4px 12px rgba(22, 114, 98, 0.05)' },
+  transitionPillSafeText: { color: '#2F6658', fontSize: sf(13.5), lineHeight: sf(18), textAlign: 'center' },
+  transitionAvatars: { flexDirection: 'row', alignItems: 'center' },
+  transitionAvatarDot: { width: s(22), height: s(22), borderRadius: s(11), backgroundColor: color.ink, borderWidth: 1.5, borderColor: '#FFFCFA', alignItems: 'center', justifyContent: 'center' },
+  transitionAvatarDotSafe: { width: s(22), height: s(22), borderRadius: s(11), backgroundColor: '#167262', borderWidth: 1.5, borderColor: '#FFFCFA', alignItems: 'center', justifyContent: 'center' },
+  transitionAvatarText: { color: color.white, fontSize: sf(10), fontFamily: 'DMSans_700Bold' },
   compactContent: { justifyContent: 'flex-start', gap: s(12) },
   content: { flexGrow: 1, justifyContent: 'space-between', gap: s(12), paddingHorizontal: s(20), paddingTop: s(14), paddingBottom: s(16) },
   contentWithFooter: { paddingBottom: s(18) },
-  countNumber: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: sf(66), lineHeight: sf(70), fontVariant: ['tabular-nums'] },
-  countdown: { width: s(188), height: s(188), alignItems: 'center', justifyContent: 'center' },
+  dialInner: {
+    width: s(156),
+    height: s(156),
+    borderRadius: s(78),
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: '#F2E3DF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: s(2),
+    boxShadow: '0 14px 32px rgba(174, 48, 29, 0.1)',
+  },
+  countNumber: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.ink, fontSize: sf(70), lineHeight: sf(74), fontVariant: ['tabular-nums'] },
+  countCaption: { color: color.muted, fontSize: sf(10.5), letterSpacing: 1.6, fontFamily: 'DMSans_700Bold' },
+  countdown: { alignItems: 'center', justifyContent: 'center' },
+  countdownCompact: { width: s(56), height: s(56), alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  countCompactNum: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.ink, fontSize: sf(22), lineHeight: sf(25), fontVariant: ['tabular-nums'] },
   dark: { backgroundColor: INK },
   darkCopy: { color: '#F2E8F9', textAlign: 'center', fontSize: sf(14), lineHeight: sf(19) },
   dim: { opacity: 0.65 },
   dot: { width: s(14), height: s(14), borderRadius: s(7), borderWidth: 1.5, borderColor: '#9E93BD', backgroundColor: 'transparent' },
-  dotError: { borderColor: CORAL },
-  dotErrorOn: { backgroundColor: CORAL, borderColor: CORAL },
+  dotLight: { width: s(13), height: s(13), borderRadius: s(6.5), borderWidth: 1.5, borderColor: '#CABAD0', backgroundColor: 'transparent' },
+  dotError: { borderColor: BRICK },
+  dotErrorOn: { backgroundColor: BRICK, borderColor: BRICK },
   dotOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   dots: { flexDirection: 'row', gap: s(18), paddingVertical: s(4) },
   hold: { flexShrink: 0, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
@@ -529,18 +688,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyClear: { backgroundColor: 'transparent', borderWidth: 0 },
+  keyLight: {
+    backgroundColor: '#FFFCFA',
+    borderWidth: 1,
+    borderColor: '#E8DCE9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 8px rgba(48, 19, 51, 0.04)',
+  },
+  keyClear: { backgroundColor: 'transparent', borderWidth: 0, boxShadow: 'none' },
   keyPressed: { backgroundColor: '#3B326B', borderColor: '#6759A8', transform: [{ scale: 0.96 }] },
+  keyLightPressed: { backgroundColor: color.lilac, borderColor: '#D0BDE8', transform: [{ scale: 0.96 }] },
   keySub: { fontFamily: 'DMSans_700Bold', color: '#9E93BD', fontSize: sf(9), lineHeight: sf(11), letterSpacing: 1.4, marginTop: 1 },
+  keySubLight: { fontFamily: 'DMSans_700Bold', color: '#8A7691', fontSize: sf(9), lineHeight: sf(11), letterSpacing: 1.4, marginTop: 1 },
   keyText: { fontFamily: 'DMSans_400Regular', color: color.white, fontSize: sf(28), lineHeight: sf(32) },
+  keyTextLight: { fontFamily: 'DMSans_400Regular', color: color.ink, fontSize: sf(27), lineHeight: sf(31) },
   keys: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   map: { minHeight: s(132), borderRadius: s(18), overflow: 'hidden', justifyContent: 'flex-end', padding: s(10) },
   mapPill: { flexDirection: 'row', alignItems: 'center', gap: s(6), alignSelf: 'flex-start', paddingHorizontal: s(10), paddingVertical: s(6), borderRadius: s(20), backgroundColor: '#FFFEFE' },
   page: { flex: 1, backgroundColor: PAPER },
   pin: { alignItems: 'center', gap: s(10) },
   pinError: { color: CORAL, textAlign: 'center', fontSize: sf(13), lineHeight: sf(18), minHeight: s(18) },
+  pinErrorLight: { color: BRICK, textAlign: 'center', fontSize: sf(13), lineHeight: sf(18), minHeight: s(18) },
   pinErrorSpacer: { minHeight: s(18) },
   pinTitle: { color: '#EAE3F7', textAlign: 'center', fontSize: sf(14), lineHeight: sf(20) },
+  pinTitleLight: { color: color.muted, textAlign: 'center', fontSize: sf(13.5), lineHeight: sf(19) },
   readyContent: { justifyContent: 'flex-start', paddingTop: s(12), paddingBottom: s(12), gap: s(8) },
   small: { fontSize: sf(12), lineHeight: sf(16) },
   tool: { flex: 1, minHeight: s(58), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, gap: s(4), backgroundColor: '#FFFEFE', borderWidth: 1, borderColor: color.line, borderRadius: s(12) },
