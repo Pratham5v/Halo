@@ -21,6 +21,7 @@ import {
   sosFreshness,
   startSirenPlayer,
 } from '../sos-helpers';
+import { buildSingleSosSmsUrl, collectSmsContacts } from '../sos-sms';
 import { readDuressPin, readSOSPin } from '../sos-pin';
 import { trackEvent } from '../analytics';
 import { addHaloBreadcrumb, reportHaloError } from '../sentry';
@@ -84,7 +85,7 @@ export default function SOS() {
   const sirenHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sirenSeqRef = useRef(0);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'safe' | 'nearby' | 'medical-id' | 'helping-hands' | null>(null);
+  const [panel, setPanel] = useState<'contacts' | 'fake' | 'fake-connected' | 'reach-contacts' | 'sms-fallback' | 'safe' | 'nearby' | 'medical-id' | 'helping-hands' | null>(null);
   const [chatTarget, setChatTarget] = useState<{ thread: string; title: string; subtitle: string; avatarName?: string } | null>(null);
   const [pin, setPin] = useState<string | null>(null);
   const [duressPin, setDuressPin] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export default function SOS() {
   const [pinError, setPinError] = useState('');
   const [notice, setNotice] = useState('');
   const [locationPending, setLocationPending] = useState(false);
+  const [lastCapturedLocation, setLastCapturedLocation] = useState<SOSLocation | null>(null);
   const locationAttempt = useRef<Promise<SOSLocation | null> | null>(null);
   const [deadline, setDeadline] = useState(0);
   const [clock, setClock] = useState(0);
@@ -387,10 +389,15 @@ export default function SOS() {
     setClock(now);
     setDeadline(now + SECONDS * 1000);
     sent.current = false;
-    locationAttempt.current = readSOSLocation().catch(err => {
-      reportHaloError('sos', err, { critical: true, extra: { stage: 'initial_gps_read' } });
-      return null;
-    });
+    locationAttempt.current = readSOSLocation()
+      .then(loc => {
+        if (loc) setLastCapturedLocation(loc);
+        return loc;
+      })
+      .catch(err => {
+        reportHaloError('sos', err, { critical: true, extra: { stage: 'initial_gps_read' } });
+        return null;
+      });
     setLocationPending(true);
     setDigits('');
     setPinError('');
@@ -623,6 +630,33 @@ export default function SOS() {
       : errorMessage(error)));
   }
 
+  function openOfflineSmsForContact(target?: { id: string; phone: string }) {
+    const activeTrip = (linkedJourney && linkedJourney.id === (incident?.journey_id ?? journeyId) ? linkedJourney : undefined)
+      ?? data?.journeys.find(j => j.id === (incident?.journey_id ?? journeyId) && j.sender_id === userId);
+    const tripCtx = formatJourneyContext(activeTrip);
+    const loc = incident?.location ?? lastCapturedLocation;
+    const url = buildSingleSosSmsUrl({
+      phone: target?.phone,
+      location: loc,
+      tripSummary: tripCtx?.summary ?? null,
+    });
+    trackEvent('sos_sms_fallback_opened', {
+      recipient_count: target ? 1 : 0,
+      has_location: Boolean(loc),
+    });
+    openPhone(url);
+  }
+
+  function openOfflineSmsFallback() {
+    const smsTargets = collectSmsContacts(contacts);
+    if (smsTargets.length <= 1) {
+      openOfflineSmsForContact(smsTargets[0]);
+      return;
+    }
+    setNotice('');
+    setPanel('sms-fallback');
+  }
+
   if (chatTarget) return <PersonalConversation {...chatTarget} sosActive={mode === 'active'} onBack={() => setChatTarget(null)} />;
 
   if (panel === 'nearby') return <NearbyHelp onBack={() => setPanel(null)} />;
@@ -657,6 +691,79 @@ export default function SOS() {
         suggestedNames={contacts.map(c => c.name)}
         onClose={() => setPanel(null)}
       />
+    );
+  }
+
+  if (panel === 'sms-fallback') {
+    const smsTargets = collectSmsContacts(contacts);
+    const hasCapturedLoc = Boolean(incident?.location ?? lastCapturedLocation);
+    return (
+      <SOSPage
+        dark
+        compact
+        footer={
+          <View style={styles.smsSheetFooter}>
+            <Button
+              label={`Call ${emergencyNumber}`}
+              icon="call-outline"
+              variant="danger"
+              style={styles.danger}
+              onPress={() => openPhone(`tel:${emergencyNumber}`)}
+            />
+          </View>
+        }
+      >
+        <View style={styles.darkTopBar}>
+          <Close dark onPress={() => { setPanel(null); setNotice(''); }} />
+          <View style={styles.locStatusPill}>
+            <View style={[styles.locDot, hasCapturedLoc ? styles.locDotReady : styles.locDotOff]} />
+            <Quiet style={styles.locStatusText}>
+              {hasCapturedLoc ? 'GPS link included' : 'Offline SMS'}
+            </Quiet>
+          </View>
+        </View>
+
+        <View style={styles.smsSheetHeader}>
+          <Text maxFontSizeMultiplier={1.12} accessibilityRole="header" style={styles.smsSheetTitle}>
+            Send SOS via SMS
+          </Text>
+          <Copy style={styles.smsSheetSub}>
+            Choose a contact to open your messaging app with your alert pre-filled.
+          </Copy>
+        </View>
+
+        <Notice text={notice} />
+
+        <View style={styles.smsSheetList}>
+          {smsTargets.map((target, index) => {
+            const fullContact = contacts.find(c => c.id === target.id);
+            const subtitle = fullContact?.relationship?.trim() || target.phone;
+            return (
+              <Pressable
+                key={target.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Message ${target.name} with SOS`}
+                onPress={() => openOfflineSmsForContact(target)}
+                style={({ pressed }) => [
+                  styles.smsSheetRow,
+                  index > 0 && styles.smsSheetDivider,
+                  pressed && styles.dim,
+                ]}
+              >
+                <Avatar name={target.name} size={42} />
+                <View style={styles.fill}>
+                  <Strong numberOfLines={1} style={styles.smsSheetName}>{target.name}</Strong>
+                  <Quiet numberOfLines={1} style={styles.smsSheetMeta}>{subtitle}</Quiet>
+                </View>
+                <View style={styles.smsSheetAction}>
+                  <Icon name="message-outline" size={15} tint={INK} />
+                  <Strong style={styles.smsSheetActionText}>Message</Strong>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </SOSPage>
     );
   }
 
@@ -767,6 +874,7 @@ export default function SOS() {
     const elapsedSec = closing && incident && clock > 0 ? Math.max(0, Math.floor((clock - Date.parse(incident.started_at)) / 1000)) : 0;
     const elapsedLabel = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
     const hasLoc = Boolean(incident?.location);
+    const smsTargets = failed ? collectSmsContacts(contacts) : [];
 
     return <SOSPage dark>
       <View style={styles.darkTopBar}>
@@ -867,7 +975,23 @@ export default function SOS() {
               onPress={() => { if (failed) sent.current = false; void send(); }} />
           </>
         )}
-        {failed ? <Button label={`Call ${emergencyNumber}`} variant="secondary" style={styles.lightButton} onPress={() => openPhone(`tel:${emergencyNumber}`)} /> : null}
+        {failed ? (
+          <>
+            <Button
+              label={smsTargets.length > 1 ? `Send SOS via SMS (${smsTargets.length})` : 'Send SOS via SMS'}
+              icon="message-outline"
+              variant="secondary"
+              style={styles.lightButton}
+              onPress={openOfflineSmsFallback}
+            />
+            <Button
+              label={`Call ${emergencyNumber}`}
+              variant="secondary"
+              style={styles.lightButton}
+              onPress={() => openPhone(`tel:${emergencyNumber}`)}
+            />
+          </>
+        ) : null}
       </View>
     </SOSPage>;
   }
@@ -1636,6 +1760,37 @@ const styles = StyleSheet.create({
   darkCopy: { color: '#F2E8F9', textAlign: 'center', fontSize: sf(14), lineHeight: sf(19) },
   darkTitle: { fontFamily: 'PlayfairDisplay_800ExtraBold', color: color.white, fontSize: sf(38), textAlign: 'center' },
   lightButton: { backgroundColor: '#F5EAF9' },
+  smsSheetHeader: { gap: s(6), paddingTop: s(6), paddingBottom: s(4) },
+  smsSheetTitle: { fontFamily: 'PlayfairDisplay_700Bold', fontSize: sf(32), lineHeight: sf(38), letterSpacing: -0.6, color: color.white },
+  smsSheetSub: { color: '#C8BEDF', fontSize: sf(14), lineHeight: sf(20) },
+  smsSheetList: {
+    borderRadius: s(20),
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
+  },
+  smsSheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(12),
+    paddingHorizontal: s(14),
+    paddingVertical: s(13),
+  },
+  smsSheetDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
+  smsSheetName: { color: color.white, fontSize: sf(15), lineHeight: sf(20) },
+  smsSheetMeta: { color: '#BEB5D6', fontSize: sf(12.5), lineHeight: sf(17) },
+  smsSheetAction: {
+    minHeight: s(36),
+    paddingHorizontal: s(13),
+    borderRadius: 999,
+    backgroundColor: '#F5EAF9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+  },
+  smsSheetActionText: { color: INK, fontSize: sf(13) },
+  smsSheetFooter: { paddingHorizontal: s(20), paddingTop: s(10), paddingBottom: s(16) },
   reachCard: { gap: s(12), padding: s(14) },
   reachSummary: { flexDirection: 'row', alignItems: 'center', gap: s(7), alignSelf: 'flex-start', paddingHorizontal: s(11), paddingVertical: s(6), borderRadius: 999, backgroundColor: color.lilac },
   reachSummaryText: { fontSize: sf(12.5), lineHeight: sf(16), color: color.lilacText },
