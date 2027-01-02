@@ -433,7 +433,8 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .main-col > .note-card { order: 4; }
     .main-col > .timeline-card { order: 5; }
     .main-col > .actions-row { order: 6; }
-    .main-col > .footer { order: 7; }
+    .main-col > .join-card { order: 7; }
+    .main-col > .footer { order: 8; }
     @media (min-width: 880px) {
       .main-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
       .side-col { order: unset; }
@@ -1014,7 +1015,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       gap: 5px;
       min-height: 36px;
       padding: 0 13px;
-      border-radius: 999px;
+      border-radius: 11px;
       background: var(--violet);
       color: #FFFFFF;
       font-size: 13px;
@@ -1087,6 +1088,14 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       border-radius: 6px;
       box-shadow: 0 4px 12px rgba(48, 19, 51, 0.18);
       pointer-events: none;
+      z-index: 10;
+    }
+    .dot-label.is-south {
+      bottom: auto;
+      top: calc(100% + 7px);
+    }
+    .live-avatar-pin {
+      z-index: 30;
     }
     .live-avatar-pin {
       width: 40px;
@@ -1625,18 +1634,19 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       }
       userMovedMap = false;
       document.getElementById('recenter-btn').classList.add('hidden');
-      setTimeout(() => { isProgrammaticMove = false; }, 160);
+      setTimeout(() => { isProgrammaticMove = false; }, 320);
     }
 
-    function makeDotElement(kind, labelText) {
+    function makeDotElement(kind, labelText, placeBelow) {
       const wrap = document.createElement('div');
       wrap.className = 'dot-marker';
+      wrap.style.zIndex = '10';
       const dot = document.createElement('div');
       dot.className = `dot-pin ${kind}`;
       wrap.appendChild(dot);
       if (labelText) {
         const tip = document.createElement('span');
-        tip.className = 'dot-label';
+        tip.className = placeBelow ? 'dot-label is-south' : 'dot-label';
         tip.textContent = labelText;
         wrap.appendChild(tip);
       }
@@ -1684,8 +1694,13 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       });
       mapInstance.on('movestart', e => {
         if (isProgrammaticMove || !e || !e.originalEvent) return;
+        const t = e.originalEvent.type;
+        if (!t || t === 'resize') return;
         userMovedMap = true;
         document.getElementById('recenter-btn').classList.remove('hidden');
+      });
+      mapInstance.on('moveend', () => {
+        if (isProgrammaticMove) isProgrammaticMove = false;
       });
       return mapInstance;
     }
@@ -1729,14 +1744,15 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           const pts = [];
           if (oCoords) pts.push([oCoords.longitude, oCoords.latitude]);
           if (dCoords) pts.push([dCoords.longitude, dCoords.latitude]);
+          const destIsSouth = Boolean(oCoords && dCoords && dCoords.latitude < oCoords.latitude);
           ensureMap(pts[0]);
           if (oCoords && !originMarker) {
-            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label) })
+            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label, !destIsSouth) })
               .setLngLat([oCoords.longitude, oCoords.latitude])
               .addTo(mapInstance);
           }
           if (dCoords && !destMarker) {
-            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label) })
+            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label, destIsSouth) })
               .setLngLat([dCoords.longitude, dCoords.latitude])
               .addTo(mapInstance);
           }
@@ -1785,12 +1801,13 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         const pts = [livePt];
         let travelled = null;
         let remaining = null;
+        const destIsSouth = Boolean(oCoords && dCoords && dCoords.latitude < oCoords.latitude);
         if (oCoords) {
           const o = [oCoords.longitude, oCoords.latitude];
           pts.push(o);
           travelled = [o, livePt];
           if (!originMarker) {
-            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label) })
+            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label, !destIsSouth) })
               .setLngLat(o)
               .addTo(mapInstance);
           }
@@ -1800,7 +1817,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           pts.push(d);
           remaining = [livePt, d];
           if (!destMarker) {
-            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label) })
+            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label, destIsSouth) })
               .setLngLat(d)
               .addTo(mapInstance);
           }
