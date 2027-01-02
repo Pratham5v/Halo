@@ -180,6 +180,7 @@ class JourneySummarySerializer(JourneyStateSerializer):
 
     def get_location_active(self, journey) -> bool:
         return bool(journey.sender_id == self.context["request"].user.pk and journey.live_session
+                    and journey.live_recipients
                     and journey.status == Journey.Status.ACTIVE and journey.alert_at > timezone.now())
 
     sender_id = serializers.IntegerField()
@@ -268,7 +269,8 @@ class LivePoint(serializers.Serializer):
 
 
 class LiveSelection(serializers.Serializer):
-    recipient_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False)
+    recipient_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=True)
+    link_only = serializers.BooleanField(required=False, default=False)
 
 
 class LiveUpdate(LivePoint):
@@ -277,6 +279,14 @@ class LiveUpdate(LivePoint):
 
 class LiveSession(serializers.Serializer):
     session = serializers.UUIDField()
+
+
+def _has_active_location_link(journey, now) -> bool:
+    return journey.share_links.filter(
+        revoked_at__isnull=True,
+        expires_at__gt=now,
+        include_location=True,
+    ).exists()
 
 
 class JourneyLocationView(APIView):
@@ -289,9 +299,22 @@ class JourneyLocationView(APIView):
         payload = LiveSelection(data=request.data)
         payload.is_valid(raise_exception=True)
         journey = self.owned(request, journey_id)
-        if journey.status != Journey.Status.ACTIVE or journey.is_checkin or journey.alert_at <= timezone.now():
+        now = timezone.now()
+        if journey.status != Journey.Status.ACTIVE or journey.is_checkin or journey.alert_at <= now:
             raise services.Conflict("Only active journeys can share location.")
+        link_only = bool(payload.validated_data.get("link_only", False))
         selected = set(payload.validated_data["recipient_ids"])
+        if link_only and not selected:
+            if not _has_active_location_link(journey, now):
+                raise services.Conflict("Enable live GPS on a share link first.")
+            if not journey.live_session:
+                journey.live_session = uuid4()
+                journey.live_recipients = []
+                journey.live_point = None
+                journey.save(update_fields=["live_session", "live_recipients", "live_point"])
+            return Response({"session": str(journey.live_session)})
+        if not selected:
+            raise serializers.ValidationError("Choose at least one recipient.")
         if not selected.issubset(set(services.recipient_ids(journey))):
             raise serializers.ValidationError("Choose current journey recipients.")
         journey.live_session = uuid4()
@@ -308,9 +331,12 @@ class JourneyLocationView(APIView):
         payload.is_valid(raise_exception=True)
         journey = self.owned(request, journey_id)
         point = payload.validated_data
-        if (journey.status != Journey.Status.ACTIVE or journey.alert_at <= timezone.now()
+        now = timezone.now()
+        has_circle_live = bool(set(journey.live_recipients).intersection(services.recipient_ids(journey)))
+        has_link_live = _has_active_location_link(journey, now)
+        if (journey.status != Journey.Status.ACTIVE or journey.alert_at <= now
                 or journey.live_session != point.pop("session")
-                or not set(journey.live_recipients).intersection(services.recipient_ids(journey))):
+                or not (has_circle_live or has_link_live)):
             raise services.Conflict("Location sharing ended.")
         previous = parse_datetime(journey.live_point["captured_at"]) if journey.live_point else None
         if not previous or point["captured_at"] > previous:
