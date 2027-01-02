@@ -291,7 +291,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="" />
   <style>
     :root {
       --paper: #FFF9F7;
@@ -994,8 +994,8 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .footer .offline { color: var(--amber); font-weight: 600; }
     .hidden { display: none !important; }
 
-    /* Leaflet real avatar pin */
-    .leaflet-tile-pane { filter: saturate(0.82) contrast(0.98) brightness(1.01); }
+    /* MapLibre Halo-styled vector map + real avatar pin */
+    .maplibregl-ctrl-attrib { display: none !important; }
     .map-attr {
       position: absolute;
       left: 10px;
@@ -1003,10 +1003,49 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       z-index: 440;
       font-size: 10px;
       font-weight: 600;
-      color: rgba(48, 19, 51, 0.58);
-      background: rgba(255, 252, 250, 0.82);
+      color: rgba(48, 19, 51, 0.56);
+      background: rgba(255, 252, 250, 0.84);
       padding: 2px 6px;
       border-radius: 5px;
+      pointer-events: none;
+    }
+    .dot-marker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dot-pin {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 3px 8px rgba(48, 19, 51, 0.24);
+    }
+    .dot-pin.origin { background: #301333; }
+    .dot-pin.dest {
+      width: 16px;
+      height: 16px;
+      background: #167262;
+      box-shadow: 0 0 0 6px rgba(22, 114, 98, 0.18), 0 3px 8px rgba(22, 114, 98, 0.28);
+    }
+    .dot-label {
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: #301333;
+      color: #FFFFFF;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(48, 19, 51, 0.18);
       pointer-events: none;
     }
     .live-avatar-pin {
@@ -1254,7 +1293,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
                 <strong id="wait-title">Waiting for GPS</strong>
                 <span id="wait-sub">Live pin appears once a location update arrives.</span>
               </div>
-              <span class="map-attr" aria-hidden="true">© Esri</span>
+              <span class="map-attr" aria-hidden="true">© OpenFreeMap · © OSM</span>
               <button id="recenter-btn" class="recenter-btn hidden" type="button">Recenter</button>
             </div>
             <div class="map-card-foot">
@@ -1270,7 +1309,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
   <script>
     const TOKEN = __TOKEN_JSON__;
     const AVATAR_URL = __AVATAR_JSON__;
@@ -1278,18 +1317,132 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     let lastFetchedAt = Date.now();
     let pollFailed = false;
     let pollTimer = null;
-    let clockTimer = null;
     let mapInstance = null;
+    let mapReady = false;
+    let pendingRoutes = { travelled: null, remaining: null };
     let liveMarker = null;
     let originMarker = null;
     let destMarker = null;
-    let travelledLine = null;
-    let remainingLine = null;
     let userMovedMap = false;
     let isProgrammaticMove = false;
     let lastBoundsPts = [];
     let forceClosed = false;
     let lastMapMeta = null;
+
+    const HALO_MAP_STYLE = {
+      version: 8,
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+      sources: {
+        openmaptiles: {
+          type: 'vector',
+          url: 'https://tiles.openfreemap.org/planet',
+        },
+      },
+      layers: [
+        { id: 'background', type: 'background', paint: { 'background-color': '#F1E8F5' } },
+        {
+          id: 'landuse-soft',
+          type: 'fill',
+          source: 'openmaptiles',
+          'source-layer': 'landuse',
+          filter: ['in', 'class', 'park', 'grass', 'cemetery', 'hospital', 'school', 'recreation_ground'],
+          paint: { 'fill-color': '#E8E0F0' },
+        },
+        {
+          id: 'parks-landcover',
+          type: 'fill',
+          source: 'openmaptiles',
+          'source-layer': 'landcover',
+          filter: ['in', 'class', 'grass', 'wood'],
+          paint: { 'fill-color': '#E2EAD9' },
+        },
+        {
+          id: 'parks',
+          type: 'fill',
+          source: 'openmaptiles',
+          'source-layer': 'park',
+          paint: { 'fill-color': '#E2EAD9' },
+        },
+        {
+          id: 'water',
+          type: 'fill',
+          source: 'openmaptiles',
+          'source-layer': 'water',
+          paint: { 'fill-color': '#D6CEEE' },
+        },
+        {
+          id: 'waterway',
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'waterway',
+          paint: { 'line-color': '#D6CEEE', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 16, 4] },
+        },
+        {
+          id: 'buildings',
+          type: 'fill',
+          source: 'openmaptiles',
+          'source-layer': 'building',
+          minzoom: 13,
+          paint: { 'fill-color': '#E5DAEE', 'fill-opacity': 0.72 },
+        },
+        {
+          id: 'roads-minor',
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'transportation',
+          filter: ['!in', 'class', 'path', 'track', 'rail', 'ferry', 'transit', 'motorway', 'trunk', 'primary', 'secondary'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#FFFCFA',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 16, 5.2],
+          },
+        },
+        {
+          id: 'roads-main-casing',
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'transportation',
+          filter: ['in', 'class', 'motorway', 'trunk', 'primary', 'secondary'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#E0D2EB',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.0, 16, 12.2],
+          },
+        },
+        {
+          id: 'roads-main',
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'transportation',
+          filter: ['in', 'class', 'motorway', 'trunk', 'primary', 'secondary'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#FFFFFF',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 16, 9.8],
+          },
+        },
+        {
+          id: 'place-labels',
+          type: 'symbol',
+          source: 'openmaptiles',
+          'source-layer': 'place',
+          minzoom: 10,
+          filter: ['in', 'class', 'suburb', 'neighbourhood', 'quarter', 'city', 'town', 'village'],
+          layout: {
+            'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 15, 12],
+            'text-padding': 20,
+            'text-letter-spacing': 0.03,
+          },
+          paint: {
+            'text-color': '#6F5D83',
+            'text-halo-color': '#F7F2FA',
+            'text-halo-width': 1.6,
+          },
+        },
+      ],
+    };
 
     const STALE_GPS_MS = 180000;
     const DIAL_CIRC = 2 * Math.PI * 68;
@@ -1299,25 +1452,6 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       const d = new Date(iso);
       if (Number.isNaN(d.getTime())) return '—';
       return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    }
-
-    function fmtAgo(ms) {
-      const secs = Math.max(0, Math.round((Date.now() - ms) / 1000));
-      if (secs < 5) return 'just now';
-      if (secs < 60) return `${secs}s ago`;
-      const mins = Math.floor(secs / 60);
-      if (mins < 60) return `${mins}m ago`;
-      return `${Math.floor(mins / 60)}h ago`;
-    }
-
-    function fmtCountdown(msLeft) {
-      const totalSec = Math.max(0, Math.floor(msLeft / 1000));
-      if (totalSec <= 0) return 'Arriving now';
-      const mins = Math.floor(totalSec / 60);
-      const secs = totalSec % 60;
-      if (mins >= 60) return `${Math.floor(mins / 60)}h ${mins % 60}m left`;
-      if (mins === 0) return `${secs}s left`;
-      return `${mins}m ${String(secs).padStart(2, '0')}s left`;
     }
 
     function fmtDuration(startMs, endMs) {
@@ -1396,13 +1530,31 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       avGroup.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
     }
 
+    function emptyFC() {
+      return { type: 'FeatureCollection', features: [] };
+    }
+
+    function lineFC(coords) {
+      return coords && coords.length >= 2
+        ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }] }
+        : emptyFC();
+    }
+
+    function syncRouteLayers() {
+      if (!mapInstance || !mapReady) return;
+      const tSrc = mapInstance.getSource('halo-travelled');
+      const rSrc = mapInstance.getSource('halo-remaining');
+      if (tSrc) tSrc.setData(lineFC(pendingRoutes.travelled));
+      if (rSrc) rSrc.setData(lineFC(pendingRoutes.remaining));
+    }
+
     function clearMap() {
       if (mapInstance) { mapInstance.remove(); mapInstance = null; }
+      mapReady = false;
+      pendingRoutes = { travelled: null, remaining: null };
       liveMarker = null;
       originMarker = null;
       destMarker = null;
-      travelledLine = null;
-      remainingLine = null;
       lastBoundsPts = [];
       userMovedMap = false;
       document.getElementById('recenter-btn').classList.add('hidden');
@@ -1411,26 +1563,75 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     function fitMapToBounds() {
       if (!mapInstance || lastBoundsPts.length === 0) return;
       isProgrammaticMove = true;
-      mapInstance.invalidateSize();
+      mapInstance.resize();
       if (lastBoundsPts.length === 1) {
-        mapInstance.setView(lastBoundsPts[0], 15, { animate: false });
+        mapInstance.jumpTo({ center: lastBoundsPts[0], zoom: 15 });
       } else {
-        mapInstance.fitBounds(L.latLngBounds(lastBoundsPts).pad(0.3), { maxZoom: 15, animate: false });
+        const bounds = new maplibregl.LngLatBounds(lastBoundsPts[0], lastBoundsPts[0]);
+        lastBoundsPts.forEach(pt => bounds.extend(pt));
+        mapInstance.fitBounds(bounds, { padding: 54, maxZoom: 15.2, duration: 0 });
       }
       userMovedMap = false;
       document.getElementById('recenter-btn').classList.add('hidden');
-      setTimeout(() => { isProgrammaticMove = false; }, 120);
+      setTimeout(() => { isProgrammaticMove = false; }, 160);
     }
 
-    function ensureMap(center) {
-      if (mapInstance || typeof L === 'undefined') return mapInstance;
-      mapInstance = L.map('map', { zoomControl: false, attributionControl: false }).setView(center, 14);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxNativeZoom: 17,
-        maxZoom: 19,
-      }).addTo(mapInstance);
-      mapInstance.on('dragstart zoomstart', () => {
-        if (isProgrammaticMove) return;
+    function makeDotElement(kind, labelText) {
+      const wrap = document.createElement('div');
+      wrap.className = 'dot-marker';
+      const dot = document.createElement('div');
+      dot.className = `dot-pin ${kind}`;
+      wrap.appendChild(dot);
+      if (labelText) {
+        const tip = document.createElement('span');
+        tip.className = 'dot-label';
+        tip.textContent = labelText;
+        wrap.appendChild(tip);
+      }
+      return wrap;
+    }
+
+    function makeAvatarElement(initial, isStale) {
+      const el = document.createElement('div');
+      el.className = `live-avatar-pin${isStale ? ' stale' : ''}`;
+      el.innerHTML = AVATAR_URL ? `<img src="${AVATAR_URL}" alt="" />` : esc(initial || 'H');
+      return el;
+    }
+
+    function ensureMap(centerLngLat) {
+      if (mapInstance || typeof maplibregl === 'undefined') return mapInstance;
+      mapInstance = new maplibregl.Map({
+        container: 'map',
+        style: HALO_MAP_STYLE,
+        center: centerLngLat,
+        zoom: 14,
+        maxZoom: 18,
+        attributionControl: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+      });
+      mapInstance.on('load', () => {
+        mapReady = true;
+        mapInstance.addSource('halo-travelled', { type: 'geojson', data: emptyFC() });
+        mapInstance.addSource('halo-remaining', { type: 'geojson', data: emptyFC() });
+        mapInstance.addLayer({
+          id: 'halo-remaining-line',
+          type: 'line',
+          source: 'halo-remaining',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#167262', 'line-width': 3, 'line-opacity': 0.78, 'line-dasharray': [2.2, 2.4] },
+        });
+        mapInstance.addLayer({
+          id: 'halo-travelled-line',
+          type: 'line',
+          source: 'halo-travelled',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#4720EA', 'line-width': 4, 'line-opacity': 0.92 },
+        });
+        syncRouteLayers();
+      });
+      mapInstance.on('movestart', e => {
+        if (isProgrammaticMove || !e || !e.originalEvent) return;
         userMovedMap = true;
         document.getElementById('recenter-btn').classList.remove('hidden');
       });
@@ -1472,24 +1673,23 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           ? 'The live pin appears once a reading arrives.'
           : 'Live location is enabled for this link.';
 
-        if (hasAnyRoute && typeof L !== 'undefined') {
+        if (hasAnyRoute && typeof maplibregl !== 'undefined') {
           const pts = [];
-          if (oCoords) pts.push([oCoords.latitude, oCoords.longitude]);
-          if (dCoords) pts.push([dCoords.latitude, dCoords.longitude]);
+          if (oCoords) pts.push([oCoords.longitude, oCoords.latitude]);
+          if (dCoords) pts.push([dCoords.longitude, dCoords.latitude]);
           ensureMap(pts[0]);
           if (oCoords && !originMarker) {
-            originMarker = L.circleMarker([oCoords.latitude, oCoords.longitude], {
-              radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#301333', fillOpacity: 1,
-            }).bindTooltip(data.origin_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
+            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label) })
+              .setLngLat([oCoords.longitude, oCoords.latitude])
+              .addTo(mapInstance);
           }
           if (dCoords && !destMarker) {
-            destMarker = L.circleMarker([dCoords.latitude, dCoords.longitude], {
-              radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1,
-            }).bindTooltip(data.destination_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
+            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label) })
+              .setLngLat([dCoords.longitude, dCoords.latitude])
+              .addTo(mapInstance);
           }
-          if (pts.length === 2 && !remainingLine) {
-            remainingLine = L.polyline(pts, { color: '#4720EA', weight: 2.5, opacity: 0.52, dashArray: '6 8' }).addTo(mapInstance);
-          }
+          pendingRoutes = { travelled: null, remaining: pts.length === 2 ? pts : null };
+          syncRouteLayers();
           lastBoundsPts = pts;
           waitEl.className = 'map-wait-bar';
           if (!userMovedMap) setTimeout(fitMapToBounds, 30);
@@ -1501,6 +1701,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
 
       const lat = loc.latitude;
       const lng = loc.longitude;
+      const livePt = [lng, lat];
       const capturedMs = loc.captured_at ? Date.parse(loc.captured_at) : NaN;
       const isStale = Number.isFinite(capturedMs) && (Date.now() - capturedMs > STALE_GPS_MS);
       const distLabel = dCoords ? fmtDistance(lat, lng, dCoords.latitude, dCoords.longitude) : null;
@@ -1514,59 +1715,53 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
           ? `Live · ${esc(distLabel)} left`
           : 'Live location';
       footSub.textContent = Number.isFinite(capturedMs)
-        ? `Updated ${fmtTime(loc.captured_at)} (${fmtAgo(capturedMs)})`
+        ? `Updated ${fmtTime(loc.captured_at)}`
         : 'Live pin active';
 
-      if (typeof L !== 'undefined') {
-        ensureMap([lat, lng]);
-        const pinInner = AVATAR_URL ? `<img src="${AVATAR_URL}" alt="" />` : esc(data.initial || 'H');
-        const pinHtml = `<div class="live-avatar-pin${isStale ? ' stale' : ''}">${pinInner}</div>`;
+      if (typeof maplibregl !== 'undefined') {
+        ensureMap(livePt);
         if (!liveMarker) {
-          liveMarker = L.marker([lat, lng], {
-            icon: L.divIcon({ className: '', html: pinHtml, iconSize: [40, 40], iconAnchor: [20, 20] }),
-            zIndexOffset: 600,
-          }).addTo(mapInstance);
+          liveMarker = new maplibregl.Marker({ element: makeAvatarElement(data.initial, isStale) })
+            .setLngLat(livePt)
+            .addTo(mapInstance);
         } else {
-          liveMarker.setLatLng([lat, lng]);
-          liveMarker.setIcon(L.divIcon({ className: '', html: pinHtml, iconSize: [40, 40], iconAnchor: [20, 20] }));
+          liveMarker.setLngLat(livePt);
+          const el = liveMarker.getElement();
+          if (el) el.classList.toggle('stale', isStale);
         }
 
-        const pts = [[lat, lng]];
+        const pts = [livePt];
+        let travelled = null;
+        let remaining = null;
         if (oCoords) {
-          const o = [oCoords.latitude, oCoords.longitude];
+          const o = [oCoords.longitude, oCoords.latitude];
           pts.push(o);
+          travelled = [o, livePt];
           if (!originMarker) {
-            originMarker = L.circleMarker(o, {
-              radius: 6, color: '#FFFFFF', weight: 2.5, fillColor: '#301333', fillOpacity: 1,
-            }).bindTooltip(data.origin_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
-          }
-          if (!travelledLine) {
-            travelledLine = L.polyline([o, [lat, lng]], { color: '#4720EA', weight: 3.5, opacity: 0.88 }).addTo(mapInstance);
-          } else {
-            travelledLine.setLatLngs([o, [lat, lng]]);
+            originMarker = new maplibregl.Marker({ element: makeDotElement('origin', data.origin_label) })
+              .setLngLat(o)
+              .addTo(mapInstance);
           }
         }
         if (dCoords) {
-          const d = [dCoords.latitude, dCoords.longitude];
+          const d = [dCoords.longitude, dCoords.latitude];
           pts.push(d);
+          remaining = [livePt, d];
           if (!destMarker) {
-            destMarker = L.circleMarker(d, {
-              radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#167262', fillOpacity: 1,
-            }).bindTooltip(data.destination_label, { className: 'halo-tip', direction: 'top', offset: [0, -6] }).addTo(mapInstance);
-          }
-          if (!remainingLine) {
-            remainingLine = L.polyline([[lat, lng], d], { color: '#167262', weight: 2.5, opacity: 0.72, dashArray: '6 8' }).addTo(mapInstance);
-          } else {
-            remainingLine.setLatLngs([[lat, lng], d]);
+            destMarker = new maplibregl.Marker({ element: makeDotElement('dest', data.destination_label) })
+              .setLngLat(d)
+              .addTo(mapInstance);
           }
         }
+        pendingRoutes = { travelled, remaining };
+        syncRouteLayers();
         lastBoundsPts = pts;
         if (!userMovedMap) setTimeout(fitMapToBounds, 30);
       }
       return { isStale, distLabel };
     }
 
-    function updateTicks() {
+    function updateFooter() {
       const data = currentData;
       const isClosed = forceClosed || data.expired || data.status === 'cancelled' || data.status === 'expired';
       const isArrived = !isClosed && data.status === 'arrived';
@@ -1579,49 +1774,15 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       }
       if (pollFailed) {
         footerStatus.className = 'offline';
-        footerStatus.textContent = `Offline · last update ${fmtAgo(lastFetchedAt)}`;
+        footerStatus.textContent = `Offline · last update ${fmtTime(new Date(lastFetchedAt).toISOString())}`;
       } else {
         footerStatus.className = '';
-        footerStatus.textContent = `Updated ${fmtAgo(lastFetchedAt)} · Auto-updates every 15s`;
-      }
-
-      const startMs = Date.parse(data.started_at);
-      const dueMs = Date.parse(data.expected_arrival_at);
-      const alertMs = Date.parse(data.alert_at);
-      const now = Date.now();
-      const stageEl = document.getElementById('stage');
-      const expectedOverdue = data.status === 'overdue' || now >= alertMs;
-      const expectedGrace = !expectedOverdue && now >= dueMs;
-      if ((expectedOverdue && !stageEl.classList.contains('state-overdue')) ||
-          (expectedGrace && !stageEl.classList.contains('state-grace'))) {
-        render(data);
-        return;
-      }
-      const frac = Math.max(0, Math.min(1, (now - startMs) / Math.max(1, dueMs - startMs)));
-
-      if (!expectedOverdue && now < dueMs) {
-        document.getElementById('eta-countdown').textContent = fmtCountdown(dueMs - now);
-        if (data.is_checkin) {
-          const arc = document.getElementById('dial-arc');
-          if (arc) {
-            arc.style.strokeDasharray = `${DIAL_CIRC}`;
-            arc.style.strokeDashoffset = `${DIAL_CIRC * (1 - Math.max(0.05, frac))}`;
-          }
-        } else if (!data.include_location) {
-          updateIllustratedRoute(frac, 'active');
-        }
-      }
-      if (lastMapMeta && data.location && data.location.captured_at) {
-        const capMs = Date.parse(data.location.captured_at);
-        if (Number.isFinite(capMs)) {
-          document.getElementById('map-foot-sub').textContent = `Updated ${fmtTime(data.location.captured_at)} (${fmtAgo(capMs)})`;
-        }
+        footerStatus.textContent = 'Auto-updates every 15s · No app required';
       }
     }
 
     function stopTimers() {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     }
 
     function render(data) {
@@ -1721,7 +1882,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         timelineCard.classList.add('hidden');
         actionsRow.classList.add('hidden');
         stopTimers();
-        updateTicks();
+        updateFooter();
         return;
       }
 
@@ -1815,7 +1976,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
             : `Heading to <strong>${esc(data.destination_label)}</strong>.`;
         etaLabel.textContent = isCheckin ? 'Check-in due' : 'Expected arrival';
         etaClockEl.textContent = etaClock;
-        etaCountdown.textContent = fmtCountdown(dueMs - now);
+        etaCountdown.textContent = isCheckin ? 'Active' : 'On time';
         etaSubStat.textContent = `Buffer to ${alertClock}`;
         overdueCallout.classList.add('hidden');
       }
@@ -1882,7 +2043,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         timelineCard.classList.add('hidden');
       }
 
-      updateTicks();
+      updateFooter();
     }
 
     async function poll() {
@@ -1898,7 +2059,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         }
         if (!res.ok) {
           pollFailed = true;
-          updateTicks();
+          updateFooter();
           return;
         }
         currentData = await res.json();
@@ -1907,7 +2068,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         render(currentData);
       } catch (_e) {
         pollFailed = true;
-        updateTicks();
+        updateFooter();
       } finally {
         icon.classList.remove('spin');
       }
@@ -1933,7 +2094,6 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
 
     if (!currentData.expired && currentData.status !== 'arrived' && currentData.status !== 'cancelled') {
       pollTimer = setInterval(poll, 15000);
-      clockTimer = setInterval(updateTicks, 1000);
     }
   </script>
 </body>
