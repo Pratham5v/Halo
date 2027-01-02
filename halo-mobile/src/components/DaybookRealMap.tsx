@@ -4,7 +4,13 @@ import { NativeModules, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { SavedTrip } from '../api';
-import { directions, type Coordinate } from '../directions';
+import {
+  buildRouteTrafficFeatureCollection,
+  directions,
+  trafficLineColorExpression,
+  type CongestionLevel,
+  type Coordinate,
+} from '../directions';
 import { s, useResponsiveLayout } from '../layout';
 import { CHRISTMAS_PALETTE, useSeasonalTheme } from '../seasonal-theme';
 import { FestiveSantaHat, FestiveSnow } from './ChristmasDecor';
@@ -207,7 +213,7 @@ export function DaybookRealMap({
   const { height, short, compact, tight } = useResponsiveLayout();
   const [failed, setFailed] = useState(false);
   const [styleReady, setStyleReady] = useState(false);
-  const [routeResult, setRouteResult] = useState<{ key: string; points: Coordinate[] } | null>(null);
+  const [routeResult, setRouteResult] = useState<{ key: string; points: Coordinate[]; congestion?: CongestionLevel[] } | null>(null);
   const [headingHeight, setHeadingHeight] = useState(118);
 
   const origin = useMemo<Coordinate | null>(() => {
@@ -232,9 +238,9 @@ export function DaybookRealMap({
     const controller = new AbortController();
     let active = true;
     void directions(origin, destination, isWalk, controller.signal)
-      .then(({ points }) => {
+      .then(({ points, congestion }) => {
         if (active && points.length >= 2) {
-          setRouteResult({ key: routeKey, points });
+          setRouteResult({ key: routeKey, points, congestion });
         }
       })
       .catch(() => {
@@ -247,6 +253,7 @@ export function DaybookRealMap({
   }, [Mapbox, destination, isWalk, origin, routeKey]);
 
   const activeRoutePoints = routeResult && routeResult.key === routeKey ? routeResult.points : null;
+  const activeRouteCongestion = routeResult && routeResult.key === routeKey ? routeResult.congestion : undefined;
 
   const pointsForBounds = useMemo(() => {
     const pts: Coordinate[] = [];
@@ -285,6 +292,13 @@ export function DaybookRealMap({
       geometry: { type: 'LineString' as const, coordinates: pts },
     };
   }, [activeRoutePoints, destination, origin]);
+
+  const trafficLineShape = useMemo(() => {
+    if (activeRoutePoints && activeRoutePoints.length >= 2 && activeRouteCongestion?.length === activeRoutePoints.length - 1) {
+      return buildRouteTrafficFeatureCollection(activeRoutePoints, activeRouteCongestion);
+    }
+    return lineShape;
+  }, [activeRouteCongestion, activeRoutePoints, lineShape]);
 
   const routePoints = lineShape?.geometry.coordinates ?? null;
   const seasonal = useSeasonalTheme();
@@ -368,8 +382,8 @@ export function DaybookRealMap({
             animationMode="none"
           />
 
-          {styleReady && lineShape ? (
-            <Mapbox.ShapeSource id="daybook-route" shape={lineShape}>
+          {styleReady && trafficLineShape ? (
+            <Mapbox.ShapeSource id="daybook-route" shape={trafficLineShape}>
               <Mapbox.LineLayer
                 id="daybook-route-glow"
                 style={{
@@ -388,7 +402,7 @@ export function DaybookRealMap({
               <Mapbox.LineLayer
                 id="daybook-route-line"
                 style={{
-                  lineColor: seasonal.accent,
+                  lineColor: trafficLineColorExpression(seasonal.accent),
                   lineWidth: 6,
                   lineCap: 'round',
                   lineJoin: 'round',

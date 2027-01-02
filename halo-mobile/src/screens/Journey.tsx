@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { trackEvent } from '../analytics';
-import { cancelCheckinReminder } from '../checkin-notifications';
+import { cancelCheckinReminder, scheduleCheckinReminder } from '../checkin-notifications';
 import { hapticSuccess, hapticTap, hapticTick } from '../haptics';
 import { ApiError, type Journey as TripJourney } from '../api';
 import { JourneyMap } from '../components/RouteArt';
@@ -339,6 +339,7 @@ function JourneyContent({ id }: { id?: string }) {
             {error}
             <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(async () => {
               const next = await api.cancel(trip.id);
+              void cancelCheckinReminder(trip.id);
               trackEvent('journey_cancelled', tripMetrics());
               return next;
             })} />
@@ -398,7 +399,20 @@ function JourneyContent({ id }: { id?: string }) {
     return (
       <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
-        onLate={() => changeMode('eta')} onArrive={() => handler(async () => {
+        onLate={() => changeMode('eta')}
+        onQuickExtend={(extendMinutes) => handler(async () => {
+          const nextIso = new Date(Date.parse(trip.expected_arrival_at) + extendMinutes * 60_000).toISOString();
+          const next = await api.eta(trip.id, nextIso);
+          void scheduleCheckinReminder({
+            journeyId: trip.id,
+            expectedArrivalAt: nextIso,
+            label: trip.saved_trip?.destination_label,
+            isCheckin: Boolean(quick),
+          });
+          trackEvent('eta_extended', { is_checkin: Boolean(quick) });
+          return next;
+        })}
+        onArrive={() => handler(async () => {
           const next = await api.arrive(trip.id);
           void cancelCheckinReminder(trip.id);
           hapticSuccess();

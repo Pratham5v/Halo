@@ -1,10 +1,16 @@
-import { directions } from '../directions';
+import {
+  buildRouteTrafficFeatureCollection,
+  directions,
+  trafficLineColorExpression,
+  type CongestionLevel,
+} from '../directions';
 import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, NativeModules, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Journey, Place } from '../api';
+import { distanceMeters, isWithinArrivalRadius, notifyArrivalProximity } from '../checkin-notifications';
 import { reportHaloError } from '../sentry';
 import { useSeasonalTheme, CHRISTMAS_PALETTE } from '../seasonal-theme';
 import { useSession } from '../session';
@@ -65,17 +71,25 @@ function frame(points: Coordinate[]) {
   return { ne: [east + 0.0005, north + 0.0005], sw: [west - 0.0005, south - 0.0005] };
 }
 
-type Props = { trip: Journey; height: number; sosEdge: 'left' | 'right' };
-export function RealJourneyMap({ trip, height, sosEdge }: Props) {
+export type LiveRouteEta = { minutes: number; km: number; predictedArrivalMs: number };
+
+type Props = {
+  trip: Journey;
+  height: number;
+  sosEdge: 'left' | 'right';
+  onLiveEta?: (eta: LiveRouteEta) => void;
+  onNearDestination?: () => void;
+};
+export function RealJourneyMap({ trip, height, sosEdge, onLiveEta, onNearDestination }: Props) {
   const dest = trip.sender_destination;
   if (!maps || !dest || !valid([dest.longitude, dest.latitude])) {
     return <JourneyMapFallback trip={trip} height={height}
       message={!dest ? 'No destination pin saved for this journey.' : 'Map unavailable in this build.'} />;
   }
-  return <RoutePreview key={trip.id} sosEdge={sosEdge} trip={trip} height={height} destination={dest} Mapbox={maps} />;
+  return <RoutePreview key={trip.id} sosEdge={sosEdge} trip={trip} height={height} destination={dest} Mapbox={maps} onLiveEta={onLiveEta} onNearDestination={onNearDestination} />;
 }
 
-function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
+function RoutePreview({ trip, height, destination, Mapbox, sosEdge, onLiveEta, onNearDestination }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
   const { width } = useWindowDimensions();
   const seasonal = useSeasonalTheme();
   const { data, profileName, profileAvatar } = useSession();
@@ -88,8 +102,17 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
     if (Date.now() - Date.parse(lp.captured_at) > 5 * 60_000) return null;
     return [lp.longitude, lp.latitude];
   });
-  const [route, setRoute] = useState<Coordinate[] | null>(null);
+  const [route, setRoute] = useState<{ points: Coordinate[]; congestion?: CongestionLevel[] } | null>(null);
   const [routeError, setRouteError] = useState('');
+  const lastRouteFetchRef = useRef<{ at: number; point: Coordinate } | null>(null);
+  const wasAwayRef = useRef(false);
+  const arrivalTriggeredRef = useRef(false);
+  const onLiveEtaRef = useRef(onLiveEta);
+  const onNearDestinationRef = useRef(onNearDestination);
+  useEffect(() => {
+    onLiveEtaRef.current = onLiveEta;
+    onNearDestinationRef.current = onNearDestination;
+  }, [onLiveEta, onNearDestination]);
   const [enabled, setEnabled] = useState(true);
   const [failed, setFailed] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -108,10 +131,11 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       if (state !== 'active') {
         setPosition(null);
         setRoute(null);
+        lastRouteFetchRef.current = null;
       }
     });
     setForeground(AppState.currentState === 'active');
-    return () => { listener.remove(); setFocused(false); setPosition(null); setRoute(null); };
+    return () => { listener.remove(); setFocused(false); setPosition(null); setRoute(null); lastRouteFetchRef.current = null; };
   }, []));
 
   // Bound the whole request, including permission and provider checks.
@@ -140,6 +164,24 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       const point = [coords.longitude, coords.latitude];
       if (!current || !valid(point) || Date.now() - timestamp > 60000 || (coords.accuracy ?? 0) > 500) return false;
       setPosition(point);
+      if (isOwner && trip.status === 'active' && (coords.accuracy == null || coords.accuracy <= 120)) {
+        const currentPos = { latitude: coords.latitude, longitude: coords.longitude };
+        const dist = distanceMeters(currentPos, destination);
+        if (dist > 200) {
+          wasAwayRef.current = true;
+        } else if (!arrivalTriggeredRef.current && isWithinArrivalRadius(currentPos, destination)) {
+          const startedMs = Date.parse(trip.started_at);
+          const elapsedMs = Number.isFinite(startedMs) ? Date.now() - startedMs : 0;
+          if (wasAwayRef.current || elapsedMs >= 120_000) {
+            arrivalTriggeredRef.current = true;
+            onNearDestinationRef.current?.();
+            void notifyArrivalProximity({
+              journeyId: trip.id,
+              label: trip.saved_trip?.destination_label,
+            });
+          }
+        }
+      }
       return true;
     }
 
@@ -180,18 +222,26 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
     }
     void start().catch(() => fail('Location unavailable. Check your location settings.'));
     return () => { current = false; watch?.remove(); };
-  }, [active]);
+  }, [active, destination, isOwner, trip.id, trip.saved_trip?.destination_label, trip.started_at, trip.status]);
 
   useEffect(() => {
     if (!active || !position || transit || !token) return;
+    const prev = lastRouteFetchRef.current;
+    if (prev) {
+      const elapsedMs = Date.now() - prev.at;
+      const movedDeg = Math.hypot(position[0] - prev.point[0], position[1] - prev.point[1]);
+      if (elapsedMs < 90_000 && movedDeg < 0.0023) return;
+    }
     const controller = new AbortController();
     let current = true;
     const timer = setTimeout(() => controller.abort(), 12000);
-    void directions(position, end, profile === 'walking', controller.signal).then(({ points }) => {
+    void directions(position, end, profile === 'walking', controller.signal).then(({ points, minutes, km, congestion }) => {
       if (current) {
-        setRoute(points);
+        lastRouteFetchRef.current = { at: Date.now(), point: position };
+        setRoute({ points, congestion });
         setRouteError('');
         setError('');
+        onLiveEtaRef.current?.({ minutes, km, predictedArrivalMs: Date.now() + minutes * 60_000 });
       }
     }).catch(() => {
       if (current) {
@@ -203,11 +253,9 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
   }, [active, position, end, transit, profile]);
 
   const camera = useMemo(() => position
-    ? { bounds: frame([position, end, ...(route ?? [])]), padding: { paddingTop: 78, paddingBottom: Math.min(104, height * 0.31), paddingLeft: 44, paddingRight: 44 } }
+    ? { bounds: frame([position, end, ...(route?.points ?? [])]), padding: { paddingTop: 78, paddingBottom: Math.min(104, height * 0.31), paddingLeft: 44, paddingRight: 44 } }
     : { centerCoordinate: end, zoomLevel: 13.5 }, [position, end, route, height]);
-  const line = useMemo(() => route && ({
-    type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route },
-  }), [route]);
+  const line = useMemo(() => route ? buildRouteTrafficFeatureCollection(route.points, route.congestion) : null, [route]);
 
   function retry() {
     if (settings) {
@@ -216,6 +264,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
       void Linking.openSettings().catch(() => setError('Open Halo permissions in Settings.'));
       return;
     }
+    lastRouteFetchRef.current = null;
     setRoute(null);
     setRouteError('');
     setPosition(null);
@@ -226,6 +275,7 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
   if (failed) return <View>
     <JourneyMapFallback trip={trip} height={height} message="Map unavailable. Check your connection." />
     <Pressable style={styles.action} accessibilityRole="button" onPress={() => {
+      lastRouteFetchRef.current = null;
       setEnabled(true); setPosition(null); setRoute(null); setFailed(false);
     }}><Strong style={styles.label}>Retry map</Strong></Pressable>
   </View>;
@@ -259,7 +309,15 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge }: Props & { 
           }}
         />
         <Mapbox.LineLayer id="route-casing" style={{ lineColor: '#FFFFFF', lineWidth: 10, lineCap: 'round', lineJoin: 'round' }} />
-        <Mapbox.LineLayer id="route-line" style={{ lineColor: seasonal.isChristmas ? seasonal.accent : color.violet, lineWidth: 5, lineCap: 'round', lineJoin: 'round' }} />
+        <Mapbox.LineLayer
+          id="route-line"
+          style={{
+            lineColor: trafficLineColorExpression(seasonal.isChristmas ? seasonal.accent : color.violet),
+            lineWidth: 5,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }}
+        />
         <Mapbox.LineLayer
           id="route-stardust"
           style={{
@@ -344,10 +402,10 @@ function accuracyPolygon(center: Coordinate, radiusMeters: number): GeoJSON.Feat
 }
 
 export function PreviewMap({
-  points, accent = 'violet', height = 180, embedded = false, accuracyMeters, areaLabel, avatarName, avatarPortrait,
+  points, congestion, accent = 'violet', height = 180, embedded = false, accuracyMeters, areaLabel, avatarName, avatarPortrait,
   interactive = false, onInteractChange,
 }: {
-  points: Coordinate[]; accent?: 'violet' | 'sos'; height?: number; embedded?: boolean;
+  points: Coordinate[]; congestion?: CongestionLevel[]; accent?: 'violet' | 'sos'; height?: number; embedded?: boolean;
   accuracyMeters?: number | null; areaLabel?: string | null; avatarName?: string | null; avatarPortrait?: string | null;
   interactive?: boolean; onInteractChange?: (interacting: boolean) => void;
 }) {
@@ -433,9 +491,9 @@ export function PreviewMap({
           <Mapbox.LineLayer id="accuracy-ring" style={{ lineColor: haloStroke, lineWidth: 1 }} />
         </Mapbox.ShapeSource>
       ) : null}
-      {points.length > 1 && <Mapbox.ShapeSource id="preview-route" shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points } }}>
-        <Mapbox.LineLayer id="outline" style={{ lineColor: '#FFFFFF', lineWidth: 9 }} />
-        <Mapbox.LineLayer id="line" style={{ lineColor: pinColor, lineWidth: 5, lineJoin: 'round' }} />
+      {points.length > 1 && <Mapbox.ShapeSource id="preview-route" shape={buildRouteTrafficFeatureCollection(points, congestion)}>
+        <Mapbox.LineLayer id="outline" style={{ lineColor: '#FFFFFF', lineWidth: 9, lineCap: 'round', lineJoin: 'round' }} />
+        <Mapbox.LineLayer id="line" style={{ lineColor: trafficLineColorExpression(pinColor), lineWidth: 5, lineCap: 'round', lineJoin: 'round' }} />
       </Mapbox.ShapeSource>}
       {points.length === 1 && (avatarName || avatarPortrait) ? (
         <Mapbox.MarkerView id="preview-avatar" coordinate={points[0]} allowOverlap>

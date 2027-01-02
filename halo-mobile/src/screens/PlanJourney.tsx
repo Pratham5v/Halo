@@ -658,7 +658,7 @@ function PlanPreview({ from, to, walking, currentEta, onApplyEta }: {
   return <View style={{ gap: 8 }}>
     {result && <>
       <View style={styles.previewCard}>
-        <PreviewMap points={result.points} height={s(222)} embedded />
+        <PreviewMap points={result.points} congestion={result.congestion} height={s(222)} embedded />
         <View pointerEvents="none" style={styles.mapEtaPill}>
           <Strong style={styles.mapEtaText}>{result.km.toFixed(1)} km · {result.minutes} min</Strong>
         </View>
