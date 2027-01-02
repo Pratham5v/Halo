@@ -421,10 +421,23 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .layout {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 16px;
+      gap: 15px;
       align-items: start;
     }
+    .main-col { display: contents; }
+    .side-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; order: 2; }
+    .main-col > .intro { order: 1; }
+    .main-col > .journey-card { order: 3; }
+    .main-col > .alert-card,
+    .main-col > .info-card,
+    .main-col > .note-card { order: 4; }
+    .main-col > .timeline-card { order: 5; }
+    .main-col > .actions-row { order: 6; }
+    .main-col > .footer { order: 7; }
     @media (min-width: 880px) {
+      .main-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+      .side-col { order: unset; }
+      .main-col > * { order: unset; }
       .stage.has-map .layout {
         grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
         column-gap: 28px;
@@ -434,8 +447,6 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
         top: 26px;
       }
     }
-    .main-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
-    .side-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
 
     /* ── Editorial Headline ── */
     .intro {
@@ -984,7 +995,20 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .hidden { display: none !important; }
 
     /* Leaflet real avatar pin */
-    .leaflet-tile-pane { filter: saturate(0.72) contrast(0.96) brightness(1.01); }
+    .leaflet-tile-pane { filter: saturate(0.82) contrast(0.98) brightness(1.01); }
+    .map-attr {
+      position: absolute;
+      left: 10px;
+      bottom: 8px;
+      z-index: 440;
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(48, 19, 51, 0.58);
+      background: rgba(255, 252, 250, 0.82);
+      padding: 2px 6px;
+      border-radius: 5px;
+      pointer-events: none;
+    }
     .live-avatar-pin {
       width: 40px;
       height: 40px;
@@ -1230,6 +1254,7 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
                 <strong id="wait-title">Waiting for GPS</strong>
                 <span id="wait-sub">Live pin appears once a location update arrives.</span>
               </div>
+              <span class="map-attr" aria-hidden="true">© Esri</span>
               <button id="recenter-btn" class="recenter-btn hidden" type="button">Recenter</button>
             </div>
             <div class="map-card-foot">
@@ -1296,7 +1321,9 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     }
 
     function fmtDuration(startMs, endMs) {
-      const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
+      const startMin = Math.floor(startMs / 60000);
+      const endMin = Math.floor(endMs / 60000);
+      const mins = Math.max(1, endMin - startMin);
       if (mins < 60) return `${mins} min`;
       const hrs = Math.floor(mins / 60);
       const rem = mins % 60;
@@ -1398,7 +1425,10 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     function ensureMap(center) {
       if (mapInstance || typeof L === 'undefined') return mapInstance;
       mapInstance = L.map('map', { zoomControl: false, attributionControl: false }).setView(center, 14);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(mapInstance);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom: 17,
+        maxZoom: 19,
+      }).addTo(mapInstance);
       mapInstance.on('dragstart zoomstart', () => {
         if (isProgrammaticMove) return;
         userMovedMap = true;
