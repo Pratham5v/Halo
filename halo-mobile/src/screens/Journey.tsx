@@ -473,10 +473,6 @@ function JourneyContent({ id }: { id?: string }) {
       <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')}
-        onQuickExtend={(extendMinutes) => handler(() => {
-          const nextIso = new Date(Date.parse(trip.expected_arrival_at) + extendMinutes * 60_000).toISOString();
-          return runEta(nextIso);
-        })}
         onArrive={() => handler(runArrive)} onRefresh={() => void load()} error={error}>
         {offlineBanner}
         {syncNotice}

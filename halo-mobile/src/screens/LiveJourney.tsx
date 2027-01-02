@@ -1,15 +1,15 @@
 import { trackEvent } from '../analytics';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
 import { notifyDelayRisk } from '../checkin-notifications';
-import { hapticSafe, hapticStart, hapticTap } from '../haptics';
-import { fromJourney, shareTripContent, useJourneyScreenshotListener } from '../journey-share';
+import { hapticSafe, hapticTap } from '../haptics';
+import { fromJourney, useJourneyScreenshotListener } from '../journey-share';
 import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
 import { useSeasonalTheme } from '../seasonal-theme';
 import { formatTime, useSession } from '../session';
@@ -27,22 +27,19 @@ const amber = '#8B4D09';
 const sheetOverlap = 20;
 
 export function LiveJourney({
-  trip, names, sharedWith, goingHome, busy, onBack, onSos, onLate, onQuickExtend, onArrive, onRefresh, error, children,
+  trip, names, sharedWith, goingHome, busy, onBack, onSos, onLate, onArrive, onRefresh, error, children,
 }: {
   trip: Journey; names: string[]; sharedWith: string; goingHome: boolean; busy: boolean;
-  onBack: () => void; onSos: () => void; onLate: () => void; onQuickExtend?: (minutes: number) => void;
+  onBack: () => void; onSos: () => void; onLate: () => void;
   onArrive: () => void; onRefresh: () => void; error: ReactNode; children: ReactNode;
 }) {
   const { api } = useSession();
   const seasonal = useSeasonalTheme();
-  const [sharingLink, setSharingLink] = useState(false);
   const [screenshotOpen, setScreenshotOpen] = useState(false);
+  const [shareSheetMode, setShareSheetMode] = useState<'screenshot' | 'link'>('screenshot');
   const [focused, setFocused] = useState(false);
   const [clock, setClock] = useState(Date.now);
   const [liveEta, setLiveEta] = useState<LiveRouteEta | null>(null);
-  const [dismissedDelayForDue, setDismissedDelayForDue] = useState<string | null>(null);
-  const [nearDestination, setNearDestination] = useState(false);
-  const [dismissedArrival, setDismissedArrival] = useState(false);
   const shareable = fromJourney(trip);
 
   useFocusEffect(
@@ -53,26 +50,20 @@ export function LiveJourney({
   );
 
   useJourneyScreenshotListener(
-    focused && Boolean(api && (trip.status === 'active' || trip.status === 'overdue') && !screenshotOpen && !sharingLink),
+    focused && Boolean(api && (trip.status === 'active' || trip.status === 'overdue') && !screenshotOpen),
     () => {
       hapticTap();
       trackEvent('screenshot_share_opened', { status: trip.status ?? null });
+      setShareSheetMode('screenshot');
       setScreenshotOpen(true);
     },
   );
 
   const shareTrackingLink = () => {
-    if (!api || sharingLink) return;
-    setSharingLink(true);
-    void api
-      .createShareLink(trip.id, shareable.include_location)
-      .then(async ({ share_url }) => {
-        hapticStart();
-        trackEvent('share_link_created', { include_location: Boolean(shareable.include_location), source: 'live_journey' });
-        await shareTripContent(shareable, share_url);
-      })
-      .catch(() => undefined)
-      .finally(() => setSharingLink(false));
+    if (!api) return;
+    hapticTap();
+    setShareSheetMode('link');
+    setScreenshotOpen(true);
   };
   useEffect(() => {
     if (trip.status !== 'active') return;
@@ -102,18 +93,10 @@ export function LiveJourney({
   const suggestedExtend = behindMinutes >= 4
     ? Math.min(60, Math.max(5, Math.ceil(behindMinutes / 5) * 5))
     : 0;
-  const showArrivalNudge = trip.status === 'active' && nearDestination && !dismissedArrival;
-  const showDelayNudge =
-    !showArrivalNudge &&
-    trip.status === 'active' &&
-    Boolean(onQuickExtend) &&
-    suggestedExtend > 0 &&
-    dismissedDelayForDue !== trip.expected_arrival_at;
   const handleLiveEta = useCallback((eta: LiveRouteEta) => setLiveEta(eta), []);
-  const handleNearDestination = useCallback(() => setNearDestination(true), []);
 
   useEffect(() => {
-    if (!showDelayNudge) return;
+    if (trip.status !== 'active' || suggestedExtend <= 0) return;
     void notifyDelayRisk({
       journeyId: trip.id,
       expectedArrivalAt: trip.expected_arrival_at,
@@ -122,7 +105,7 @@ export function LiveJourney({
       label: trip.saved_trip?.destination_label,
       isWalk: trip.travel_mode === 'walk',
     });
-  }, [behindMinutes, showDelayNudge, suggestedExtend, trip.expected_arrival_at, trip.id, trip.saved_trip?.destination_label, trip.travel_mode]);
+  }, [behindMinutes, suggestedExtend, trip.expected_arrival_at, trip.id, trip.saved_trip?.destination_label, trip.status, trip.travel_mode]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>
@@ -130,7 +113,7 @@ export function LiveJourney({
         refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={color.violet} />}>
         <View>
           {trip.uses_real_places
-            ? <RealJourneyMap sosEdge={sosEdge} trip={trip} height={mapHeight} onLiveEta={handleLiveEta} onNearDestination={handleNearDestination} />
+            ? <RealJourneyMap sosEdge={sosEdge} trip={trip} height={mapHeight} onLiveEta={handleLiveEta} />
             : <JourneyMap origin={origin} destination={destination} progress={0} height={mapHeight} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
@@ -172,77 +155,6 @@ export function LiveJourney({
 
           <JourneyTimeline started={trip.started_at} expected={trip.expected_arrival_at} alert={trip.alert_at} elapsed={elapsed} />
 
-          {showArrivalNudge ? (
-            <View style={[styles.nudgeCard, styles.nudgeCardSafe]}>
-              <View style={[styles.nudgeIcon, styles.nudgeIconSafe]}>
-                <Icon name="checkmark" size={16} tint="#146353" />
-              </View>
-              <View style={styles.nudgeCopy}>
-                <Strong numberOfLines={1} style={styles.nudgeTitleSafe}>
-                  Looks like you reached {destination}
-                </Strong>
-                <Quiet numberOfLines={1} style={styles.nudgeSubSafe}>
-                  Let {trip.circle_name} know you’re safe
-                </Quiet>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Mark arrived safe"
-                disabled={busy}
-                onPress={() => { hapticSafe(); onArrive(); }}
-                style={({ pressed }) => [styles.nudgeAction, styles.nudgeActionSafe, (pressed || busy) && styles.pressed]}
-              >
-                <Strong style={styles.nudgeActionTextSafe}>I’m safe</Strong>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss arrival suggestion"
-                hitSlop={8}
-                onPress={() => setDismissedArrival(true)}
-                style={({ pressed }) => [styles.nudgeDismiss, pressed && styles.pressed]}
-              >
-                <Text maxFontSizeMultiplier={1.1} style={[styles.nudgeDismissText, { color: '#4E7E73' }]}>×</Text>
-              </Pressable>
-            </View>
-          ) : showDelayNudge ? (
-            <View style={[styles.nudgeCard, styles.nudgeCardDelay]}>
-              <View style={[styles.nudgeIcon, styles.nudgeIconDelay]}>
-                <Icon name="time-outline" size={16} tint={amber} />
-              </View>
-              <View style={styles.nudgeCopy}>
-                <Strong numberOfLines={1} style={styles.nudgeTitleDelay}>
-                  {trip.travel_mode === 'walk'
-                    ? `Running ~${behindMinutes} min behind`
-                    : `Traffic may add ~${behindMinutes} min`}
-                </Strong>
-                <Quiet numberOfLines={1} style={styles.nudgeSubDelay}>
-                  Extend check-in to {formatTime(new Date(due + suggestedExtend * 60_000).toISOString())}?
-                </Quiet>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Extend arrival time by ${suggestedExtend} minutes`}
-                disabled={busy}
-                onPress={() => {
-                  hapticTap();
-                  onQuickExtend?.(suggestedExtend);
-                }}
-                style={({ pressed }) => [styles.nudgeAction, styles.nudgeActionDelay, (pressed || busy) && styles.pressed]}
-              >
-                <Strong style={styles.nudgeActionTextDelay}>+{suggestedExtend}m</Strong>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss traffic delay suggestion"
-                hitSlop={8}
-                onPress={() => setDismissedDelayForDue(trip.expected_arrival_at)}
-                style={({ pressed }) => [styles.nudgeDismiss, pressed && styles.pressed]}
-              >
-                <Text maxFontSizeMultiplier={1.1} style={[styles.nudgeDismissText, { color: '#9C6A2E' }]}>×</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
           <View style={styles.sharingCard}>
             <View style={[styles.sharingRow, compact && styles.sharingRowCompact]}>
               <AvatarStack names={names} size={narrow ? 32 : 36} />
@@ -258,20 +170,17 @@ export function LiveJourney({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Share expiring tracking link"
-                disabled={sharingLink}
                 onPress={shareTrackingLink}
-                style={({ pressed }) => [styles.shareLinkRow, compact && styles.shareLinkRowCompact, (pressed || sharingLink) && styles.pressed]}
+                style={({ pressed }) => [styles.shareLinkRow, compact && styles.shareLinkRowCompact, pressed && styles.pressed]}
               >
                 <View style={[styles.shareLinkIcon, { backgroundColor: seasonal.accentSoft }]}>
                   <Icon name="copy-outline" size={16} tint={seasonal.accent} />
                 </View>
                 <View style={styles.sharingCopy}>
-                  <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.shareLinkTitle}>{sharingLink ? 'Creating link…' : 'Share tracking link'}</Strong>
+                  <Strong numberOfLines={1} ellipsizeMode="tail" style={styles.shareLinkTitle}>Share tracking link</Strong>
                   <Quiet numberOfLines={1} ellipsizeMode="tail" style={styles.shareLinkSub}>Expiring web link · no app needed</Quiet>
                 </View>
-                {sharingLink
-                  ? <ActivityIndicator size="small" color={seasonal.accent} />
-                  : <Icon name="chevron-forward" size={16} tint={color.muted} />}
+                <Icon name="chevron-forward" size={16} tint={color.muted} />
               </Pressable>
             ) : null}
           </View>
@@ -285,6 +194,7 @@ export function LiveJourney({
       <ScreenshotShareSheet
         visible={screenshotOpen}
         trip={shareable}
+        mode={shareSheetMode}
         onClose={() => setScreenshotOpen(false)}
       />
     </SafeAreaView>
@@ -392,31 +302,5 @@ const styles = StyleSheet.create({
   shareLinkIcon: { width: s(34), height: s(34), borderRadius: s(17), alignItems: 'center', justifyContent: 'center' },
   shareLinkTitle: { color: ink, fontSize: sf(13.5) },
   shareLinkSub: { fontSize: sf(11.5), lineHeight: sf(16) },
-  nudgeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: s(9),
-    paddingHorizontal: s(12),
-    paddingVertical: s(10),
-    borderRadius: s(16),
-    borderWidth: 1,
-  },
-  nudgeCardSafe: { backgroundColor: '#EDF8F4', borderColor: '#C4E6DA' },
-  nudgeCardDelay: { backgroundColor: '#FFF7EA', borderColor: '#F1D6AA' },
-  nudgeIcon: { width: s(30), height: s(30), borderRadius: s(15), alignItems: 'center', justifyContent: 'center' },
-  nudgeIconSafe: { backgroundColor: '#D6F0E6' },
-  nudgeIconDelay: { backgroundColor: '#FDE8C4' },
-  nudgeCopy: { flex: 1, minWidth: 0, gap: 1 },
-  nudgeTitleSafe: { color: '#134A3F', fontSize: sf(13), lineHeight: sf(17) },
-  nudgeSubSafe: { color: '#396E62', fontSize: sf(11.5), lineHeight: sf(15) },
-  nudgeTitleDelay: { color: '#6E3C06', fontSize: sf(13), lineHeight: sf(17) },
-  nudgeSubDelay: { color: '#8E5A1E', fontSize: sf(11.5), lineHeight: sf(15) },
-  nudgeAction: { minHeight: s(32), paddingHorizontal: s(11), borderRadius: s(16), alignItems: 'center', justifyContent: 'center' },
-  nudgeActionSafe: { backgroundColor: '#167262' },
-  nudgeActionDelay: { backgroundColor: '#B9610A' },
-  nudgeActionTextSafe: { color: color.white, fontSize: sf(12.5) },
-  nudgeActionTextDelay: { color: color.white, fontSize: sf(12.5) },
-  nudgeDismiss: { width: s(24), height: s(24), alignItems: 'center', justifyContent: 'center' },
-  nudgeDismissText: { fontSize: sf(18), lineHeight: sf(20), fontWeight: '500' },
   arrive: { minHeight: s(54), borderRadius: s(15) },
 });

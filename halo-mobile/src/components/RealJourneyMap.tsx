@@ -78,18 +78,17 @@ type Props = {
   height: number;
   sosEdge: 'left' | 'right';
   onLiveEta?: (eta: LiveRouteEta) => void;
-  onNearDestination?: () => void;
 };
-export function RealJourneyMap({ trip, height, sosEdge, onLiveEta, onNearDestination }: Props) {
+export function RealJourneyMap({ trip, height, sosEdge, onLiveEta }: Props) {
   const dest = trip.sender_destination;
   if (!maps || !dest || !valid([dest.longitude, dest.latitude])) {
     return <JourneyMapFallback trip={trip} height={height}
       message={!dest ? 'No destination pin saved for this journey.' : 'Map unavailable in this build.'} />;
   }
-  return <RoutePreview key={trip.id} sosEdge={sosEdge} trip={trip} height={height} destination={dest} Mapbox={maps} onLiveEta={onLiveEta} onNearDestination={onNearDestination} />;
+  return <RoutePreview key={trip.id} sosEdge={sosEdge} trip={trip} height={height} destination={dest} Mapbox={maps} onLiveEta={onLiveEta} />;
 }
 
-function RoutePreview({ trip, height, destination, Mapbox, sosEdge, onLiveEta, onNearDestination }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
+function RoutePreview({ trip, height, destination, Mapbox, sosEdge, onLiveEta }: Props & { destination: Place; Mapbox: NonNullable<typeof maps> }) {
   const { width } = useWindowDimensions();
   const seasonal = useSeasonalTheme();
   const { data, profileName, profileAvatar } = useSession();
@@ -108,11 +107,9 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge, onLiveEta, o
   const wasAwayRef = useRef(false);
   const arrivalTriggeredRef = useRef(false);
   const onLiveEtaRef = useRef(onLiveEta);
-  const onNearDestinationRef = useRef(onNearDestination);
   useEffect(() => {
     onLiveEtaRef.current = onLiveEta;
-    onNearDestinationRef.current = onNearDestination;
-  }, [onLiveEta, onNearDestination]);
+  }, [onLiveEta]);
   const [enabled, setEnabled] = useState(true);
   const [failed, setFailed] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -174,7 +171,6 @@ function RoutePreview({ trip, height, destination, Mapbox, sosEdge, onLiveEta, o
           const elapsedMs = Number.isFinite(startedMs) ? Date.now() - startedMs : 0;
           if (wasAwayRef.current || elapsedMs >= 120_000) {
             arrivalTriggeredRef.current = true;
-            onNearDestinationRef.current?.();
             void notifyArrivalProximity({
               journeyId: trip.id,
               label: trip.saved_trip?.destination_label,
