@@ -984,6 +984,46 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
     .action-btn svg.spin { animation: spin 0.72s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    .join-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--ink);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .join-card:hover { border-color: #CEBBD8; }
+    .join-card:active { transform: scale(0.99); }
+    .join-card.is-safe {
+      background: var(--safe-soft);
+      border-color: var(--safe-border);
+    }
+    .join-copy { min-width: 0; flex: 1; }
+    .join-copy strong { display: block; font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+    .join-copy span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+    .join-card.is-safe .join-copy strong { color: #114B3F; }
+    .join-card.is-safe .join-copy span { color: #2D6B5D; }
+    .join-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: var(--violet);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .join-card.is-safe .join-pill { background: var(--safe); }
+
     .footer {
       text-align: center;
       padding: 8px 4px 0;
@@ -1277,6 +1317,18 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
               <span>Refresh</span>
             </button>
           </div>
+
+          <!-- Tasteful Get Halo CTA (hidden during overdue state) -->
+          <a id="join-halo-card" class="join-card" href="/get/?ref=share_active">
+            <div class="join-copy">
+              <strong id="join-halo-title">Want Halo for your own commutes?</strong>
+              <span id="join-halo-sub">Share calm ETAs and live trips without constant texting.</span>
+            </div>
+            <span class="join-pill">
+              <span>Get Halo</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+            </span>
+          </a>
 
           <footer class="footer">
             <div id="footer-status">Auto-updates every 15s · No app required</div>
@@ -1825,6 +1877,28 @@ _SHARE_PAGE_TEMPLATE = """<!doctype html>
       const timelineCard = document.getElementById('timeline-card');
       const timeline = document.getElementById('timeline');
       const actionsRow = document.getElementById('actions-row');
+      const joinCard = document.getElementById('join-halo-card');
+      const joinTitle = document.getElementById('join-halo-title');
+      const joinSub = document.getElementById('join-halo-sub');
+
+      if (joinCard) {
+        const refTag = isArrived ? 'share_arrived' : isClosed ? 'share_closed' : 'share_active';
+        const fromParam = data.first_name ? `from=${encodeURIComponent(data.first_name)}&` : '';
+        joinCard.setAttribute('href', `/get/?${fromParam}ref=${refTag}`);
+        if (isOverdue) {
+          joinCard.classList.add('hidden');
+        } else {
+          joinCard.classList.remove('hidden');
+          joinCard.classList.toggle('is-safe', isArrived);
+          if (isArrived) {
+            joinTitle.textContent = `${data.first_name} uses Halo for safe commutes`;
+            joinSub.textContent = 'Get automatic arrival updates for your own trips.';
+          } else {
+            joinTitle.textContent = 'Want Halo for your own commutes?';
+            joinSub.textContent = 'Share calm ETAs and live trips without constant texting.';
+          }
+        }
+      }
 
       fillAvatar(document.getElementById('header-avatar'), data.initial, data.first_name);
       fillSvgAvatar(data.initial);

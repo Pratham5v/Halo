@@ -5,6 +5,7 @@ from drf_spectacular.views import SpectacularAPIView
 from accounts.api import (
     BetaEmailLoginView, BetaEmailRegisterView, DemoPhoneResetView, DemoPhoneSignInView, DeviceView, LogoutView, MeView,
 )
+from accounts.get_app import WaitlistView, public_get_page
 from circles.api import (
     CircleDetailView, CircleView, InviteAcceptView, InviteDeclineView, InviteDetailView,
     InvitePreviewView, InviteView, MemberRemovalView, MembershipView, MessageOverviewView,
@@ -51,6 +52,7 @@ api = [
     path("auth/register/", BetaEmailRegisterView.as_view()),
     path("auth/login/", BetaEmailLoginView.as_view()),
     path("auth/logout/", LogoutView.as_view()),
+    path("waitlist/", WaitlistView.as_view()),
     path("devices/<uuid:installation_id>/", DeviceView.as_view()),
     path("circles/", CircleView.as_view()),
     path("circles/<uuid:circle_id>/", CircleDetailView.as_view()),
@@ -108,6 +110,7 @@ api = [
 
 urlpatterns = [
     path("health/", health),
+    path("get/", public_get_page),
     path("t/<str:token>/", public_share_page),
     path("c/<str:token>/", public_connect_page),
     path("api/v1/", include(api)),

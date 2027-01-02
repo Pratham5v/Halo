@@ -102,6 +102,13 @@ PUSH_ACCESS_TOKEN = os.getenv("HALO_PUSH_ACCESS_TOKEN", "")
 POSTHOG_API_KEY = os.getenv("POSTHOG_API_KEY", "").strip()
 POSTHOG_HOST = os.getenv("POSTHOG_HOST", "https://us.i.posthog.com").strip().rstrip("/")
 
+# Public app download config for /get/ (permanent GitHub Release APK or Google Play URL).
+HALO_ANDROID_APK_URL = os.getenv(
+    "HALO_ANDROID_APK_URL",
+    "https://github.com/Pratham5v/halo-releases/releases/latest/download/halo.apk",
+).strip()
+HALO_APP_VERSION = os.getenv("HALO_APP_VERSION", "1.2.0").strip()
+
 # Optional local voice-note STT microservice (disabled unless explicitly configured).
 STT_ENABLED = os.getenv("HALO_STT_ENABLED") == "1"
 STT_SERVICE_URL = os.getenv("HALO_STT_SERVICE_URL", "").strip().rstrip("/")

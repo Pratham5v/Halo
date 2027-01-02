@@ -26,3 +26,18 @@ class DeviceInstallation(models.Model):
                 fields=["push_token"], condition=~models.Q(push_token=""), name="accounts_unique_push_token"
             )
         ]
+
+
+class WaitlistEntry(models.Model):
+    class Platform(models.TextChoices):
+        IOS = "ios", "iOS"
+        ANDROID = "android", "Android"
+        OTHER = "other", "Other"
+
+    email = models.EmailField()
+    platform = models.CharField(max_length=16, choices=Platform.choices, default=Platform.IOS)
+    source = models.CharField(max_length=32, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(Lower("email"), name="accounts_unique_waitlist_email_ci")]
