@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { betaEmailLogin, betaEmailRegister, createApi, demoAccounts, demoPhoneSignIn, type Circle, type ConnectRequestItem, type EmergencyContact, type InvitePreview, type InboxItem, type JourneySummary, type Me, type SavedTrip, type SOSIncident } from './api';
 import { authorizeWithCognito, CognitoSessionExpired, restoreCognitoSession, saveCognitoSession, type CognitoSession } from './cognito';
 import { demoCode, demoPhone, readDemoSignIn, readOnboardingDone, saveDemoSignIn, saveOnboardingDone } from './demo-sign-in';
+import { flushOfflineQueue } from './offline-queue';
 import { changePushAccount, restorePushAccount, usesAndroidPush } from './push-device';
 import { readAvatarChoice } from './user-preferences';
 
@@ -155,6 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const attempt = ++sequence.current;
     if (!quiet) setRefreshing(true);
     try {
+      await flushOfflineQueue(account.name, api).catch(() => undefined);
       const [me, allCircles, pendingInvites, connectionRequests, trips, journeys, inbox, feeds, emergencyContacts, sosList] = await Promise.all([
         api.me(), personal ? api.circles() : [], personal && !employee ? api.pendingInvites().catch(() => []) : [],
         personal && !employee ? api.connectRequests().catch(() => [] as ConnectRequestItem[]) : [],
@@ -190,6 +192,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (sequence.current === attempt) setRefreshing(false);
     }
   }, [api, account, personal, work, employee, choice]);
+
+  useEffect(() => {
+    if (!api || !account) return;
+    let alive = true;
+    const syncPending = () => {
+      if (AppState.currentState !== 'active') return;
+      void flushOfflineQueue(account.name, api)
+        .then(({ synced }) => {
+          if (alive && synced > 0) void refresh(true);
+        })
+        .catch(() => undefined);
+    };
+    syncPending();
+    const timer = setInterval(syncPending, 15_000);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') syncPending();
+    });
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [account, api, refresh]);
 
   useEffect(() => {
     const initial = setTimeout(() => void refresh(true), 0);

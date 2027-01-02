@@ -16,6 +16,7 @@ import {
   ACTION_START_COMMUTE,
   snoozeCommuteReminder,
 } from './commute-reminders';
+import { enqueueJourneyAction, isOfflineOrNetworkError } from './offline-queue';
 import { syncPushDevice, usesAndroidPush } from './push-device.android';
 import { useWorkMode } from './work-mode';
 import { useSession } from './session';
@@ -77,7 +78,13 @@ function AndroidNotifications() {
       if (response.actionIdentifier === ACTION_MARK_SAFE) {
         void (async () => {
           await cancelCheckinReminder(journeyId);
-          await api.arrive(journeyId).catch(() => undefined);
+          try {
+            await api.arrive(journeyId);
+          } catch (err) {
+            if (account && isOfflineOrNetworkError(err)) {
+              await enqueueJourneyAction(account, { journeyId, kind: 'arrive' });
+            }
+          }
           await refresh();
           router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
         })();
@@ -94,7 +101,13 @@ function AndroidNotifications() {
       if (response.actionIdentifier === ACTION_MARK_SAFE) {
         void (async () => {
           await cancelCheckinReminder(journeyId);
-          await api.arrive(journeyId).catch(() => undefined);
+          try {
+            await api.arrive(journeyId);
+          } catch (err) {
+            if (account && isOfflineOrNetworkError(err)) {
+              await enqueueJourneyAction(account, { journeyId, kind: 'arrive' });
+            }
+          }
           await refresh();
           router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
         })();
@@ -105,7 +118,19 @@ function AndroidNotifications() {
         const label = typeof data.label === 'string' && data.label.trim() ? data.label.trim() : undefined;
         const isCheckin = Boolean(data.is_checkin);
         void (async () => {
-          await api.eta(journeyId, nextIso).catch(() => undefined);
+          try {
+            await api.eta(journeyId, nextIso);
+          } catch (err) {
+            if (account && isOfflineOrNetworkError(err)) {
+              await enqueueJourneyAction(account, {
+                journeyId,
+                kind: 'eta',
+                expectedArrivalAt: nextIso,
+                label,
+                isCheckin,
+              });
+            }
+          }
           await scheduleCheckinReminder({ journeyId, expectedArrivalAt: nextIso, label, isCheckin });
           await refresh();
         })();

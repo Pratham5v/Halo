@@ -13,6 +13,7 @@ import { errorMessage, formatTime, useAction, useSession } from '../session';
 import { PreviewMap } from '../components/RealJourneyMap';
 import { directions } from '../directions';
 import { LocationSettingsError, reconcileLocation, startSharing, stopSharing } from '../live-location';
+import { enqueueJourneyAction, isOfflineOrNetworkError, usePendingJourneyAction } from '../offline-queue';
 import { HomeSafe } from './HomeSafe';
 import { LiveJourney } from './LiveJourney';
 
@@ -42,6 +43,7 @@ function JourneyContent({ id }: { id?: string }) {
   const [customEtaOpen, setCustomEtaOpen] = useState(false);
   const [customEta, setCustomEta] = useState('15');
   const [recipient, setRecipient] = useState<number | null>(null);
+  const pendingOffline = usePendingJourneyAction(account, id);
 
   const sequence = useRef(0);
   const openSOS = useCallback(() => router.push('/sos'), []);
@@ -154,6 +156,86 @@ function JourneyContent({ id }: { id?: string }) {
     void refresh();
   });
 
+  const runArrive = async () => {
+    try {
+      const next = await api.arrive(trip.id);
+      void cancelCheckinReminder(trip.id);
+      hapticSuccess();
+      trackEvent('journey_arrived', tripMetrics());
+      return next;
+    } catch (err) {
+      if (account && isOfflineOrNetworkError(err)) {
+        await enqueueJourneyAction(account, { journeyId: trip.id, kind: 'arrive' });
+        void cancelCheckinReminder(trip.id);
+        hapticSuccess();
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const runEta = async (nextIso: string) => {
+    try {
+      const next = await api.eta(trip.id, nextIso);
+      void scheduleCheckinReminder({
+        journeyId: trip.id,
+        expectedArrivalAt: nextIso,
+        label: trip.saved_trip?.destination_label,
+        isCheckin: Boolean(quick),
+      });
+      trackEvent('eta_extended', { is_checkin: Boolean(quick) });
+      return next;
+    } catch (err) {
+      if (account && isOfflineOrNetworkError(err)) {
+        await enqueueJourneyAction(account, {
+          journeyId: trip.id,
+          kind: 'eta',
+          expectedArrivalAt: nextIso,
+          label: trip.saved_trip?.destination_label,
+          isCheckin: Boolean(quick),
+        });
+        void scheduleCheckinReminder({
+          journeyId: trip.id,
+          expectedArrivalAt: nextIso,
+          label: trip.saved_trip?.destination_label,
+          isCheckin: Boolean(quick),
+        });
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const runCancel = async () => {
+    try {
+      const next = await api.cancel(trip.id);
+      void cancelCheckinReminder(trip.id);
+      trackEvent('journey_cancelled', tripMetrics());
+      return next;
+    } catch (err) {
+      if (account && isOfflineOrNetworkError(err)) {
+        await enqueueJourneyAction(account, { journeyId: trip.id, kind: 'cancel' });
+        void cancelCheckinReminder(trip.id);
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const offlineBanner = pendingOffline ? (
+    <Status
+      label={
+        pendingOffline.kind === 'arrive'
+          ? 'Saved offline · will mark safe once back online'
+          : pendingOffline.kind === 'cancel'
+            ? 'Saved offline · cancellation will sync once back online'
+            : `Saved offline · ETA (${pendingOffline.expectedArrivalAt ? formatTime(pendingOffline.expectedArrivalAt) : 'updated'}) will sync once back online`
+      }
+      detail="Halo will automatically send this as soon as signal returns."
+      icon="time-outline"
+    />
+  ) : null;
+
   const error = <Notice text={action.error} />;
   const syncNotice = failure ? <Notice text={`Couldn’t refresh this journey. ${lastSyncedAt ? `Last synced at ${formatTime(lastSyncedAt)}.` : ''}`} onRetry={() => void load()} /> : null;
   const computedHeaderTitle = !owner
@@ -205,11 +287,7 @@ function JourneyContent({ id }: { id?: string }) {
               label={quick ? 'Update check-in time' : 'Update ETA'}
               icon="checkmark"
               disabled={!validExtra}
-              onPress={() => handler(async () => {
-                const next = await api.eta(trip.id, nextEta);
-                trackEvent('eta_extended', { is_checkin: Boolean(quick) });
-                return next;
-              })}
+              onPress={() => handler(() => runEta(nextEta))}
               busy={action.busy}
             />
             <Button label="Back to journey" variant="link" onPress={() => changeMode('trip')} />
@@ -337,12 +415,7 @@ function JourneyContent({ id }: { id?: string }) {
         footer={
           <Dock>
             {error}
-            <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(async () => {
-              const next = await api.cancel(trip.id);
-              void cancelCheckinReminder(trip.id);
-              trackEvent('journey_cancelled', tripMetrics());
-              return next;
-            })} />
+            <Button label="Cancel journey" variant="danger" style={styles.dangerBtn} busy={action.busy} onPress={() => handler(runCancel)} />
             <Button label="Keep journey active" variant="secondary" disabled={action.busy} onPress={() => changeMode('trip')} />
           </Dock>
         }
@@ -400,25 +473,12 @@ function JourneyContent({ id }: { id?: string }) {
       <LiveJourney trip={trip} names={recipients} sharedWith={sharedWith}
         goingHome={goingHome} busy={action.busy} onBack={leave} onSos={openSOS}
         onLate={() => changeMode('eta')}
-        onQuickExtend={(extendMinutes) => handler(async () => {
+        onQuickExtend={(extendMinutes) => handler(() => {
           const nextIso = new Date(Date.parse(trip.expected_arrival_at) + extendMinutes * 60_000).toISOString();
-          const next = await api.eta(trip.id, nextIso);
-          void scheduleCheckinReminder({
-            journeyId: trip.id,
-            expectedArrivalAt: nextIso,
-            label: trip.saved_trip?.destination_label,
-            isCheckin: Boolean(quick),
-          });
-          trackEvent('eta_extended', { is_checkin: Boolean(quick) });
-          return next;
+          return runEta(nextIso);
         })}
-        onArrive={() => handler(async () => {
-          const next = await api.arrive(trip.id);
-          void cancelCheckinReminder(trip.id);
-          hapticSuccess();
-          trackEvent('journey_arrived', tripMetrics());
-          return next;
-        })} onRefresh={() => void load()} error={error}>
+        onArrive={() => handler(runArrive)} onRefresh={() => void load()} error={error}>
+        {offlineBanner}
         {syncNotice}
         <SharingControl trip={trip} reload={load} />
         {tripDetails}
@@ -428,13 +488,7 @@ function JourneyContent({ id }: { id?: string }) {
 
   const senderAction = owner && open ? (
     <>
-      <Button label="I’m safe" icon="checkmark" onPress={() => handler(async () => {
-        const next = await api.arrive(trip.id);
-        void cancelCheckinReminder(trip.id);
-        hapticSuccess();
-        trackEvent('journey_arrived', tripMetrics());
-        return next;
-      })} busy={action.busy} />
+      <Button label="I’m safe" icon="checkmark" onPress={() => handler(runArrive)} busy={action.busy} />
       {active ? <Button label={quick ? 'Add time' : 'Running late?'} variant="link" onPress={() => changeMode('eta')} /> : null}
     </>
   ) : null;
@@ -462,6 +516,7 @@ function JourneyContent({ id }: { id?: string }) {
 
   return (
     <Page {...pageProps} onRefresh={() => void load()} footer={footer ? <Dock>{error}{footer}</Dock> : null}>
+      {offlineBanner}
       {syncNotice}
       {owner && open ? (
         <>
