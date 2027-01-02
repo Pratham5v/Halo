@@ -7,6 +7,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { Journey } from '../api';
+import { notifyDelayRisk } from '../checkin-notifications';
 import { hapticSafe, hapticStart, hapticTap } from '../haptics';
 import { fromJourney, shareTripContent, useJourneyScreenshotListener } from '../journey-share';
 import { FONT_SCALE, s, sf, useResponsiveLayout } from '../layout';
@@ -110,6 +111,18 @@ export function LiveJourney({
     dismissedDelayForDue !== trip.expected_arrival_at;
   const handleLiveEta = useCallback((eta: LiveRouteEta) => setLiveEta(eta), []);
   const handleNearDestination = useCallback(() => setNearDestination(true), []);
+
+  useEffect(() => {
+    if (!showDelayNudge) return;
+    void notifyDelayRisk({
+      journeyId: trip.id,
+      expectedArrivalAt: trip.expected_arrival_at,
+      behindMinutes,
+      extendMinutes: suggestedExtend,
+      label: trip.saved_trip?.destination_label,
+      isWalk: trip.travel_mode === 'walk',
+    });
+  }, [behindMinutes, showDelayNudge, suggestedExtend, trip.expected_arrival_at, trip.id, trip.saved_trip?.destination_label, trip.travel_mode]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.page}>

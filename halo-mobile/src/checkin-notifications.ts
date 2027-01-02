@@ -4,13 +4,17 @@ import { Platform } from 'react-native';
 
 export const CHECKIN_CATEGORY_ID = 'checkin_due_actions';
 export const ARRIVAL_CATEGORY_ID = 'arrival_nudge_actions';
+export const DELAY_CATEGORY_ID = 'delay_nudge_actions';
 export const ACTION_MARK_SAFE = 'checkin_mark_safe';
 export const ACTION_EXTEND_TEN = 'checkin_extend_10';
+export const ACTION_EXTEND_SUGGESTED = 'delay_extend_suggested';
 export const ACTION_NOT_YET = 'arrival_not_yet';
 
 const ARRIVAL_NUDGE_RADIUS_METERS = 150;
 const arrivalNudgeSentInMemory = new Set<string>();
 const arrivalNudgeInFlight = new Set<string>();
+const delayNudgeSentKeys = new Set<string>();
+const delayNudgeInFlight = new Set<string>();
 
 function notifIdKey(journeyId: string) {
   return `halo.checkin-notif.${journeyId}`;
@@ -183,8 +187,88 @@ export async function notifyArrivalProximity({
   }
 }
 
+async function ensureDelayCategory(Notifications: typeof import('expo-notifications')) {
+  await Notifications.setNotificationCategoryAsync(DELAY_CATEGORY_ID, [
+    {
+      identifier: ACTION_EXTEND_SUGGESTED,
+      buttonTitle: 'Extend ETA',
+      options: { opensAppToForeground: true },
+    },
+    {
+      identifier: ACTION_MARK_SAFE,
+      buttonTitle: 'I’m safe',
+      options: { opensAppToForeground: true },
+    },
+  ]);
+}
+
+export async function notifyDelayRisk({
+  journeyId,
+  expectedArrivalAt,
+  behindMinutes,
+  extendMinutes,
+  label,
+  isWalk,
+}: {
+  journeyId: string;
+  expectedArrivalAt: string;
+  behindMinutes: number;
+  extendMinutes: number;
+  label?: string;
+  isWalk?: boolean;
+}): Promise<boolean> {
+  const dedupeKey = `${journeyId}:${expectedArrivalAt}`;
+  if (delayNudgeSentKeys.has(dedupeKey) || delayNudgeInFlight.has(dedupeKey)) return false;
+  delayNudgeInFlight.add(dedupeKey);
+  try {
+    if (Platform.OS === 'web') {
+      delayNudgeSentKeys.add(dedupeKey);
+      return true;
+    }
+    if (!requireOptionalNativeModule('ExpoNotificationScheduler')) return false;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications: typeof import('expo-notifications') = require('expo-notifications');
+    const current = await Notifications.getPermissionsAsync();
+    if (!current.granted) return false;
+
+    await ensureDelayCategory(Notifications);
+    const title = isWalk
+      ? `Running ~${behindMinutes} min behind`
+      : `Traffic may add ~${behindMinutes} min`;
+    const body = label
+      ? `Tap “Extend ETA” to add +${extendMinutes} min for ${label}.`
+      : `Tap “Extend ETA” to add +${extendMinutes} min to your check-in.`;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        categoryIdentifier: DELAY_CATEGORY_ID,
+        data: {
+          kind: 'journey_delay_nudge',
+          journey_id: journeyId,
+          expected_arrival_at: expectedArrivalAt,
+          extend_minutes: extendMinutes,
+          label: label ?? '',
+        },
+      },
+      trigger: null,
+    });
+    delayNudgeSentKeys.add(dedupeKey);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    delayNudgeInFlight.delete(dedupeKey);
+  }
+}
+
 export async function cancelCheckinReminder(journeyId: string): Promise<void> {
   await clearArrivalNudge(journeyId);
+  for (const key of delayNudgeSentKeys) {
+    if (key.startsWith(`${journeyId}:`)) delayNudgeSentKeys.delete(key);
+  }
   const existingId = await readStoredId(journeyId);
   await writeStoredId(journeyId, null);
   if (Platform.OS === 'web' || !existingId) return;

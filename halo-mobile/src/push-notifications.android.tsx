@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import {
+  ACTION_EXTEND_SUGGESTED,
   ACTION_EXTEND_TEN,
   ACTION_MARK_SAFE,
   ACTION_NOT_YET,
@@ -69,6 +70,57 @@ function AndroidNotifications() {
     if (!api || !navigationKey || !response) return;
     const data = response.notification.request.content.data;
     Notifications.clearLastNotificationResponse();
+    if (data?.kind === 'journey_delay_nudge') {
+      const journeyId = data.journey_id;
+      if (typeof journeyId !== 'string' || !uuid.test(journeyId)) return;
+      if (response.actionIdentifier === ACTION_MARK_SAFE) {
+        void (async () => {
+          await cancelCheckinReminder(journeyId);
+          try {
+            await api.arrive(journeyId);
+          } catch (err) {
+            if (account && isOfflineOrNetworkError(err)) {
+              await enqueueJourneyAction(account, { journeyId, kind: 'arrive' });
+            }
+          }
+          await refresh();
+          router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+        })();
+        return;
+      }
+      if (response.actionIdentifier === ACTION_EXTEND_SUGGESTED) {
+        const extendMinutes = typeof data.extend_minutes === 'number' && data.extend_minutes >= 1 && data.extend_minutes <= 180
+          ? data.extend_minutes
+          : 10;
+        const baseMs = typeof data.expected_arrival_at === 'string' && Number.isFinite(Date.parse(data.expected_arrival_at))
+          ? Math.max(Date.now(), Date.parse(data.expected_arrival_at))
+          : Date.now();
+        const nextIso = new Date(baseMs + extendMinutes * 60_000).toISOString();
+        const label = typeof data.label === 'string' && data.label.trim() ? data.label.trim() : undefined;
+        void (async () => {
+          try {
+            await api.eta(journeyId, nextIso);
+          } catch (err) {
+            if (account && isOfflineOrNetworkError(err)) {
+              await enqueueJourneyAction(account, {
+                journeyId,
+                kind: 'eta',
+                expectedArrivalAt: nextIso,
+                label,
+                isCheckin: false,
+              });
+            }
+          }
+          await scheduleCheckinReminder({ journeyId, expectedArrivalAt: nextIso, label, isCheckin: false });
+          await refresh();
+        })();
+        return;
+      }
+      if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && pathname !== `/journey/${journeyId}`) {
+        router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+      }
+      return;
+    }
     if (data?.kind === 'journey_arrival_nudge') {
       const journeyId = data.journey_id;
       if (typeof journeyId !== 'string' || !uuid.test(journeyId)) return;
