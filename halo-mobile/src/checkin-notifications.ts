@@ -3,11 +3,43 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 export const CHECKIN_CATEGORY_ID = 'checkin_due_actions';
+export const ARRIVAL_CATEGORY_ID = 'arrival_nudge_actions';
 export const ACTION_MARK_SAFE = 'checkin_mark_safe';
 export const ACTION_EXTEND_TEN = 'checkin_extend_10';
+export const ACTION_NOT_YET = 'arrival_not_yet';
+
+const ARRIVAL_NUDGE_RADIUS_METERS = 150;
+const arrivalNudgeSentInMemory = new Set<string>();
+const arrivalNudgeInFlight = new Set<string>();
 
 function notifIdKey(journeyId: string) {
   return `halo.checkin-notif.${journeyId}`;
+}
+
+function arrivalNudgeKey(journeyId: string) {
+  return `halo.arrival-nudge.${journeyId}`;
+}
+
+export function distanceMeters(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLon = toRad(b.longitude - a.longitude);
+  const lat1 = toRad(a.latitude);
+  const lat2 = toRad(b.latitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function isWithinArrivalRadius(
+  current: { latitude: number; longitude: number },
+  destination: { latitude: number; longitude: number },
+): boolean {
+  return distanceMeters(current, destination) <= ARRIVAL_NUDGE_RADIUS_METERS;
 }
 
 async function readStoredId(journeyId: string): Promise<string | null> {
@@ -50,7 +82,109 @@ async function ensureCheckinCategory(Notifications: typeof import('expo-notifica
   ]);
 }
 
+async function ensureArrivalCategory(Notifications: typeof import('expo-notifications')) {
+  await Notifications.setNotificationCategoryAsync(ARRIVAL_CATEGORY_ID, [
+    {
+      identifier: ACTION_MARK_SAFE,
+      buttonTitle: 'I’m safe',
+      options: { opensAppToForeground: true },
+    },
+    {
+      identifier: ACTION_NOT_YET,
+      buttonTitle: 'Not yet',
+      options: { opensAppToForeground: false },
+    },
+  ]);
+}
+
+async function hasSentArrivalNudge(journeyId: string): Promise<boolean> {
+  if (arrivalNudgeSentInMemory.has(journeyId)) return true;
+  const key = arrivalNudgeKey(journeyId);
+  if (Platform.OS === 'web') return globalThis.localStorage?.getItem(key) === '1';
+  try {
+    return (await SecureStore.getItemAsync(key)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+async function markArrivalNudgeSent(journeyId: string): Promise<void> {
+  arrivalNudgeSentInMemory.add(journeyId);
+  const key = arrivalNudgeKey(journeyId);
+  if (Platform.OS === 'web') {
+    globalThis.localStorage?.setItem(key, '1');
+    return;
+  }
+  try {
+    await SecureStore.setItemAsync(key, '1');
+  } catch {
+    // Non-blocking storage fallback.
+  }
+}
+
+export async function clearArrivalNudge(journeyId: string): Promise<void> {
+  arrivalNudgeSentInMemory.delete(journeyId);
+  const key = arrivalNudgeKey(journeyId);
+  if (Platform.OS === 'web') {
+    globalThis.localStorage?.removeItem(key);
+    return;
+  }
+  try {
+    await SecureStore.deleteItemAsync(key);
+  } catch {
+    // Ignore storage cleanup error.
+  }
+}
+
+export async function notifyArrivalProximity({
+  journeyId,
+  label,
+}: {
+  journeyId: string;
+  label?: string;
+}): Promise<boolean> {
+  if (arrivalNudgeInFlight.has(journeyId) || (await hasSentArrivalNudge(journeyId))) return false;
+  arrivalNudgeInFlight.add(journeyId);
+  try {
+    if (Platform.OS === 'web') {
+      await markArrivalNudgeSent(journeyId);
+      return true;
+    }
+    if (!requireOptionalNativeModule('ExpoNotificationScheduler')) return false;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications: typeof import('expo-notifications') = require('expo-notifications');
+    const current = await Notifications.getPermissionsAsync();
+    if (!current.granted) return false;
+
+    await ensureArrivalCategory(Notifications);
+    const title = label ? `Looks like you reached ${label}` : 'Looks like you arrived';
+    const body = 'Tap “I’m safe” to let your circle know you made it.';
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        categoryIdentifier: ARRIVAL_CATEGORY_ID,
+        data: {
+          kind: 'journey_arrival_nudge',
+          journey_id: journeyId,
+          label: label ?? '',
+        },
+      },
+      trigger: null,
+    });
+    await markArrivalNudgeSent(journeyId);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    arrivalNudgeInFlight.delete(journeyId);
+  }
+}
+
 export async function cancelCheckinReminder(journeyId: string): Promise<void> {
+  await clearArrivalNudge(journeyId);
   const existingId = await readStoredId(journeyId);
   await writeStoredId(journeyId, null);
   if (Platform.OS === 'web' || !existingId) return;

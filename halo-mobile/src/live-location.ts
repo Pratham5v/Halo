@@ -3,11 +3,20 @@ import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { ApiError, createApi, demoAccounts, type Journey } from './api';
+import { distanceMeters, isWithinArrivalRadius, notifyArrivalProximity } from './checkin-notifications';
 import { restoreCognitoSession } from './cognito';
 import { reportHaloError } from './sentry';
 
 type Api = ReturnType<typeof createApi>;
-type Binding = { account: string; id: string; session: string; since: number; until: number };
+type Binding = {
+  account: string;
+  id: string;
+  session: string;
+  since: number;
+  until: number;
+  dest?: { latitude: number; longitude: number; label?: string };
+  wasAway?: boolean;
+};
 const task = 'halo-journey-location';
 const supported = Platform.OS === 'android' && !!requireOptionalNativeModule('ExpoTaskManager');
 let foreground: { account: string; api: Api } | undefined;
@@ -87,8 +96,19 @@ if (supported) {
     try {
       const api = await client(active.account);
       if (!api) return stopDevice(active.session);
-      const { latitude, longitude } = fix.coords;
+      const { latitude, longitude, accuracy } = fix.coords;
       await api.publishLive(active.id, active.session, { latitude, longitude, captured_at: new Date(fix.timestamp).toISOString() });
+      if (active.dest && (accuracy == null || accuracy <= 120)) {
+        const dist = distanceMeters({ latitude, longitude }, active.dest);
+        if (dist > 200 && !active.wasAway) {
+          await SecureStore.setItemAsync(task, JSON.stringify({ ...active, wasAway: true })).catch(() => undefined);
+        } else if (
+          isWithinArrivalRadius({ latitude, longitude }, active.dest) &&
+          (active.wasAway || Date.now() - active.since >= 120_000)
+        ) {
+          await notifyArrivalProximity({ journeyId: active.id, label: active.dest.label });
+        }
+      }
     } catch (e) {
       if (e instanceof ApiError && [401, 403, 404, 409].includes(e.status ?? 0)) {
         await stopDevice(active.session);
@@ -152,7 +172,15 @@ export async function startSharing(account: string, api: Api, trip: Journey, ids
   if (foreground?.account !== account) throw new Error('Account changed.');
   const { session } = await api.shareLive(trip.id, ids);
   try {
-    const current: Binding = { account, session, id: trip.id, since, until: Date.parse(trip.alert_at) };
+    const dest = trip.sender_destination
+      ? {
+          latitude: trip.sender_destination.latitude,
+          longitude: trip.sender_destination.longitude,
+          label: trip.saved_trip?.destination_label,
+        }
+      : undefined;
+    const wasAway = dest ? distanceMeters(point, dest) > 200 : false;
+    const current: Binding = { account, session, id: trip.id, since, until: Date.parse(trip.alert_at), dest, wasAway };
     await SecureStore.setItemAsync(task, JSON.stringify(current));
     await Location.startLocationUpdatesAsync(task, {
       accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 0,

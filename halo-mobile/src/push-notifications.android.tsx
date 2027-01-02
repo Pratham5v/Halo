@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import {
   ACTION_EXTEND_TEN,
   ACTION_MARK_SAFE,
+  ACTION_NOT_YET,
   cancelCheckinReminder,
   scheduleCheckinReminder,
 } from './checkin-notifications';
@@ -67,6 +68,26 @@ function AndroidNotifications() {
     if (!api || !navigationKey || !response) return;
     const data = response.notification.request.content.data;
     Notifications.clearLastNotificationResponse();
+    if (data?.kind === 'journey_arrival_nudge') {
+      const journeyId = data.journey_id;
+      if (typeof journeyId !== 'string' || !uuid.test(journeyId)) return;
+      if (response.actionIdentifier === ACTION_NOT_YET) {
+        return;
+      }
+      if (response.actionIdentifier === ACTION_MARK_SAFE) {
+        void (async () => {
+          await cancelCheckinReminder(journeyId);
+          await api.arrive(journeyId).catch(() => undefined);
+          await refresh();
+          router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+        })();
+        return;
+      }
+      if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && pathname !== `/journey/${journeyId}`) {
+        router.navigate({ pathname: '/journey/[id]', params: { id: journeyId } });
+      }
+      return;
+    }
     if (data?.kind === 'journey_checkin_due') {
       const journeyId = data.journey_id;
       if (typeof journeyId !== 'string' || !uuid.test(journeyId)) return;
